@@ -4,7 +4,7 @@ import { CarImage } from '../components/CarImage'
 import { Button, Field, Icon, Input, Sheet, Tag } from '../components/ui'
 import { kmShort, manwon, regLabel } from '../lib/format'
 import { login, toggleFavorite, useSession, useStore } from '../lib/store'
-import type { Listing, User } from '../lib/types'
+import type { Listing, Supplier, User } from '../lib/types'
 
 // ───── 로그인 창: 어디서든 열 수 있게 컨텍스트로 둡니다 ─────
 const LoginCtx = createContext<(reason?: string) => void>(() => {})
@@ -86,7 +86,7 @@ export function TabBar() {
     { to: '/', label: '홈', icon: 'home' as const },
     { to: '/search', label: '차량 검색', icon: 'search' as const },
     { to: '/favorites', label: '관심 차량', icon: 'heart' as const },
-    { to: '/contracts', label: '계약 관리', icon: 'doc' as const },
+    { to: '/contracts', label: '신청 현황', icon: 'doc' as const },
     { to: '/my', label: '마이페이지', icon: 'user' as const, dot: unread > 0 },
   ]
   return (
@@ -138,11 +138,15 @@ export function ListingCard({ l, compact }: { l: Listing; compact?: boolean }) {
         <FavButton offerId={l.offer.id} className="absolute right-1.5 top-1.5 bg-white/80" />
       </div>
       <div className="p-3">
+        <div className="mb-1 flex items-center gap-1">
+          <SupplierBadge supplier={l.supplier} />
+          <span className="text-[11px] text-slate-500">{l.policy.screening}{l.policy.maintenanceIncluded ? ' · 정비 포함' : ''}</span>
+        </div>
         <p className="truncate font-bold">{v.maker} {v.model}</p>
         <p className="truncate text-xs text-slate-500">{v.trim} · {regLabel(v.firstRegistered)} · {kmShort(v.mileage)} · {v.fuel}</p>
         <div className="mt-2 flex items-end justify-between">
           <div>
-            <p className="text-[11px] text-slate-500">월 렌트료 ({l.baseQuote.term}개월·보증금 0원)</p>
+            <p className="text-[11px] text-slate-500">월 렌트료 ({l.baseQuote.term}개월·보증금 {l.baseQuote.deposit ? manwon(l.baseQuote.deposit) : '0원'})</p>
             <p className="tabular text-lg font-extrabold text-brand-700">
               {l.baseQuote.discount > 0 && <span className="mr-1 text-xs font-medium text-slate-400 line-through">{manwon(l.baseQuote.monthly + l.baseQuote.discount)}</span>}
               {manwon(l.fromMonthly)}
@@ -160,5 +164,29 @@ export function SectionTitle({ title, to }: { title: string; to?: string }) {
       <h2 className="text-lg font-bold">{title}</h2>
       {to && <Link to={to} className="flex items-center text-sm text-slate-500">전체 보기<Icon name="chevron" className="h-4 w-4" /></Link>}
     </div>
+  )
+}
+
+// ───── 공급사(렌터카사) 표시 ─────
+const SUPPLIER_TONE: Record<string, string> = {
+  'sup-reborn': 'bg-violet-50 text-violet-700 ring-violet-200',
+  'sup-bnk': 'bg-rose-50 text-rose-700 ring-rose-200',
+}
+export function SupplierBadge({ supplier }: { supplier: Pick<Supplier, 'id' | 'name'> }) {
+  return (
+    <span className={`rounded-md px-1.5 py-0.5 text-[11px] font-semibold ring-1 ${SUPPLIER_TONE[supplier.id] ?? 'bg-slate-50 text-slate-700 ring-slate-200'}`}>
+      {supplier.name}
+    </span>
+  )
+}
+
+/** 통신판매중개자 고지 (전자상거래법 제20조) */
+export function BrokerNotice({ supplierName, offerRef }: { supplierName?: string; offerRef?: string }) {
+  return (
+    <p className="rounded-xl bg-slate-100 px-3 py-2.5 text-[11px] leading-relaxed text-slate-500">
+      다시타는 통신판매중개자로서 렌트 계약의 당사자가 아닙니다.
+      {supplierName ? ` 차량 정보·렌트 조건·심사·계약 체결과 이행의 책임은 렌터카사(${supplierName})에 있습니다.` : ' 차량 정보·렌트 조건·심사·계약 체결과 이행의 책임은 각 렌터카사에 있습니다.'}
+      {offerRef && ` 렌터카사 매물번호 ${offerRef}.`}
+    </p>
   )
 }

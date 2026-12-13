@@ -2,7 +2,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { CarImage } from '../../components/CarImage'
 import { Button, Empty } from '../../components/ui'
 import { km, regLabel, won } from '../../lib/format'
-import { buyoutFor } from '../../lib/pricing'
+import { buyoutLabel, penaltyText } from '../../lib/pricing'
 import { listing, toggleCompare, useCompare, useSession, useStore } from '../../lib/store'
 import { Header, ListingCard, Page, useLogin } from '../shared'
 
@@ -47,15 +47,23 @@ export function Compare() {
   if (items.length === 0) return (<><Header back title="차량 비교" /><Empty title="비교함이 비어 있어요" action={<Link to="/search"><Button>차량 담으러 가기</Button></Link>} /></>)
   const best = Math.min(...items.map((l) => l.fromMonthly))
   const rows: [string, (l: (typeof items)[number]) => React.ReactNode][] = [
+    ['렌터카사', (l) => <b>{l.supplier.name}</b>],
     ['월 렌트료', (l) => <b className={l.fromMonthly === best ? 'text-brand-700' : ''}>{won(l.fromMonthly)}</b>],
     ['기준 조건', (l) => `${l.baseQuote.term}개월 · 연 ${(l.baseQuote.mileage / 10000).toLocaleString()}만km`],
     ['최초 등록', (l) => regLabel(l.vehicle.firstRegistered)],
     ['주행거리', (l) => km(l.vehicle.mileage)],
     ['연료', (l) => l.vehicle.fuel],
     ['사고 이력', (l) => (l.vehicle.history.some((h) => h.kind === '사고') ? '있음' : '무사고')],
-    ['정비 포함', (l) => (l.offer.maintenanceIncluded ? '포함' : '미포함')],
-    ['위약금', (l) => `잔여 렌트료의 ${l.offer.penaltyRate}%`],
-    ['만기 인수', (l) => { const b = buyoutFor(l.offer, l.baseQuote.term); return b ? won(b) : '불가' }],
+    ['심사', (l) => l.policy.screening],
+    ['계약 가능 연령', (l) => `만 ${l.policy.minAge}세 이상`],
+    ['보증금 선택', (l) => (l.policy.deposit.mode === 'rate' ? `차량가의 ${l.policy.deposit.options.join('/')}%` : l.policy.deposit.options.map((x) => (x ? `${x / 10000}만` : '0')).join('/'))],
+    ['선납금', (l) => (l.policy.prepayRates.length ? `${l.policy.prepayRates.join('/')}%` : '없음')],
+    ['정비', (l) => (l.policy.maintenanceIncluded ? '포함' : '미포함')],
+    ['초과 주행', (l) => `${won(l.policy.excessPerKm)}/km`],
+    ['위약금', (l) => penaltyText(l.policy.penalty)],
+    ['만기 인수', (l) => buyoutLabel(l.offer, l.policy, l.baseQuote.term, won)],
+    ['배송', (l) => l.policy.deliveryNote],
+    ['필요 서류', (l) => l.policy.requiredDocs.join(', ')],
     ['출고 가능일', (l) => l.offer.availableFrom],
   ]
   return (

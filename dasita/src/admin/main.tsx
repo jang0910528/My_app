@@ -39,18 +39,18 @@ function Login({ onLogin }: { onLogin: (s: Staff) => void }) {
 function Admin() {
   const staffList = useStore((d) => d.staff)
   const [me, setMe] = useState<Staff | null>(() => staffList.find((s) => s.id === localStorage.getItem(STAFF_KEY)) ?? null)
-  const badge = useStore((d) => ({ consult: d.consultations.filter((c) => c.status === '접수').length, apps: d.applications.filter((a) => ['신청', '서류대기', '심사중', '승인'].includes(a.status)).length }))
+  const badge = useStore((d) => ({ consult: d.consultations.filter((c) => c.status === '접수').length, apps: d.applications.filter((a) => ['신청접수', '공급사전달', '공급사심사', '승인', '공급사계약'].includes(a.status)).length }))
   if (!me) return <Login onLogin={setMe} />
 
   const menu = [
     { to: '/', label: '대시보드', show: true },
-    { to: '/applications', label: '계약 신청 · 심사', show: true, n: badge.apps },
+    { to: '/applications', label: '렌트 신청 · 진행', show: true, n: badge.apps },
     { to: '/consultations', label: '상담 신청', show: true, n: badge.consult },
     { to: '/vehicles', label: '차량 관리', show: true },
     { to: '/import', label: '엑셀 일괄 등록', show: canSee(me.role, 'supplier') },
-    { to: '/suppliers', label: '공급업체 · 연동', show: canSee(me.role, 'supplier') },
+    { to: '/suppliers', label: '공급사 · 조건 정책', show: canSee(me.role, 'supplier') },
     { to: '/pricing', label: '가격 · 프로모션', show: canSee(me.role, 'cost') },
-    { to: '/settlements', label: '계약 · 정산', show: canSee(me.role, 'settlement') },
+    { to: '/settlements', label: '중개 수수료 정산', show: canSee(me.role, 'settlement') },
     { to: '/members', label: '회원 · 문의', show: canSee(me.role, 'members') },
     { to: '/content', label: '배너 · 공지 · 푸시', show: canSee(me.role, 'content') },
   ].filter((m) => m.show)

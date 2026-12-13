@@ -38,7 +38,7 @@ export default function My() {
             <div className="flex items-center justify-between">
               <div>
                 <p className="font-bold">로그인이 필요해요</p>
-                <p className="text-sm text-slate-500">관심 차량, 계약 신청을 이용할 수 있어요</p>
+                <p className="text-sm text-slate-500">관심 차량, 렌트 신청을 이용할 수 있어요</p>
               </div>
               <Button onClick={() => openLogin()}>로그인</Button>
             </div>
@@ -46,7 +46,7 @@ export default function My() {
           {user && (
             <div className="mt-4 grid grid-cols-2 divide-x divide-slate-100 rounded-xl bg-slate-50 text-center">
               <Link to="/favorites" className="py-3"><p className="text-xs text-slate-500">관심 차량</p><p className="font-bold">{counts.fav}</p></Link>
-              <Link to="/contracts" className="py-3"><p className="text-xs text-slate-500">계약 신청</p><p className="font-bold">{counts.apps}</p></Link>
+              <Link to="/contracts" className="py-3"><p className="text-xs text-slate-500">렌트 신청</p><p className="font-bold">{counts.apps}</p></Link>
             </div>
           )}
         </Card>
@@ -153,12 +153,12 @@ export function Notices() {
 }
 
 const FAQ = [
-  ['중고차 장기렌트는 신차 렌트와 무엇이 다른가요?', '이미 출고된 차량을 빌리기 때문에 월 렌트료가 낮고, 대기 없이 바로 출고할 수 있습니다. 보험·자동차세가 렌트료에 포함됩니다.'],
-  ['심사는 얼마나 걸리나요?', '서류 제출 후 영업일 기준 1~2일 안에 결과를 알려드립니다.'],
-  ['보증금은 돌려받나요?', '계약 만기 때 차량 상태를 확인한 뒤 돌려드립니다. 손상·미납금이 있으면 차감합니다.'],
-  ['중간에 해지할 수 있나요?', '가능합니다. 남은 기간 렌트료 합계의 일정 비율(차량별 상세에 표시)을 위약금으로 냅니다.'],
-  ['만기 후 차량을 살 수 있나요?', '인수 가능 차량은 상세 화면에 표시된 인수금으로 살 수 있습니다.'],
-  ['개인사업자·법인도 가능한가요?', '가능합니다. 렌트료는 사업 경비로 처리할 수 있어요. 상담 신청 시 알려 주세요.'],
+  ['다시타와 계약하나요?', '아니요. 다시타는 통신판매중개자로 렌터카사 매물을 모아 보여주고 신청을 전달합니다. 심사와 계약은 리본카·BNK중고렌트 같은 렌터카사와 직접 진행하며, 계약 이행 책임도 렌터카사에 있습니다.'],
+  ['렌터카사마다 무엇이 다른가요?', '계약기간, 약정거리, 보증금 방식, 선납 가능 여부, 심사 방식, 계약 가능 연령, 정비 포함 여부, 위약금, 만기 인수 조건이 다릅니다. 차량 상세의 "계약 조건"과 비교함에서 확인하세요.'],
+  ['심사는 얼마나 걸리나요?', '렌터카사가 직접 심사합니다. 심사 방식과 기간은 렌터카사마다 달라 차량 상세에 표시해 두었습니다.'],
+  ['보증금은 돌려받나요?', '계약 만기 때 렌터카사가 차량 상태를 확인한 뒤 돌려드립니다. 손상·미납금이 있으면 차감합니다.'],
+  ['중간에 해지할 수 있나요?', '가능합니다. 위약금 계산 방식은 렌터카사마다 달라 차량 상세에 예시 금액과 함께 표시합니다.'],
+  ['다시타에 수수료를 내나요?', '고객이 다시타에 내는 수수료는 없습니다. 다시타는 렌터카사로부터 중개 수수료를 받습니다.'],
 ]
 export function Faq() {
   return (

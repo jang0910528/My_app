@@ -1,17 +1,15 @@
 import { useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { Button, Card, Empty, Icon, Row } from '../../components/ui'
+import { Badge, Button, Card, Empty, Field, Icon, Input, Row } from '../../components/ui'
 import { kmShort, won } from '../../lib/format'
-import { createApplication, listing, quote, submitDocuments, useSession, useStore, verifyIdentity } from '../../lib/store'
-import { Header, Page } from '../shared'
+import { eligible } from '../../lib/pricing'
+import { createApplication, listing, quote, useSession, useStore } from '../../lib/store'
+import { BrokerNotice, Header, Page, SupplierBadge } from '../shared'
 
-const DOCS = [
-  { key: 'license', label: '운전면허증', desc: '앞면 사진' },
-  { key: 'income', label: '소득·재직 증빙', desc: '재직증명서, 원천징수영수증 또는 사업자등록증' },
-  { key: 'resident', label: '주민등록등본', desc: '최근 3개월 이내 발급' },
-]
-
-/** 계약 신청: 조건 확인 → 본인인증 → 서류 제출 */
+/**
+ * 렌트 신청: 조건·자격 확인 → 본인인증 → 서류·정보 제공 동의
+ * 다시타는 신청을 받아 렌터카사에 전달할 뿐, 심사와 계약은 렌터카사가 합니다.
+ */
 export default function Apply() {
   const { id = '' } = useParams()
   const [params] = useSearchParams()
@@ -19,19 +17,36 @@ export default function Apply() {
   const user = useSession()
   const l = useStore(() => listing(id))
   const [step, setStep] = useState(0)
-  const [appId, setAppId] = useState<string | null>(null)
-  const [agree, setAgree] = useState(false)
+  const [age, setAge] = useState('')
+  const [licenseYears, setLicenseYears] = useState('')
   const [files, setFiles] = useState<Record<string, string>>({})
   const [verifying, setVerifying] = useState(false)
+  const [agree, setAgree] = useState({ collect: false, provide: false })
 
-  if (!l || !user) return (<><Header back title="계약 신청" /><Empty title="신청할 수 없는 차량이에요" /></>)
-  const input = { term: Number(params.get('term')) || 36, mileage: Number(params.get('mileage')) || 20000, depositRate: Number(params.get('dep')) || 0, prepayRate: Number(params.get('pre')) || 0 }
+  if (!l || !user) return (<><Header back title="렌트 신청" /><Empty title="신청할 수 없는 차량이에요" /></>)
+  const { policy: pol, supplier: sup } = l
+  const input = {
+    term: Number(params.get('term')) || l.baseQuote.term,
+    mileage: Number(params.get('mileage')) || l.baseQuote.mileage,
+    depositOption: Number(params.get('dep')) || 0,
+    prepayRate: Number(params.get('pre')) || 0,
+  }
   const q = quote(l.offer.id, input)
-  const steps = ['조건 확인', '본인인증', '서류 제출']
+  const steps = ['조건·자격 확인', '본인인증', '서류·동의']
+  const problems = age && licenseYears ? eligible(pol, Number(age), Number(licenseYears)) : []
+
+  const submit = () => {
+    const a = createApplication(l.offer.id, input, {
+      age: Number(age),
+      licenseYears: Number(licenseYears),
+      documents: pol.requiredDocs.map((d) => `${d} (${files[d]})`),
+    })
+    nav(`/contracts/${a.id}`, { replace: true })
+  }
 
   return (
     <>
-      <Header back title="계약 신청" />
+      <Header back title="렌트 신청" />
       <Page>
         <div className="mb-5 flex items-center gap-2">
           {steps.map((s, i) => (
@@ -46,6 +61,7 @@ export default function Apply() {
         {step === 0 && (
           <div className="space-y-3">
             <Card className="p-4">
+              <div className="mb-1 flex items-center gap-1.5"><SupplierBadge supplier={sup} /><Badge>{pol.screening}</Badge></div>
               <p className="font-bold">{l.vehicle.maker} {l.vehicle.model} {l.vehicle.trim}</p>
               <p className="text-sm text-slate-500">{l.vehicle.plate}</p>
               <div className="mt-3 border-t border-slate-100 pt-2">
@@ -56,15 +72,26 @@ export default function Apply() {
                 <Row k="월 렌트료" v={won(q.monthly)} strong />
               </div>
             </Card>
-            <label className="flex items-start gap-2 rounded-xl bg-white p-4 text-sm ring-1 ring-slate-200/70">
-              <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="mt-0.5 h-4 w-4 accent-brand-600" />
-              <span>[필수] 렌트 심사를 위한 개인(신용)정보 수집·이용 및 공급업체 제공에 동의합니다. 수집 항목: 이름, 생년월일, 연락처, 주소, 소득 정보. 보유 기간: 계약 종료 후 5년(부결 시 6개월).</span>
-            </label>
-            <Button className="w-full" size="lg" disabled={!agree} onClick={() => { setAppId(createApplication(l.offer.id, input).id); setStep(1) }}>이 조건으로 신청하기</Button>
+            <Card className="p-4">
+              <p className="mb-1 font-bold">{sup.name} 신청 자격</p>
+              <p className="mb-3 text-sm text-slate-500">만 {pol.minAge}세 이상, 운전면허 취득 {pol.minLicenseYears}년 이상 · 운전자 범위: {pol.driverScope}</p>
+              <div className="grid grid-cols-2 gap-3">
+                <Field label="만 나이"><Input type="number" inputMode="numeric" value={age} onChange={(e) => setAge(e.target.value)} placeholder="예: 32" /></Field>
+                <Field label="면허 취득 후 (년)"><Input type="number" inputMode="numeric" value={licenseYears} onChange={(e) => setLicenseYears(e.target.value)} placeholder="예: 5" /></Field>
+              </div>
+              {problems.length > 0 && (
+                <div className="mt-3 rounded-xl bg-rose-50 px-3 py-2 text-sm text-rose-700">
+                  {problems.map((p) => <p key={p}>{p}</p>)}
+                  <p className="mt-1 text-xs">조건이 맞는 다른 렌터카사 매물을 검색에서 찾아보세요.</p>
+                </div>
+              )}
+            </Card>
+            <Button className="w-full" size="lg" disabled={!age || !licenseYears || problems.length > 0} onClick={() => setStep(1)}>다음</Button>
+            {problems.length > 0 && <Button variant="outline" className="w-full" onClick={() => nav(`/search?age=${age}`)}>내 나이로 신청 가능한 차량 보기</Button>}
           </div>
         )}
 
-        {step === 1 && appId && (
+        {step === 1 && (
           <Card className="p-5 text-center">
             <Icon name="user" className="mx-auto h-12 w-12 text-brand-600" />
             <p className="mt-3 text-lg font-bold">본인인증을 진행해 주세요</p>
@@ -75,7 +102,7 @@ export default function Apply() {
               disabled={verifying}
               onClick={() => {
                 setVerifying(true)
-                setTimeout(() => { verifyIdentity(appId); setVerifying(false); setStep(2) }, 900)
+                setTimeout(() => { setVerifying(false); setStep(2) }, 900)
               }}
             >
               {verifying ? '인증 확인 중…' : '휴대폰 본인인증'}
@@ -84,24 +111,34 @@ export default function Apply() {
           </Card>
         )}
 
-        {step === 2 && appId && (
+        {step === 2 && (
           <div className="space-y-3">
-            <p className="text-sm text-slate-600">심사에 필요한 서류를 올려 주세요. 사진으로 찍어 올려도 됩니다.</p>
-            {DOCS.map((d) => (
-              <label key={d.key} className="flex cursor-pointer items-center gap-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200/70">
+            <p className="text-sm text-slate-600">{sup.name} 심사에 필요한 서류예요. 렌터카사마다 필요한 서류가 다릅니다.</p>
+            {pol.requiredDocs.map((d) => (
+              <label key={d} className="flex cursor-pointer items-center gap-3 rounded-2xl bg-white p-4 ring-1 ring-slate-200/70">
                 <div className="flex-1">
-                  <p className="font-semibold">{d.label}</p>
-                  <p className="text-xs text-slate-500">{files[d.key] ?? d.desc}</p>
+                  <p className="font-semibold">{d}</p>
+                  <p className="text-xs text-slate-500">{files[d] ?? '사진 또는 PDF'}</p>
                 </div>
-                <span className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${files[d.key] ? 'bg-emerald-100 text-emerald-700' : 'bg-brand-50 text-brand-700'}`}>{files[d.key] ? '완료' : '올리기'}</span>
-                <input type="file" accept="image/*,.pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) setFiles({ ...files, [d.key]: f.name }) }} />
+                <span className={`rounded-lg px-3 py-1.5 text-sm font-semibold ${files[d] ? 'bg-emerald-100 text-emerald-700' : 'bg-brand-50 text-brand-700'}`}>{files[d] ? '완료' : '올리기'}</span>
+                <input type="file" accept="image/*,.pdf" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) setFiles({ ...files, [d]: f.name }) }} />
               </label>
             ))}
-            <p className="text-xs text-slate-500">서류는 암호화해 저장하며 심사 목적으로만 사용합니다.</p>
-            <Button className="w-full" size="lg" disabled={Object.keys(files).length < DOCS.length} onClick={() => { submitDocuments(appId, DOCS.map((d) => `${d.label} (${files[d.key]})`)); nav(`/contracts/${appId}`, { replace: true }) }}>
-              서류 제출하고 심사 받기
+            <label className="flex items-start gap-2 rounded-xl bg-white p-4 text-sm ring-1 ring-slate-200/70">
+              <input type="checkbox" checked={agree.collect} onChange={(e) => setAgree({ ...agree, collect: e.target.checked })} className="mt-0.5 h-4 w-4 accent-brand-600" />
+              <span>[필수] 렌트 신청 중개를 위한 개인정보 수집·이용 동의. 항목: 이름, 연락처, 나이, 면허 정보, 제출 서류. 보유: 신청 종료 후 1년.</span>
+            </label>
+            <label className="flex items-start gap-2 rounded-xl bg-white p-4 text-sm ring-1 ring-slate-200/70">
+              <input type="checkbox" checked={agree.provide} onChange={(e) => setAgree({ ...agree, provide: e.target.checked })} className="mt-0.5 h-4 w-4 accent-brand-600" />
+              <span>
+                [필수] 개인정보 제3자 제공 동의. <b>받는 곳: {sup.name}</b>. 목적: 렌트 심사·계약 체결. 항목: 위 수집 항목 전체.
+                보유: {sup.name}의 개인정보 처리방침에 따름. {pol.screening === '신용심사' && `${sup.name}가 신용정보를 조회할 수 있습니다.`}
+              </span>
+            </label>
+            <BrokerNotice supplierName={sup.name} />
+            <Button className="w-full" size="lg" disabled={pol.requiredDocs.some((d) => !files[d]) || !agree.collect || !agree.provide} onClick={submit}>
+              {sup.name}에 신청 전달하기
             </Button>
-            <button onClick={() => nav(`/contracts/${appId}`, { replace: true })} className="w-full py-2 text-sm text-slate-500">나중에 제출할게요</button>
           </div>
         )}
       </Page>

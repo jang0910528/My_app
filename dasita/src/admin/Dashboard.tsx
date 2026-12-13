@@ -10,7 +10,7 @@ export default function Dashboard() {
   const d = useStore((x) => x)
   const live = d.offers.filter((o) => o.status === 'available').length
   const reserved = d.offers.filter((o) => o.status === 'reserved').length
-  const open = d.applications.filter((a) => !['출고완료', '부결', '취소'].includes(a.status))
+  const open = d.applications.filter((a) => ['신청접수', '공급사전달', '공급사심사', '승인', '공급사계약'].includes(a.status))
   const expected = open.reduce((sum, a) => sum + a.quote.expectedProfit, 0)
   const recentErrors = d.syncLogs.filter((l) => l.errors.length && Date.now() - new Date(l.at).getTime() < 3 * 864e5)
   const pending = d.consultations.filter((c) => c.status === '접수')
@@ -18,7 +18,7 @@ export default function Dashboard() {
     { label: '차량 조회', n: s.view },
     { label: '견적 계산', n: s.quote },
     { label: '상담 신청', n: s.consult },
-    { label: '계약 신청', n: s.apply },
+    { label: '렌트 신청', n: s.apply },
     { label: '계약 완료', n: s.contract },
   ]
   const maxDay = Math.max(...s.daily.map((x) => x.view), 1)
@@ -34,8 +34,8 @@ export default function Dashboard() {
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="노출 중 매물" value={`${live}대`} sub={`계약 진행 중 ${reserved}대`} />
         <Stat label="전체 회원" value={`${d.users.length}명`} sub={`30일 신규 ${s.signup}명`} />
-        <Stat label="진행 중 계약 신청" value={`${open.length}건`} sub={`미처리 상담 ${pending.length}건`} tone={pending.length ? 'warn' : undefined} />
-        {canSee(staff.role, 'cost') ? <Stat label="진행 건 예상 수익" value={manwon(expected)} sub="계약기간 전체 마진 + 수수료" /> : <Stat label="30일 계약 완료" value={`${s.contract}건`} />}
+        <Stat label="진행 중 렌트 신청" value={`${open.length}건`} sub={`미처리 상담 ${pending.length}건`} tone={pending.length ? 'warn' : undefined} />
+        {canSee(staff.role, 'cost') ? <Stat label="진행 건 예상 수수료" value={manwon(expected)} sub="공급사 계약 체결 시 받을 중개 수수료" /> : <Stat label="30일 계약 완료" value={`${s.contract}건`} />}
       </div>
 
       <div className="mt-4 grid gap-4 lg:grid-cols-5">
@@ -82,7 +82,7 @@ export default function Dashboard() {
           ))}
         </div>
         <div className="rounded-2xl bg-white p-4 ring-1 ring-slate-200/70">
-          <div className="mb-2 flex justify-between"><p className="font-semibold">처리할 계약 신청</p><Link to="/applications" className="text-sm text-slate-500">전체</Link></div>
+          <div className="mb-2 flex justify-between"><p className="font-semibold">처리할 렌트 신청</p><Link to="/applications" className="text-sm text-slate-500">전체</Link></div>
           {open.slice(0, 5).map((a) => {
             const o = d.offers.find((x) => x.id === a.offerId)!
             const v = d.vehicles.find((x) => x.id === o.vehicleId)!

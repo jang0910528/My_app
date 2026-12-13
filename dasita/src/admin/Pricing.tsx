@@ -1,63 +1,70 @@
 import { useState } from 'react'
 import { Badge, Button, Field, Input, Select } from '../components/ui'
 import { won } from '../lib/format'
-import { DEPOSIT_YIELD } from '../lib/pricing'
-import { deletePromotion, savePromotion, setDefaultMargin, useStore } from '../lib/store'
+import { deletePromotion, savePromotion, useStore } from '../lib/store'
 import type { Promotion } from '../lib/types'
 import { Modal, PageHead, Table, Td } from './shared'
 
 export default function Pricing() {
   const d = useStore((x) => x)
   const [promo, setPromo] = useState<Promotion | null>(null)
-  const [sample, setSample] = useState(500000)
   const today = new Date().toISOString().slice(0, 10)
-  const m = d.defaultMargin
-  const marginAmt = m.type === 'rate' ? (sample * m.value) / 100 : m.value
+  const sup = (id: string) => d.suppliers.find((s) => s.id === id)
 
   return (
     <>
-      <PageHead title="가격 · 프로모션" desc="공급 렌트료와 고객 노출 렌트료를 따로 관리합니다." />
+      <PageHead title="가격 · 프로모션" desc="다시타는 렌트료를 정하지 않습니다. 공급사 가격표와 조건 정책대로 계산해 그대로 보여줍니다." />
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="rounded-2xl bg-white p-5 ring-1 ring-slate-200/70">
           <h2 className="font-semibold">계산 방식</h2>
           <p className="mt-2 rounded-xl bg-slate-50 p-3 font-mono text-xs leading-6 text-slate-700">
-            고객 월 렌트료 = 1,000원 단위 올림(<br />
-            &nbsp;&nbsp;공급 렌트료(기간·약정거리)<br />
-            &nbsp;&nbsp;− 선납금 ÷ 기간 − 보증금 × {DEPOSIT_YIELD * 100}% ÷ 12<br />
-            &nbsp;&nbsp;+ 마진 − 프로모션 할인 )
+            공급사 월 렌트료 = 공급사 단위 올림(<br />
+            &nbsp;&nbsp;가격표(기간·약정거리)<br />
+            &nbsp;&nbsp;− 선납금 ÷ 기간 − 보증금 × 공급사 반영 이율 ÷ 12 )<br />
+            고객 월 렌트료 = 공급사 월 렌트료 + 가산액(기본 0) − 공급사 할인<br />
+            다시타 수익 = 공급사 중개 수수료 (+ 가산액 × 기간)
           </p>
           <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-600">
-            <li>마진 적용 순서: 차량별 설정 → 공급업체 설정 → 기본값</li>
-            <li>할인 후 금액이 공급 렌트료보다 낮으면 공급 렌트료로 막습니다 (역마진 방지)</li>
-            <li>예상 수익 = (고객 − 공급 렌트료) × 계약기간 + 공급업체 계약 수수료</li>
+            <li>보증금 방식(% 또는 금액)·반영 이율·선납 허용·끝자리 단위는 공급사 정책을 따릅니다</li>
+            <li>가산액은 공급사 설정 → 차량별 설정 순으로 덮어씁니다. 공급사와 합의한 경우에만 쓰세요</li>
+            <li>프로모션은 공급사가 부담하는 할인을 그대로 보여주는 용도입니다</li>
           </ul>
         </div>
         <div className="rounded-2xl bg-white p-5 ring-1 ring-slate-200/70">
-          <h2 className="font-semibold">기본 마진</h2>
-          <p className="text-sm text-slate-500">공급업체·차량에 마진 설정이 없을 때 씁니다.</p>
-          <div className="mt-3 flex gap-2">
-            <Select value={m.type} onChange={(e) => setDefaultMargin({ ...m, type: e.target.value as 'rate' })} className="max-w-[140px]"><option value="rate">정률 (%)</option><option value="fixed">정액 (원)</option></Select>
-            <Input type="number" value={m.value} onChange={(e) => setDefaultMargin({ ...m, value: Number(e.target.value) })} className="max-w-[160px]" />
-          </div>
-          <div className="mt-4 rounded-xl bg-brand-50 p-3 text-sm">
-            <div className="flex items-center gap-2">공급 렌트료 <Input type="number" value={sample} onChange={(e) => setSample(Number(e.target.value))} className="max-w-[140px] py-1.5" /> 원이면</div>
-            <p className="mt-1">마진 {won(marginAmt)} → 고객 렌트료 <b>{won(Math.ceil((sample + marginAmt) / 1000) * 1000)}</b></p>
-          </div>
+          <h2 className="font-semibold">공급사별 가격 규칙</h2>
+          <table className="mt-3 w-full text-sm">
+            <thead className="text-left text-xs text-slate-500"><tr><th className="py-1">공급사</th><th>보증금</th><th>반영 이율</th><th>선납</th><th>단위</th><th>가산</th><th>수수료</th></tr></thead>
+            <tbody className="divide-y divide-slate-100">
+              {d.suppliers.map((s) => (
+                <tr key={s.id}>
+                  <td className="py-1.5 font-semibold">{s.name}{!s.policyVerified && <span className="ml-1 text-[11px] font-normal text-amber-600">예시</span>}</td>
+                  <td>{s.policy.deposit.mode === 'rate' ? '차량가 %' : '금액'}</td>
+                  <td>{s.policy.depositYield}%</td>
+                  <td>{s.policy.prepayRates.length ? '가능' : '불가'}</td>
+                  <td>{won(s.policy.roundUnit)}</td>
+                  <td>{s.markupValue ? (s.markupType === 'rate' ? `${s.markupValue}%` : won(s.markupValue)) : '없음'}</td>
+                  <td className="text-emerald-700">{s.commissionType === 'rate' ? `${s.commissionValue}%` : won(s.commissionValue)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="mt-2 text-xs text-slate-500">수정은 공급사 · 조건 정책 화면에서 합니다.</p>
         </div>
       </div>
 
       <div className="mb-2 mt-8 flex items-center justify-between">
-        <h2 className="text-lg font-bold">프로모션</h2>
-        <Button onClick={() => setPromo({ id: '', title: '', discount: 10000, offerIds: [], startsAt: today, endsAt: today, active: true })}>+ 프로모션 추가</Button>
+        <h2 className="text-lg font-bold">공급사 프로모션</h2>
+        <Button onClick={() => setPromo({ id: '', supplierId: d.suppliers[0].id, title: '', discount: 10000, offerIds: [], startsAt: today, endsAt: today, active: true })}>+ 프로모션 추가</Button>
       </div>
-      <Table head={['이름', '월 할인', '대상', '기간', '상태', '']} empty={d.promotions.length === 0}>
+      <Table head={['공급사', '이름', '월 할인', '대상', '기간', '상태', '']} empty={d.promotions.length === 0}>
         {d.promotions.map((p) => {
           const live = p.active && p.startsAt <= today && today <= p.endsAt
           return (
             <tr key={p.id}>
+              <Td>{sup(p.supplierId)?.name}</Td>
               <Td className="font-semibold">{p.title}</Td>
               <Td>{won(p.discount)}</Td>
-              <Td>{p.offerIds.length ? `${p.offerIds.length}대` : '전체 차량'}</Td>
+              <Td>{p.offerIds.length ? `${p.offerIds.length}대` : `${sup(p.supplierId)?.name} 전체`}</Td>
               <Td className="text-xs">{p.startsAt} ~ {p.endsAt}</Td>
               <Td>{live ? <Badge tone="green">진행 중</Badge> : <Badge>대기·종료</Badge>}</Td>
               <Td><div className="flex gap-1.5"><Button size="sm" variant="outline" onClick={() => setPromo({ ...p })}>수정</Button><Button size="sm" variant="danger" onClick={() => deletePromotion(p.id)}>삭제</Button></div></Td>
@@ -69,15 +76,16 @@ export default function Pricing() {
       {promo && (
         <Modal open onClose={() => setPromo(null)} title={promo.id ? '프로모션 수정' : '프로모션 추가'}>
           <div className="space-y-3">
+            <Field label="공급사 (할인 부담)"><Select value={promo.supplierId} onChange={(e) => setPromo({ ...promo, supplierId: e.target.value, offerIds: [] })}>{d.suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select></Field>
             <Field label="이름"><Input value={promo.title} onChange={(e) => setPromo({ ...promo, title: e.target.value })} /></Field>
             <Field label="월 할인액 (원)"><Input type="number" value={promo.discount} onChange={(e) => setPromo({ ...promo, discount: Number(e.target.value) })} /></Field>
             <div className="grid grid-cols-2 gap-3">
               <Field label="시작일"><Input type="date" value={promo.startsAt} onChange={(e) => setPromo({ ...promo, startsAt: e.target.value })} /></Field>
               <Field label="종료일"><Input type="date" value={promo.endsAt} onChange={(e) => setPromo({ ...promo, endsAt: e.target.value })} /></Field>
             </div>
-            <Field group label="대상 차량" hint="아무것도 고르지 않으면 전체 차량에 적용됩니다.">
+            <Field group label="대상 차량" hint="아무것도 고르지 않으면 이 공급사 전체 차량에 적용됩니다.">
               <div className="max-h-48 space-y-1 overflow-y-auto rounded-xl border border-slate-200 p-2 text-sm">
-                {d.offers.filter((o) => o.status === 'available').map((o) => {
+                {d.offers.filter((o) => o.status === 'available' && o.supplierId === promo.supplierId).map((o) => {
                   const v = d.vehicles.find((x) => x.id === o.vehicleId)!
                   return (
                     <label key={o.id} className="flex items-center gap-2">

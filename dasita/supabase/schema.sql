@@ -17,17 +17,27 @@ language sql stable security definer set search_path = public as $$
   select exists (select 1 from staff where id = auth.uid() and (roles is null or role = any(roles)))
 $$;
 
--- ───────── 공급업체 ─────────
+-- ───────── 공급사 (제휴 렌터카사: 리본카, BNK중고렌트 …) ─────────
+-- 다시타는 통신판매중개자입니다. 계약 당사자는 공급사이며, 다시타 수익은 공급사의 중개 수수료입니다.
 create type integration_tier as enum ('api', 'excel', 'manual');
 create type fee_type as enum ('rate', 'fixed');
 create table suppliers (
   id uuid primary key default gen_random_uuid(),
   name text not null,
   tier integration_tier not null default 'excel',
-  margin_type fee_type not null default 'rate',
-  margin_value numeric not null default 5,          -- rate: %, fixed: 원/월
+  -- 공급사 조건 정책 (types.ts SupplierPolicy): 계약기간·약정거리·보증금 방식·선납·심사·연령·
+  -- 정비·위약금 규칙·인수·배송·필요 서류·계약 방법. 매물은 이 정책을 물려받고 예외만 덮어씁니다.
+  policy jsonb not null,
+  policy_verified boolean not null default false,   -- 계약서·조건표로 확인했는지
+  policy_checked_at date,
+  -- 업체 엑셀 양식: 표준 항목 → 업체 머리글, 렌트료 열 이름 규칙, 금액 단위
+  column_map jsonb not null default '{}',
+  price_column_pattern text not null default '{term}개월_{k}K',
+  amount_unit text not null default '원' check (amount_unit in ('원', '천원', '만원')),
+  markup_type fee_type not null default 'fixed',
+  markup_value numeric not null default 0,          -- 고객 렌트료 가산액 (기본 0 = 공급사 금액 그대로)
   commission_type fee_type not null default 'fixed',
-  commission_value numeric not null default 0,      -- rate: 계약 총액 %, fixed: 원/건
+  commission_value numeric not null default 0,      -- 중개 수수료. rate: 계약 총액 %, fixed: 원/건
   photo_rights_confirmed boolean not null default false,
   contract_until date,
   active boolean not null default true,
@@ -78,30 +88,22 @@ create table vehicle_history (
   source text                                        -- 성능점검부, 보험이력 등
 );
 
--- ───────── 공급 조건 ─────────
+-- ───────── 공급사 매물 ─────────
 create type offer_status as enum ('available', 'reserved', 'sold', 'hidden');
 create table offers (
   id uuid primary key default gen_random_uuid(),
   vehicle_id uuid not null references vehicles on delete cascade,
   supplier_id uuid not null references suppliers,
-  supplier_ref text,                                 -- 공급업체 쪽 매물 번호
-  supply_price int not null,                         -- 차량 공급가격
-  vat_included boolean not null default true,
-  deposit_rates int[] not null default '{0,10,20,30}',
-  prepay_rates int[] not null default '{0,10,20,30}',
-  excess_per_km int not null default 150,
-  insurance text,
-  maintenance text,
-  maintenance_included boolean not null default false,
-  penalty_rate numeric not null default 30,          -- 남은 기간 렌트료 합계의 %
-  buyout_available boolean not null default false,
-  buyout_price int,
-  delivery_fee int not null default 0,
+  supplier_ref text,                                 -- 공급사 쪽 매물 번호
+  source_url text,                                   -- 공급사 원본 매물 링크
+  supply_price int not null,                         -- 차량가격 (보증금·선납금 % 기준)
+  policy_override jsonb,                             -- 이 차량만 공급사 정책과 다른 조건
+  buyout_price int,                                  -- 확정 인수금 방식일 때 (36개월 기준)
   available_from date,
   status offer_status not null default 'available',
   tags text[] not null default '{}',                 -- 특가, 즉시출고, 추천
-  margin_override_type fee_type,
-  margin_override_value numeric,
+  markup_override_type fee_type,
+  markup_override_value numeric,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique (supplier_id, supplier_ref)
@@ -111,7 +113,7 @@ create table offer_prices (
   offer_id uuid not null references offers on delete cascade,
   term int not null,                                 -- 개월
   mileage int not null,                              -- 연 약정 km
-  supply_rent int not null,                          -- 공급 월 렌트료
+  supply_rent int not null,                          -- 공급사 월 렌트료 (업체 금액 그대로, 원 단위로 환산)
   primary key (offer_id, term, mileage)
 );
 create table offer_price_history (
@@ -121,17 +123,17 @@ create table offer_price_history (
   before jsonb, after jsonb
 );
 
-create table promotions (
+create table promotions (                           -- 공급사가 부담하는 할인
   id uuid primary key default gen_random_uuid(),
+  supplier_id uuid not null references suppliers,
   title text not null,
   discount int not null,                             -- 월 할인액
-  offer_ids uuid[] not null default '{}',            -- 비어 있으면 전체
+  offer_ids uuid[] not null default '{}',            -- 비어 있으면 해당 공급사 전체
   starts_at date not null,
   ends_at date not null,
   active boolean not null default true
 );
 create table settings (key text primary key, value jsonb not null);
-insert into settings values ('default_margin', '{"type":"rate","value":5}') on conflict do nothing;
 
 -- ───────── 회원·상담·계약 ─────────
 create table profiles (
@@ -156,18 +158,22 @@ create table consultations (
   created_at timestamptz not null default now()
 );
 
-create type application_status as enum ('신청', '서류대기', '심사중', '승인', '부결', '계약완료', '출고준비', '배송중', '출고완료', '취소');
+-- 심사·계약은 공급사가 합니다. 다시타는 신청을 받아 전달하고 공급사 회신으로 상태를 갱신합니다.
+create type application_status as enum ('신청접수', '공급사전달', '공급사심사', '승인', '부결', '공급사계약', '계약완료', '출고준비', '배송중', '출고완료', '취소');
 create table applications (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references profiles,
   offer_id uuid not null references offers,
   quote jsonb not null,                              -- 신청 시점 견적(조건·금액) 고정 저장
-  status application_status not null default '신청',
+  status application_status not null default '신청접수',
   identity_verified_at timestamptz,
+  eligibility jsonb not null,                        -- 나이·면허 경력 (공급사 자격 확인)
+  third_party_consent_supplier uuid not null references suppliers, -- 제3자 제공 동의 대상 공급사
+  third_party_consent_at timestamptz not null,
   staff_id uuid references staff,
   memo text,
-  contract_no text unique,
-  esign_document_id text,                            -- 전자계약 업체 문서 ID
+  supplier_application_ref text,                     -- 공급사 접수번호
+  contract_no text,                                  -- 공급사 계약번호 (계약 당사자는 공급사)
   contract_starts_at date,
   created_at timestamptz not null default now()
 );
@@ -187,16 +193,17 @@ create table application_documents (
   uploaded_at timestamptz not null default now(),
   delete_after date                                  -- 보관 기한 지나면 자동 삭제
 );
-create table settlements (
+create table settlements (                          -- 공급사에 청구할 중개 수수료
   id uuid primary key default gen_random_uuid(),
   application_id uuid not null unique references applications,
   supplier_id uuid not null references suppliers,
-  monthly_margin int not null,
-  term int not null,
   commission int not null,
+  markup_total int not null default 0,
+  term int not null,
   total int not null,
-  status text not null default '정산대기',
-  settled_at date
+  status text not null default '청구대기' check (status in ('청구대기', '청구완료', '입금완료')),
+  billed_at date,
+  paid_at date
 );
 
 -- ───────── 콘텐츠·알림·통계·연동 ─────────
@@ -216,14 +223,15 @@ create table sync_logs (
   at timestamptz not null default now()
 );
 
--- ───────── 고객 화면용 공개 뷰 (원가·마진·개인정보 제외) ─────────
+-- ───────── 고객 화면용 공개 뷰 (수수료·개인정보 제외) ─────────
 create view public_listings as
-select o.id as offer_id, v.maker, v.model, v.trim, v.body, v.first_registered, v.model_year, v.mileage, v.fuel, v.color, v.options,
-       o.deposit_rates, o.prepay_rates, o.excess_per_km, o.insurance, o.maintenance, o.penalty_rate,
-       o.buyout_available, o.delivery_fee, o.available_from, o.status, o.tags, o.updated_at
+select o.id as offer_id, s.id as supplier_id, s.name as supplier_name,
+       s.policy || coalesce(o.policy_override, '{}') as policy,   -- 실제 적용 조건
+       v.maker, v.model, v.trim, v.body, v.first_registered, v.model_year, v.mileage, v.fuel, v.color, v.options,
+       o.supplier_ref, o.buyout_price, o.available_from, o.status, o.tags, o.updated_at
 from offers o join vehicles v on v.id = o.vehicle_id join suppliers s on s.id = o.supplier_id
 where o.status in ('available', 'reserved') and s.active;
--- 고객 월 렌트료는 공급 렌트료를 노출하지 않도록 서버 함수(가격 엔진)에서 계산해 돌려줍니다.
+-- 고객 월 렌트료는 서버 함수(가격 엔진, pricing.ts와 같은 규칙)가 공급사 정책대로 계산해 돌려줍니다.
 
 -- ───────── 행 단위 보안(RLS) ─────────
 alter table suppliers enable row level security;

@@ -3,9 +3,9 @@
 
 import { useSyncExternalStore } from 'react'
 import { buildSeed, DB_VERSION } from './seed'
-import { calcQuote, defaultInputFor } from './pricing'
+import { calcQuote, defaultInputFor, eligible, policyOf } from './pricing'
 import type {
-  Application, ApplicationStatus, BodyType, DB, Fuel, Listing, Offer, PriceCell, QuoteInput, SearchFilter, StatEvent, Supplier, SyncLog, User, Vehicle,
+  Application, ApplicationStatus, BodyType, DB, Fuel, Listing, Offer, PriceCell, QuoteInput, SearchFilter, StatEvent, StdField, Supplier, SyncLog, User, Vehicle,
 } from './types'
 
 const KEY = 'dasita-db'
@@ -94,8 +94,9 @@ const vehicleOf = (o: Offer) => db.vehicles.find((v) => v.id === o.vehicleId)!
 
 function toListing(o: Offer): Listing {
   const supplier = supplierOf(o)
-  const baseQuote = calcQuote(o, supplier, db, defaultInputFor(o))
-  return { offer: o, vehicle: vehicleOf(o), supplier, fromMonthly: baseQuote.monthly, baseQuote }
+  const policy = policyOf(o, supplier)
+  const baseQuote = calcQuote(o, supplier, db.promotions, defaultInputFor(o, policy))
+  return { offer: o, vehicle: vehicleOf(o), supplier, policy, fromMonthly: baseQuote.monthly, baseQuote }
 }
 
 /** 고객에게 보이는 매물: 판매중·계약대기 + 공급업체 활성 */
@@ -114,6 +115,12 @@ export function listings(f: SearchFilter = {}): Listing[] {
   if (f.mileageMax) list = list.filter((l) => l.vehicle.mileage <= f.mileageMax!)
   if (f.monthlyMax) list = list.filter((l) => l.fromMonthly <= f.monthlyMax!)
   if (f.tag) list = list.filter((l) => l.offer.tags.includes(f.tag!))
+  if (f.supplierId) list = list.filter((l) => l.supplier.id === f.supplierId)
+  if (f.screening) list = list.filter((l) => l.policy.screening === f.screening)
+  if (f.zeroDeposit) list = list.filter((l) => l.policy.deposit.options.includes(0))
+  if (f.age) list = list.filter((l) => eligible(l.policy, f.age!).length === 0)
+  if (f.buyout) list = list.filter((l) => l.policy.buyout !== 'none')
+  if (f.maintenance) list = list.filter((l) => l.policy.maintenanceIncluded)
   const sorters: Record<NonNullable<SearchFilter['sort']>, (a: Listing, b: Listing) => number> = {
     recent: (a, b) => b.offer.createdAt.localeCompare(a.offer.createdAt),
     priceAsc: (a, b) => a.fromMonthly - b.fromMonthly,
@@ -131,7 +138,7 @@ export function listing(offerId: string): Listing | undefined {
 
 export function quote(offerId: string, input: QuoteInput) {
   const o = db.offers.find((x) => x.id === offerId)!
-  return calcQuote(o, supplierOf(o), db, input)
+  return calcQuote(o, supplierOf(o), db.promotions, input)
 }
 
 export function makers() {
@@ -196,39 +203,40 @@ export function createConsultation(input: { name: string; phone: string; offerId
   commit()
 }
 
-export function createApplication(offerId: string, input: QuoteInput) {
+/**
+ * 고객 신청 접수. 다시타는 계약 권한이 없으므로 여기서는 "신청 접수"까지만 하고,
+ * 고객 정보·서류는 동의를 받은 공급사에만 전달합니다. 심사·계약은 공급사가 합니다.
+ */
+export function createApplication(
+  offerId: string,
+  input: QuoteInput,
+  info: { age: number; licenseYears: number; documents: string[] },
+) {
   if (!session) throw new Error('로그인이 필요합니다')
+  const o = db.offers.find((x) => x.id === offerId)!
+  const sup = supplierOf(o)
+  const problems = eligible(policyOf(o, sup), info.age, info.licenseYears)
+  if (problems.length) throw new Error(problems.join('\n'))
   const q = quote(offerId, input)
+  const at = nowIso()
   const a: Application = {
     id: uid('a'),
     userId: session,
     offerId,
     quote: q,
-    status: '신청',
-    identityVerified: false,
-    documents: [],
-    history: [{ status: '신청', at: nowIso() }],
-    createdAt: nowIso(),
+    status: '신청접수',
+    identityVerified: true,
+    eligibility: { age: info.age, licenseYears: info.licenseYears },
+    consent: { supplierName: sup.name, at },
+    documents: info.documents.map((name) => ({ name, uploadedAt: at })),
+    history: [{ status: '신청접수', at, note: `${sup.name} 정보 제공 동의` }],
+    createdAt: at,
   }
   db.applications.unshift(a)
-  db.stats.push({ kind: 'apply', at: nowIso() })
+  db.stats.push({ kind: 'apply', at })
+  notify(a.userId, '신청이 접수되었어요', `${vehicleOf(o).model} 신청을 확인한 뒤 ${sup.name}에 전달해 드릴게요.`, `/contracts/${a.id}`)
   commit()
   return a
-}
-
-export function verifyIdentity(appId: string) {
-  const a = db.applications.find((x) => x.id === appId)!
-  a.identityVerified = true
-  pushStatus(a, '서류대기', '본인인증 완료')
-  commit()
-}
-
-export function submitDocuments(appId: string, names: string[]) {
-  const a = db.applications.find((x) => x.id === appId)!
-  a.documents.push(...names.map((name) => ({ name, uploadedAt: nowIso() })))
-  if (a.status === '서류대기' || a.status === '신청') pushStatus(a, '심사중', '서류 제출 완료')
-  notify(a.userId, '심사가 시작되었어요', `${vehicleOf(db.offers.find((o) => o.id === a.offerId)!).model} 신청 서류를 확인하고 있습니다.`, `/contracts/${a.id}`)
-  commit()
 }
 
 export function cancelApplication(appId: string) {
@@ -242,43 +250,47 @@ function pushStatus(a: Application, status: ApplicationStatus, note?: string) {
   a.history.push({ status, at: nowIso(), note })
 }
 
-const STATUS_MESSAGE: Partial<Record<ApplicationStatus, string>> = {
-  심사중: '신청 서류를 확인하고 있습니다.',
-  승인: '심사가 승인되었어요. 전자계약을 진행해 주세요.',
-  부결: '아쉽게도 심사가 승인되지 않았어요. 상담사가 다른 조건을 안내해 드릴게요.',
-  계약완료: '계약이 완료되었어요. 출고 일정을 안내해 드릴게요.',
-  출고준비: '차량 출고를 준비하고 있어요.',
-  배송중: '차량이 출발했어요.',
-  출고완료: '차량 인도가 완료되었어요. 내 차량에 등록되었습니다.',
+const STATUS_MESSAGE: Partial<Record<ApplicationStatus, (sup: Supplier) => string>> = {
+  공급사전달: (s) => `신청 내용을 ${s.name}에 전달했어요. 심사는 ${s.name}가 진행합니다.`,
+  공급사심사: (s) => `${s.name}가 심사하고 있어요. ${s.policy.screeningNote}`,
+  승인: (s) => `${s.name} 심사가 승인되었어요. 계약은 ${s.name}와 직접 진행합니다.`,
+  부결: (s) => `아쉽게도 ${s.name} 심사가 승인되지 않았어요. 다른 렌터카사 매물을 안내해 드릴게요.`,
+  공급사계약: (s) => `${s.name} 계약 절차가 시작되었어요. ${s.policy.contractMethod}.`,
+  계약완료: (s) => `${s.name}와 계약이 체결되었어요. 출고 일정을 안내해 드릴게요.`,
+  출고준비: (s) => `${s.name}가 차량 출고를 준비하고 있어요.`,
+  배송중: () => '차량이 출발했어요.',
+  출고완료: () => '차량 인도가 완료되었어요. 내 차량에 등록되었습니다.',
 }
 
-/** 관리자: 상태 변경 (계약·정산·재고 처리 포함) */
-export function adminSetStatus(appId: string, status: ApplicationStatus, note?: string) {
+/**
+ * 관리자: 공급사에서 받은 진행 상태를 반영합니다.
+ * (운영에서는 공급사 API·웹훅 또는 담당자가 공급사 회신을 보고 입력)
+ */
+export function adminSetStatus(appId: string, status: ApplicationStatus, note?: string, extra?: { supplierRef?: string; contractNo?: string }) {
   const a = db.applications.find((x) => x.id === appId)!
   const o = db.offers.find((x) => x.id === a.offerId)!
+  const sup = supplierOf(o)
   pushStatus(a, status, note)
+  if (extra?.supplierRef) a.supplierRef = extra.supplierRef
   if (status === '승인') o.status = 'reserved'
   if (status === '부결' || status === '취소') {
-    if (o.status === 'reserved' && !db.applications.some((x) => x.offerId === o.id && x.id !== a.id && ['승인', '계약완료'].includes(x.status))) o.status = 'available'
+    const holding = db.applications.some((x) => x.offerId === o.id && x.id !== a.id && ['승인', '공급사계약', '계약완료'].includes(x.status))
+    if (o.status === 'reserved' && !holding) o.status = 'available'
   }
   if (status === '계약완료') {
-    a.contractNo = `DST-${new Date().getFullYear()}-${a.id.slice(-5).toUpperCase()}`
-    o.status = 'sold' // 계약 완료 차량은 자동 비노출
-    const sup = supplierOf(o)
-    const monthlyMargin = a.quote.monthly - a.quote.supplyRent
-    const commission = Math.round(sup.commissionType === 'rate' ? (a.quote.supplyRent * a.quote.term * sup.commissionValue) / 100 : sup.commissionValue)
-    db.settlements.unshift({ id: uid('set-'), applicationId: a.id, supplierId: sup.id, monthlyMargin, term: a.quote.term, commission, total: monthlyMargin * a.quote.term + commission, status: '정산대기' })
+    a.contractNo = extra?.contractNo || a.contractNo || `${sup.name}-${a.id.slice(-5).toUpperCase()}`
+    o.status = 'sold' // 계약된 차량은 자동 비노출
+    const markupTotal = a.quote.markup * a.quote.term
+    db.settlements.unshift({
+      id: uid('set-'), applicationId: a.id, supplierId: sup.id, commission: a.quote.commission, markupTotal, term: a.quote.term,
+      total: a.quote.commission + markupTotal, status: '청구대기',
+    })
     db.stats.push({ kind: 'contract', at: nowIso() })
   }
   if (status === '출고완료') a.contractStartsAt = nowIso().slice(0, 10)
   const msg = STATUS_MESSAGE[status]
-  if (msg) notify(a.userId, `계약 진행: ${status}`, msg, `/contracts/${a.id}`)
+  if (msg) notify(a.userId, `진행 상황: ${status}`, msg(sup), `/contracts/${a.id}`)
   commit()
-}
-
-/** 고객 전자서명 완료 (실제로는 전자계약 업체의 완료 알림을 받아 처리) */
-export function signContract(appId: string) {
-  adminSetStatus(appId, '계약완료', '고객 전자서명 완료')
 }
 
 export function adminAssign(appId: string, staffId: string) {
@@ -297,10 +309,17 @@ export function adminUpdateConsultation(id: string, patch: Partial<DB['consultat
   commit()
 }
 
-export function settle(id: string) {
+/** 중개 수수료: 공급사에 청구 → 입금 확인 */
+export function billSettlement(id: string) {
   const s = db.settlements.find((x) => x.id === id)!
-  s.status = '정산완료'
-  s.settledAt = nowIso().slice(0, 10)
+  s.status = '청구완료'
+  s.billedAt = nowIso().slice(0, 10)
+  commit()
+}
+export function markSettlementPaid(id: string) {
+  const s = db.settlements.find((x) => x.id === id)!
+  s.status = '입금완료'
+  s.paidAt = nowIso().slice(0, 10)
   commit()
 }
 
@@ -384,11 +403,6 @@ export function saveSupplier(s: Supplier) {
   commit()
 }
 
-export function setDefaultMargin(m: DB['defaultMargin']) {
-  db.defaultMargin = m
-  commit()
-}
-
 export function savePromotion(p: DB['promotions'][number]) {
   const i = db.promotions.findIndex((x) => x.id === p.id)
   if (i >= 0) db.promotions[i] = p
@@ -401,19 +415,37 @@ export function deletePromotion(id: string) {
 }
 
 // ───────────────────────── 엑셀·API 일괄 등록 ─────────────────────────
+//
+// 공급사마다 엑셀 양식(열 이름·금액 단위·가격표 모양)이 다릅니다.
+// 공급사별로 저장한 "열 매칭"으로 업체 파일을 그대로 받아 다시타 표준 형식으로 바꿉니다.
 
-/** 엑셀(CSV) 양식 머리글. 렌트료는 연 2만km 기준이며 다른 거리는 비율로 계산합니다. */
-export const IMPORT_HEADERS = [
-  '공급사매물번호', '차대번호', '차량번호', '제조사', '모델', '트림', '차종', '최초등록', '주행거리', '연료', '색상', '옵션',
-  '차량가격', '월렌트료_12', '월렌트료_24', '월렌트료_36', '월렌트료_48', '보험', '정비', '위약금율', '인수가능', '인수금', '배송비', '출고가능일', '상태',
-] as const
+/** 업체 파일의 한 행 (머리글 → 값) */
+export type ImportRow = Record<string, string | undefined>
 
-export type ImportRow = Partial<Record<(typeof IMPORT_HEADERS)[number], string>>
-
-const MILEAGE_FACTOR: Record<number, number> = { 10000: 0.96, 20000: 1, 30000: 1.06, 40000: 1.12 }
+const UNIT: Record<Supplier['amountUnit'], number> = { 원: 1, 천원: 1000, 만원: 10000 }
 const COLOR_HEX: Record<string, string> = { 흰색: '#f1f5f9', 검정: '#1f2937', 회색: '#6b7280', 은색: '#cbd5e1', 파랑: '#1d4ed8', 빨강: '#b91c1c', 남색: '#1e3a5f' }
 const BODIES: BodyType[] = ['경차', '세단', 'SUV', 'RV', '수입']
 const FUELS: Fuel[] = ['가솔린', '디젤', '하이브리드', '전기', 'LPG']
+const KNOWN_MAKERS = ['현대', '기아', '제네시스', 'KG모빌리티', '르노코리아', '쉐보레', 'BMW', '벤츠', '아우디', '볼보', '테슬라']
+
+/** 렌트료 열 머리글: {term}=개월, {km}=km, {k}=천km, {man}=만km */
+export function priceHeader(s: Pick<Supplier, 'priceColumnPattern'>, term: number, km: number) {
+  return s.priceColumnPattern
+    .replace('{term}', String(term))
+    .replace('{km}', String(km))
+    .replace('{k}', String(km / 1000))
+    .replace('{man}', String(km / 10000))
+}
+
+/** 이 공급사 양식의 머리글 (빈 양식 내려받기·자료 검증용) */
+export function templateHeaders(s: Supplier) {
+  const base = STD_FIELDS_ORDER.map((f) => s.columnMap[f]).filter((h): h is string => !!h)
+  const prices = s.policy.terms.flatMap((t) => s.policy.mileages.map((k) => priceHeader(s, t, k)))
+  return [...base, ...prices]
+}
+const STD_FIELDS_ORDER: StdField[] = [
+  '공급사매물번호', '차대번호', '차량번호', '제조사', '모델', '트림', '차종', '최초등록', '주행거리', '연료', '색상', '옵션', '차량가격', '인수금', '출고가능일', '상태', '원본링크',
+]
 
 /** 업체마다 다른 모델명을 표준 모델명으로 맞춥니다 */
 export function normalizeModel(raw: string) {
@@ -430,32 +462,46 @@ const num = (s?: string) => Number((s ?? '').replace(/[^0-9.]/g, '')) || 0
 export interface ImportResult {
   log: SyncLog
   preview: { row: number; action: '신규' | '수정' | '중복' | '숨김' | '오류'; label: string; note?: string }[]
+  /** 매칭된 머리글 중 파일에 없는 것 / 파일에 있지만 쓰지 않는 열 */
+  columns: { missing: string[]; unused: string[] }
 }
 
 /**
- * 표준화 → 중복 식별(차대번호 > 차량번호) → 변경 비교 → 판매완료 비노출.
- * fullSync가 켜져 있으면 이번 파일에 없는 해당 업체 매물을 판매완료로 숨깁니다.
+ * 열 매칭 → 단위 환산 → 표준화 → 중복 식별(차대번호 > 차량번호, 다른 공급사 포함) → 변경 비교 → 판매완료 비노출.
+ * fullSync가 켜져 있으면 이번 자료에 없는 해당 업체 매물을 판매완료로 숨깁니다.
  */
 export function importRows(supplierId: string, rows: ImportRow[], opts: { source: SyncLog['source']; fullSync: boolean; dryRun?: boolean }): ImportResult {
   const work: DB = opts.dryRun ? structuredClone(db) : db
+  const sup = work.suppliers.find((s) => s.id === supplierId)!
+  const unit = UNIT[sup.amountUnit]
+  const get = (r: ImportRow, f: StdField) => (r[sup.columnMap[f] ?? f] ?? '').trim()
   const preview: ImportResult['preview'] = []
   const log: SyncLog = { id: uid('sl-'), supplierId, at: nowIso(), source: opts.source, created: 0, updated: 0, hidden: 0, duplicates: 0, errors: [] }
   const seen = new Set<string>()
-  const knownMakers = new Set(work.vehicles.map((v) => v.maker))
+  const knownMakers = new Set([...work.vehicles.map((v) => v.maker), ...KNOWN_MAKERS])
+
+  const expected = templateHeaders(sup)
+  const present = new Set(rows.flatMap((r) => Object.keys(r)))
+  const columns = { missing: expected.filter((h) => !present.has(h)), unused: [...present].filter((h) => !expected.includes(h)) }
 
   rows.forEach((r, idx) => {
     const line = idx + 2 // 머리글 다음 줄부터
-    const maker = (r.제조사 ?? '').trim()
-    const model = normalizeModel(r.모델 ?? '')
-    const plate = (r.차량번호 ?? '').trim()
-    const vin = (r.차대번호 ?? '').trim() || undefined
+    const maker = get(r, '제조사')
+    const model = normalizeModel(get(r, '모델'))
+    const plate = get(r, '차량번호')
+    const vin = get(r, '차대번호') || undefined
     const label = `${maker} ${model} ${plate}`.trim()
     const errs: string[] = []
     if (!maker || !model) errs.push('제조사·모델 없음')
-    else if (!knownMakers.has(maker) && !['현대', '기아', '제네시스', 'KG모빌리티', '르노코리아', '쉐보레', 'BMW', '벤츠', '아우디', '볼보', '테슬라'].includes(maker)) errs.push(`제조사 "${maker}"를 표준 제조사에 매핑하지 못함`)
+    else if (!knownMakers.has(maker)) errs.push(`제조사 "${maker}"를 표준 제조사에 매핑하지 못함`)
     if (!plate && !vin) errs.push('차량번호·차대번호 없음')
-    const rent36 = num(r.월렌트료_36)
-    if (!rent36 && !num(r.월렌트료_24) && !num(r.월렌트료_12)) errs.push('월 렌트료 없음')
+    const prices: PriceCell[] = []
+    for (const term of sup.policy.terms)
+      for (const km of sup.policy.mileages) {
+        const v = num(r[priceHeader(sup, term, km)]) * unit
+        if (v) prices.push({ term, mileage: km, supplyRent: v })
+      }
+    if (!prices.length) errs.push(`월 렌트료 없음 (예: "${priceHeader(sup, sup.policy.terms[0], sup.policy.mileages[0])}" 열)`)
     if (errs.length) {
       log.errors.push(`${line}행: ${errs.join(', ')}`)
       preview.push({ row: line, action: '오류', label: label || '(빈 행)', note: errs.join(', ') })
@@ -472,69 +518,53 @@ export function importRows(supplierId: string, rows: ImportRow[], opts: { source
 
     const existingVehicle = work.vehicles.find((v) => (vin && v.vin === vin) || (plate && v.plate === plate))
     const existingOffer = existingVehicle && work.offers.find((o) => o.vehicleId === existingVehicle.id)
-    // 다른 업체가 이미 올린 같은 차량 → 중복으로 보고 건너뜀
+    // 다른 공급사가 이미 올린 같은 차량 → 중복으로 보고 건너뜀
     if (existingOffer && existingOffer.supplierId !== supplierId) {
       log.duplicates++
-      preview.push({ row: line, action: '중복', label, note: `다른 공급업체(${work.suppliers.find((s) => s.id === existingOffer.supplierId)?.name}) 매물과 같은 차량` })
+      preview.push({ row: line, action: '중복', label, note: `다른 공급사(${work.suppliers.find((s) => s.id === existingOffer.supplierId)?.name}) 매물과 같은 차량` })
       return
     }
 
-    const sold = (r.상태 ?? '').includes('완료')
-    const firstReg = (r.최초등록 ?? '').slice(0, 7) || `${new Date().getFullYear() - 2}-01`
-    const color = (r.색상 ?? '흰색').trim()
-    const body = (BODIES.includes(r.차종 as BodyType) ? r.차종 : '세단') as BodyType
-    const fuel = (FUELS.includes(r.연료 as Fuel) ? r.연료 : '가솔린') as Fuel
+    const statusText = get(r, '상태')
+    const sold = /완료|계약|판매중지/.test(statusText) && !statusText.includes('가능')
+    const firstReg = get(r, '최초등록').replace(/[./]/g, '-').slice(0, 7) || `${new Date().getFullYear() - 2}-01`
+    const color = get(r, '색상') || '흰색'
+    const bodyRaw = get(r, '차종')
+    const fuelRaw = get(r, '연료').replace('휘발유', '가솔린').replace('경유', '디젤')
     const vehicle: Vehicle = {
       id: existingVehicle?.id ?? uid('v-'),
       vin,
       plate,
       maker,
       model,
-      trim: (r.트림 ?? '').trim(),
-      body,
+      trim: get(r, '트림'),
+      body: (BODIES.includes(bodyRaw as BodyType) ? bodyRaw : '세단') as BodyType,
       firstRegistered: firstReg,
       year: Number(firstReg.slice(0, 4)),
-      mileage: num(r.주행거리),
-      fuel,
+      mileage: num(get(r, '주행거리')),
+      fuel: (FUELS.includes(fuelRaw as Fuel) ? fuelRaw : '가솔린') as Fuel,
       color,
       colorHex: COLOR_HEX[color] ?? '#94a3b8',
-      options: (r.옵션 ?? '').split(/[;,]/).map((s) => s.trim()).filter(Boolean),
+      options: get(r, '옵션').split(/[;,/]/).map((s) => s.trim()).filter(Boolean),
       photoCount: existingVehicle?.photoCount ?? 6,
       history: existingVehicle?.history ?? [],
     }
-    const prices: PriceCell[] = []
-    for (const term of [12, 24, 36, 48]) {
-      const v = num(r[`월렌트료_${term}` as keyof ImportRow])
-      if (!v) continue
-      for (const km of [10000, 20000, 30000, 40000]) prices.push({ term, mileage: km, supplyRent: Math.round((v * MILEAGE_FACTOR[km]) / 100) * 100 })
-    }
     const offer: Offer = {
-      ...(existingOffer ?? {
-        depositRates: [0, 10, 20, 30],
-        prepayRates: [0, 10, 20, 30],
-        excessPerKm: 150,
-        maintenanceIncluded: false,
-        tags: [],
-        createdAt: nowIso(),
-      }),
+      tags: [],
+      createdAt: nowIso(),
+      ...(existingOffer ?? {}),
       id: existingOffer?.id ?? uid('o-'),
       vehicleId: vehicle.id,
       supplierId,
-      supplierRef: r.공급사매물번호 ?? existingOffer?.supplierRef ?? '',
-      supplyPrice: num(r.차량가격) || existingOffer?.supplyPrice || 0,
-      vatIncluded: true,
+      supplierRef: get(r, '공급사매물번호') || existingOffer?.supplierRef || '',
+      sourceUrl: get(r, '원본링크') || existingOffer?.sourceUrl,
+      supplyPrice: num(get(r, '차량가격')) * unit || existingOffer?.supplyPrice || 0,
       prices,
-      insurance: r.보험 || existingOffer?.insurance || '대인 무한, 대물 2억, 자차 포함',
-      maintenance: r.정비 || existingOffer?.maintenance || '정비 미포함',
-      penaltyRate: num(r.위약금율) || existingOffer?.penaltyRate || 30,
-      buyoutAvailable: (r.인수가능 ?? 'Y').toUpperCase().startsWith('Y'),
-      buyoutPrice: num(r.인수금) || undefined,
-      deliveryFee: num(r.배송비),
-      availableFrom: r.출고가능일 || nowIso().slice(0, 10),
+      buyoutPrice: num(get(r, '인수금')) * unit || undefined,
+      availableFrom: get(r, '출고가능일') || nowIso().slice(0, 10),
       status: sold ? 'sold' : existingOffer?.status === 'reserved' ? 'reserved' : 'available',
       updatedAt: nowIso(),
-    } as Offer
-    offer.maintenanceIncluded = !offer.maintenance.includes('미포함')
+    }
 
     if (existingOffer) {
       const changed = JSON.stringify(existingOffer.prices) !== JSON.stringify(offer.prices) || existingOffer.status !== offer.status || existingVehicle!.mileage !== vehicle.mileage
@@ -574,34 +604,55 @@ export function importRows(supplierId: string, rows: ImportRow[], opts: { source
   }
 
   if (!opts.dryRun) {
-    const s = db.suppliers.find((x) => x.id === supplierId)
-    if (s) s.lastSyncAt = log.at
+    sup.lastSyncAt = log.at
     db.syncLogs.unshift(log)
     commit()
   }
-  return { log, preview }
+  return { log, preview, columns }
 }
 
-/** 체험용: API 연동 업체의 자동 수집 1회 실행 (가격 변동·판매완료·신규 차량) */
-export function simulateApiSync(supplierId: string) {
-  const own = db.offers.filter((o) => o.supplierId === supplierId && o.status !== 'sold')
-  const rows: ImportRow[] = own.map((o, i) => {
-    const v = db.vehicles.find((x) => x.id === o.vehicleId)!
-    const at = (t: number) => o.prices.find((p) => p.term === t && p.mileage === 20000)?.supplyRent
-    const bump = i % 4 === 0 ? 0.97 : 1 // 일부 차량 가격 인하
-    return {
+/** 공급사 양식 그대로 행 만들기 (체험용 샘플·API 시뮬레이션에 사용) */
+export function rowsInSupplierFormat(s: Supplier, list: { v: Vehicle; o: Offer; sold?: boolean; priceFactor?: number; mileageAdd?: number }[]): ImportRow[] {
+  const unit = UNIT[s.amountUnit]
+  return list.map(({ v, o, sold, priceFactor = 1, mileageAdd = 0 }) => {
+    const std: Partial<Record<StdField, string>> = {
       공급사매물번호: o.supplierRef, 차대번호: v.vin, 차량번호: v.plate, 제조사: v.maker, 모델: v.model, 트림: v.trim, 차종: v.body,
-      최초등록: v.firstRegistered, 주행거리: String(v.mileage + (i % 3) * 300), 연료: v.fuel, 색상: v.color, 옵션: v.options.join(';'), 차량가격: String(o.supplyPrice),
-      월렌트료_12: String(Math.round((at(12) ?? 0) * bump)), 월렌트료_24: String(Math.round((at(24) ?? 0) * bump)), 월렌트료_36: String(Math.round((at(36) ?? 0) * bump)), 월렌트료_48: at(48) ? String(Math.round(at(48)! * bump)) : '',
-      보험: o.insurance, 정비: o.maintenance, 위약금율: String(o.penaltyRate), 인수가능: o.buyoutAvailable ? 'Y' : 'N', 인수금: String(o.buyoutPrice ?? ''), 배송비: String(o.deliveryFee), 출고가능일: o.availableFrom,
-      상태: i === own.length - 1 ? '판매완료' : '판매중',
+      최초등록: v.firstRegistered, 주행거리: String(v.mileage + mileageAdd), 연료: v.fuel, 색상: v.color, 옵션: v.options.join(';'),
+      차량가격: String(Math.round(o.supplyPrice / unit)), 인수금: o.buyoutPrice ? String(Math.round(o.buyoutPrice / unit)) : '',
+      출고가능일: o.availableFrom, 상태: sold ? '판매완료' : '판매중', 원본링크: o.sourceUrl ?? '',
     }
+    const row: ImportRow = {}
+    for (const f of STD_FIELDS_ORDER) if (s.columnMap[f]) row[s.columnMap[f]!] = std[f] ?? ''
+    for (const p of o.prices) {
+      if (!s.policy.terms.includes(p.term) || !s.policy.mileages.includes(p.mileage)) continue
+      const step = s.policy.roundUnit
+      row[priceHeader(s, p.term, p.mileage)] = String(Math.round((Math.round((p.supplyRent * priceFactor) / step) * step) / unit))
+    }
+    return row
   })
-  rows.push({
-    공급사매물번호: `API-${Date.now().toString().slice(-5)}`, 차대번호: `KMHNEW${Date.now()}`, 차량번호: `${100 + Math.floor(Math.random() * 199)}허 ${1000 + Math.floor(Math.random() * 8999)}`,
-    제조사: '기아', 모델: '더 뉴 셀토스', 트림: '시그니처', 차종: 'SUV', 최초등록: `${new Date().getFullYear() - 2}-04`, 주행거리: '28400', 연료: '가솔린', 색상: '회색', 옵션: '내비게이션;후방카메라;열선시트',
-    차량가격: '19800000', 월렌트료_12: '560000', 월렌트료_24: '495000', 월렌트료_36: '452000', 월렌트료_48: '431000', 보험: '대인 무한, 대물 2억, 자차 포함(면책금 30만 원)', 정비: '정비 미포함', 위약금율: '30', 인수가능: 'Y', 인수금: '12500000', 배송비: '0', 출고가능일: nowIso().slice(0, 10), 상태: '판매중',
-  })
+}
+
+/** 체험용: API 연동 공급사의 자동 수집 1회 실행 (가격 변동·판매완료·신규 차량) */
+export function simulateApiSync(supplierId: string) {
+  const s = db.suppliers.find((x) => x.id === supplierId)!
+  const own = db.offers.filter((o) => o.supplierId === supplierId && o.status !== 'sold')
+  const rows = rowsInSupplierFormat(
+    s,
+    own.map((o, i) => ({ o, v: vehicleOf(o), sold: i === own.length - 1, priceFactor: i % 4 === 0 ? 0.97 : 1, mileageAdd: (i % 3) * 300 })),
+  )
+  const ts = Date.now()
+  const newV: Vehicle = {
+    id: 'tmp', vin: `KNANEW${ts}`, plate: `${100 + Math.floor(Math.random() * 199)}허 ${1000 + Math.floor(Math.random() * 8999)}`, maker: '기아', model: '더 뉴 셀토스', trim: '시그니처',
+    body: 'SUV', firstRegistered: `${new Date().getFullYear() - 2}-04`, year: new Date().getFullYear() - 2, mileage: 28400, fuel: '가솔린', color: '회색', colorHex: '', options: ['내비게이션', '후방카메라', '열선시트'], photoCount: 6, history: [],
+  }
+  const base = 452000
+  const factor: Record<number, number> = { 12: 1.24, 24: 1.09, 36: 1, 48: 0.95, 60: 0.91, 10000: 0.96, 15000: 0.98, 20000: 1, 30000: 1.06, 40000: 1.12 }
+  const newO: Offer = {
+    id: 'tmp', vehicleId: 'tmp', supplierId, supplierRef: `API-${ts.toString().slice(-5)}`, supplyPrice: 19800000, buyoutPrice: 12500000, availableFrom: nowIso().slice(0, 10),
+    prices: s.policy.terms.flatMap((t) => s.policy.mileages.map((k) => ({ term: t, mileage: k, supplyRent: Math.round((base * factor[t] * factor[k]) / 1000) * 1000 }))),
+    status: 'available', tags: [], createdAt: nowIso(), updatedAt: nowIso(),
+  }
+  rows.push(...rowsInSupplierFormat(s, [{ v: newV, o: newO }]))
   return importRows(supplierId, rows, { source: 'API', fullSync: true })
 }
 

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Badge, Button, Field, Input, Select, Textarea } from '../components/ui'
 import { download, toCsv } from '../lib/csv'
 import { date, manwon, won } from '../lib/format'
-import { answerInquiry, deleteBanner, deleteNotice, saveBanner, saveNotice, sendPush, settle, useStore } from '../lib/store'
+import { answerInquiry, billSettlement, deleteBanner, deleteNotice, markSettlementPaid, saveBanner, saveNotice, sendPush, useStore } from '../lib/store'
 import { PageHead, Stat, Table, Td } from './shared'
 
 export function Settlements() {
@@ -14,32 +14,36 @@ export function Settlements() {
   })
   const sum = (f: (r: (typeof rows)[number]) => boolean) => rows.filter(f).reduce((n, r) => n + r.s.total, 0)
   const exportCsv = () =>
-    download('다시타_정산.csv', toCsv([
-      ['계약번호', '고객', '차량', '공급업체', '월 마진', '기간', '계약 수수료', '합계', '상태', '정산일'],
-      ...rows.map(({ s, a, v, sup, u }) => [a.contractNo ?? a.id, u?.name ?? '', `${v.model} ${v.plate}`, sup.name, s.monthlyMargin, s.term, s.commission, s.total, s.status, s.settledAt ?? '']),
+    download('다시타_중개수수료.csv', toCsv([
+      ['공급사 계약번호', '공급사', '고객', '차량', '기간', '중개 수수료', '가산액 합계', '청구 금액', '상태', '청구일', '입금일'],
+      ...rows.map(({ s, a, v, sup, u }) => [a.contractNo ?? a.id, sup.name, u?.name ?? '', `${v.model} ${v.plate}`, s.term, s.commission, s.markupTotal, s.total, s.status, s.billedAt ?? '', s.paidAt ?? '']),
     ]))
   return (
     <>
-      <PageHead title="계약 · 정산" desc="계약 완료 건의 실제 수익입니다. 월 마진은 계약기간 동안, 수수료는 계약 시 1회 받습니다." actions={<Button variant="outline" onClick={exportCsv}>엑셀(CSV) 내려받기</Button>} />
+      <PageHead title="중개 수수료 정산" desc="공급사가 계약을 체결하면 공급사에 중개 수수료를 청구합니다. 청구 → 입금 확인 순서로 관리합니다." actions={<Button variant="outline" onClick={exportCsv}>엑셀(CSV) 내려받기</Button>} />
       <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat label="계약 건수" value={`${rows.length}건`} />
-        <Stat label="총 수익 (계약기간 전체)" value={manwon(sum(() => true))} />
-        <Stat label="정산 대기" value={manwon(sum((r) => r.s.status === '정산대기'))} />
-        <Stat label="정산 완료" value={manwon(sum((r) => r.s.status === '정산완료'))} />
+        <Stat label="청구 대기" value={manwon(sum((r) => r.s.status === '청구대기'))} tone={rows.some((r) => r.s.status === '청구대기') ? 'warn' : undefined} />
+        <Stat label="청구 후 미입금" value={manwon(sum((r) => r.s.status === '청구완료'))} />
+        <Stat label="입금 완료" value={manwon(sum((r) => r.s.status === '입금완료'))} />
       </div>
-      <Table head={['계약번호', '고객', '차량', '공급업체', '월 마진', '기간', '수수료', '합계', '상태', '']} empty={rows.length === 0}>
+      <Table head={['공급사 계약번호', '공급사', '고객', '차량', '기간', '수수료 기준', '청구 금액', '상태', '']} empty={rows.length === 0}>
         {rows.map(({ s, a, v, sup, u }) => (
           <tr key={s.id}>
             <Td className="text-xs">{a.contractNo ?? a.id}</Td>
+            <Td className="font-semibold">{sup.name}</Td>
             <Td>{u?.name}</Td>
             <Td>{v.model} <span className="text-xs text-slate-500">{v.plate}</span></Td>
-            <Td>{sup.name}</Td>
-            <Td className="tabular">{won(s.monthlyMargin)}</Td>
             <Td>{s.term}개월</Td>
-            <Td className="tabular">{won(s.commission)}</Td>
+            <Td className="text-xs text-slate-500">{sup.commissionType === 'rate' ? `계약 총액 ${sup.commissionValue}%` : '건당 정액'}{s.markupTotal > 0 && ` + 가산 ${won(s.markupTotal)}`}</Td>
             <Td className="tabular font-semibold">{won(s.total)}</Td>
-            <Td>{s.status === '정산완료' ? <Badge tone="green">완료 {s.settledAt}</Badge> : <Badge tone="amber">대기</Badge>}</Td>
-            <Td>{s.status === '정산대기' && <Button size="sm" variant="outline" onClick={() => settle(s.id)}>정산 완료</Button>}</Td>
+            <Td>
+              {s.status === '입금완료' ? <Badge tone="green">입금 {s.paidAt}</Badge> : s.status === '청구완료' ? <Badge tone="blue">청구 {s.billedAt}</Badge> : <Badge tone="amber">청구 대기</Badge>}
+            </Td>
+            <Td>
+              {s.status === '청구대기' && <Button size="sm" variant="outline" onClick={() => billSettlement(s.id)}>청구함</Button>}
+              {s.status === '청구완료' && <Button size="sm" variant="outline" onClick={() => markSettlementPaid(s.id)}>입금 확인</Button>}
+            </Td>
           </tr>
         ))}
       </Table>
@@ -53,7 +57,7 @@ export function Members() {
   return (
     <>
       <PageHead title="회원 · 문의" desc={`전체 ${d.users.length}명`} />
-      <Table head={['이름', '연락처', '가입 방법', '가입일', '관심 차량', '계약 신청', '마케팅 수신']}>
+      <Table head={['이름', '연락처', '가입 방법', '가입일', '관심 차량', '렌트 신청', '마케팅 수신']}>
         {d.users.map((u) => (
           <tr key={u.id}>
             <Td className="font-semibold">{u.name}</Td>

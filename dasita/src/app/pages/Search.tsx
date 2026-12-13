@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { Button, Chip, Empty, Field, Icon, Select, Sheet } from '../../components/ui'
 import { manwon } from '../../lib/format'
 import { listings, makers, useStore } from '../../lib/store'
+import type { SupplierPolicy } from '../../lib/types'
 import type { BodyType, Fuel, SearchFilter } from '../../lib/types'
 import { Header, ListingCard, Page } from '../shared'
 
@@ -28,6 +29,12 @@ export default function Search() {
     mileageMax: Number(params.get('mileageMax')) || undefined,
     monthlyMax: Number(params.get('monthlyMax')) || undefined,
     tag: (params.get('tag') as SearchFilter['tag']) ?? undefined,
+    supplierId: params.get('supplier') ?? undefined,
+    screening: (params.get('screening') as SupplierPolicy['screening']) ?? undefined,
+    zeroDeposit: params.get('zeroDeposit') === '1',
+    age: Number(params.get('age')) || undefined,
+    buyout: params.get('buyout') === '1',
+    maintenance: params.get('maintenance') === '1',
     sort: (params.get('sort') as SearchFilter['sort']) ?? 'recent',
   }
   const set = (k: string, v?: string | number) => {
@@ -39,7 +46,9 @@ export default function Search() {
   const key = params.toString()
   const results = useStore(() => listings(f))
   const makerList = useMemo(() => makers(), [])
-  const activeCount = ['maker', 'body', 'fuel', 'yearMin', 'mileageMax', 'monthlyMax', 'tag'].filter((k) => params.get(k)).length
+  const suppliers = useStore((d) => d.suppliers.filter((s) => s.active))
+  const activeCount = ['maker', 'body', 'fuel', 'yearMin', 'mileageMax', 'monthlyMax', 'tag', 'supplier', 'screening', 'zeroDeposit', 'age', 'buyout', 'maintenance'].filter((k) => params.get(k)).length
+  const flag = (k: string, on: boolean) => set(k, on ? undefined : '1')
   const thisYear = new Date().getFullYear()
 
   return (
@@ -58,6 +67,9 @@ export default function Search() {
             </button>
           </div>
           <div className="no-scrollbar -mx-4 mt-3 flex gap-2 overflow-x-auto px-4">
+            {suppliers.map((s) => <Chip key={s.id} active={f.supplierId === s.id} onClick={() => set('supplier', f.supplierId === s.id ? undefined : s.id)}>{s.name}</Chip>)}
+            <Chip active={!!f.zeroDeposit} onClick={() => flag('zeroDeposit', !!f.zeroDeposit)}>보증금 0원</Chip>
+            <Chip active={f.screening === '무심사'} onClick={() => set('screening', f.screening === '무심사' ? undefined : '무심사')}>무심사</Chip>
             {(['특가', '즉시출고', '추천'] as const).map((t) => <Chip key={t} active={f.tag === t} onClick={() => set('tag', f.tag === t ? undefined : t)}>{t}</Chip>)}
             {BODIES.map((b) => <Chip key={b} active={f.body === b} onClick={() => set('body', f.body === b ? undefined : b)}>{b}</Chip>)}
           </div>
@@ -79,6 +91,30 @@ export default function Search() {
 
       <Sheet open={open} onClose={() => setOpen(false)} title="상세 필터">
         <div className="space-y-4">
+          <Field group label="렌터카사">
+            <div className="flex flex-wrap gap-2">
+              <Chip active={!f.supplierId} onClick={() => set('supplier', undefined)}>전체</Chip>
+              {suppliers.map((s) => <Chip key={s.id} active={f.supplierId === s.id} onClick={() => set('supplier', s.id)}>{s.name}</Chip>)}
+            </div>
+          </Field>
+          <Field group label="심사 방식">
+            <div className="flex flex-wrap gap-2">
+              {(['무심사', '간편심사', '신용심사'] as const).map((x) => <Chip key={x} active={f.screening === x} onClick={() => set('screening', f.screening === x ? undefined : x)}>{x}</Chip>)}
+            </div>
+          </Field>
+          <Field label="내 나이 (만)" hint="입력하면 이 나이로 계약할 수 있는 매물만 보여요. 렌터카사마다 최저 연령이 달라요.">
+            <Select value={f.age ?? ''} onChange={(e) => set('age', e.target.value)}>
+              <option value="">선택 안 함</option>
+              {[21, 23, 24, 25, 26, 30].map((n) => <option key={n} value={n}>만 {n}세{n === 30 ? ' 이상' : ''}</option>)}
+            </Select>
+          </Field>
+          <Field group label="계약 조건">
+            <div className="flex flex-wrap gap-2">
+              <Chip active={!!f.zeroDeposit} onClick={() => flag('zeroDeposit', !!f.zeroDeposit)}>보증금 0원 가능</Chip>
+              <Chip active={!!f.maintenance} onClick={() => flag('maintenance', !!f.maintenance)}>정비 포함</Chip>
+              <Chip active={!!f.buyout} onClick={() => flag('buyout', !!f.buyout)}>만기 인수 가능</Chip>
+            </div>
+          </Field>
           <Field label="제조사">
             <Select value={f.maker ?? ''} onChange={(e) => set('maker', e.target.value)}>
               <option value="">전체</option>

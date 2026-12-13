@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Icon } from '../../components/ui'
 import { listings, useSession, useStore } from '../../lib/store'
-import { Header, ListingCard, Page, SectionTitle } from '../shared'
+import { Header, ListingCard, Page, SectionTitle, BrokerNotice } from '../shared'
 
 export default function Home() {
   const nav = useNavigate()
@@ -83,12 +83,13 @@ export default function Home() {
         <div className="mt-8 rounded-2xl bg-white p-4 text-sm text-slate-600 ring-1 ring-slate-200/70">
           <p className="font-semibold text-slate-800">중고차 장기렌트, 이렇게 진행돼요</p>
           <ol className="mt-2 list-decimal space-y-1 pl-5">
-            <li>가입 없이 차량과 조건별 월 렌트료 확인</li>
-            <li>계약 신청 · 본인인증 · 서류 제출</li>
-            <li>심사 결과 안내 (영업일 1~2일)</li>
-            <li>전자계약 후 원하는 곳으로 배송 출고</li>
+            <li>리본카·BNK중고렌트 등 렌터카사 매물과 조건을 한곳에서 비교</li>
+            <li>다시타에서 렌트 신청 · 본인인증 · 렌터카사별 서류 제출</li>
+            <li>렌터카사가 직접 심사 (심사 방식은 렌터카사마다 달라요)</li>
+            <li>렌터카사와 계약 후 배송 출고 — 다시타가 진행 상황을 알려드려요</li>
           </ol>
         </div>
+        <div className="mt-3"><BrokerNotice /></div>
       </Page>
     </>
   )
