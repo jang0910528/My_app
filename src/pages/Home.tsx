@@ -69,14 +69,14 @@ export default function Home() {
 
         <div className="grid grid-cols-4 gap-2">
           {[
-            { to: '/newsletters', icon: 'book' as const, label: '월 소식지' },
-            { to: '/chats', icon: 'chat' as const, label: '단톡방' },
+            { to: '/newsletters', icon: 'book' as const, label: '월간 소식지' },
+            { to: '/chats', icon: 'chat' as const, label: '단체톡방' },
             { to: '/events', icon: 'calendar' as const, label: '모임 신청' },
-            { to: '/dues', icon: 'won' as const, label: '회비' },
+            { to: '/dues', icon: 'won' as const, label: '회비 납부' },
           ].map((q) => (
-            <Link key={q.to} to={q.to} className="flex flex-col items-center gap-1.5 rounded-2xl bg-white py-3 text-xs font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200/70">
-              <span className="text-navy-600"><Icon name={q.icon} size={24} /></span>
-              {q.label}
+            <Link key={q.to} to={q.to} className="flex flex-col items-center gap-2 rounded-2xl bg-white px-1 pt-3 pb-2.5 text-[clamp(11px,3.2vw,13px)] font-bold tracking-tighter text-slate-800 shadow-sm ring-1 ring-slate-200/70">
+              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-sea-50 text-navy-700"><Icon name={q.icon} size={24} /></span>
+              <span className="whitespace-nowrap">{q.label}</span>
             </Link>
           ))}
         </div>
