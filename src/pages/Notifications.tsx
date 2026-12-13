@@ -18,7 +18,7 @@ const TYPE: Record<NotificationType, { label: string; color: string }> = {
 
 export default function Notifications() {
   const nav = useNavigate()
-  const { data, error, reload, setData } = useLoad(() => api.listNotifications())
+  const { data, error, reload, setData } = useLoad(() => api.listNotifications(), [], 'notifications')
   const [filter, setFilter] = useState<'all' | 'unread'>('all')
   const list = (data ?? []).filter((n) => filter === 'all' || !n.read_at)
   const unread = (data ?? []).filter((n) => !n.read_at).length

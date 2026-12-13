@@ -19,7 +19,7 @@ export default function Events() {
   const [filter, setFilter] = useState<Filter>('all')
   const [showForm, setShowForm] = useState(false)
   const [showPast, setShowPast] = useState(false)
-  const { data, error, reload } = useLoad(() => api.listEvents())
+  const { data, error, reload } = useLoad(() => api.listEvents(), [], 'events')
 
   const all = data ?? []
   const today = startOfToday()
@@ -118,7 +118,7 @@ function RoomCard({ room: r, schedules }: { room: EventItem; schedules: EventIte
 export function EventRoom() {
   const { id } = useParams()
   const me = useMe()
-  const { data, error, reload } = useLoad(() => api.listEvents(), [id])
+  const { data, error, reload } = useLoad(() => api.listEvents(), [id], 'events')
   const [editing, setEditing] = useState(false)
   const [adding, setAdding] = useState(false)
   const [showPast, setShowPast] = useState(false)
@@ -183,7 +183,7 @@ function ScheduleCard({ event: e, onChanged, past }: { event: DatedEvent; onChan
   const me = useMe()
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(false)
-  const { data: rsvps, reload } = useLoad(() => api.listRsvps(e.id), [e.id])
+  const { data: rsvps, reload } = useLoad(() => api.listRsvps(e.id), [e.id], `rsvps-${e.id}`)
   const mine = rsvps?.find((r) => r.member_id === me.id)
   const yes = (rsvps ?? []).filter((r) => r.attending)
   const no = (rsvps ?? []).filter((r) => !r.attending)
@@ -224,7 +224,7 @@ function ScheduleCard({ event: e, onChanged, past }: { event: DatedEvent; onChan
       )}
 
       <button onClick={() => setOpen((v) => !v)} className="flex w-full items-center justify-between text-sm text-slate-600">
-        <span>참여 <b className="text-navy-700">{yes.length}</b>명 · 불참 {no.length}명</span>
+        <span>참여 <b className="text-navy-700">{rsvps ? yes.length : '–'}</b>명 · 불참 {rsvps ? no.length : '–'}명</span>
         <span className="text-xs font-semibold">{open ? '접기' : '명단 보기'}</span>
       </button>
       {open && (

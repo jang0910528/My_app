@@ -56,7 +56,7 @@ export function NewsletterThumb({ n, className = '', dark = false }: { n: Newsle
 
 export default function Newsletters() {
   const me = useMe()
-  const { data, error, reload } = useLoad(() => api.listNewsletters())
+  const { data, error, reload } = useLoad(() => api.listNewsletters(), [], 'newsletters')
   const canManage = me.role === 'admin' || me.role === 'operator'
   const [editing, setEditing] = useState<Newsletter | null>(null)
 

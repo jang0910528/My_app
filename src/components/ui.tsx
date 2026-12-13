@@ -143,6 +143,15 @@ export function Tabs<T extends string>({ value, onChange, items }: { value: T; o
 
 /** 비동기 데이터를 불러오는 간단한 훅. reload() 로 다시 불러올 수 있습니다. */
 const loadCache = new Map<string, unknown>()
+/** 이미 받아 둔 데이터를 다른 화면용으로 미리 넣어 둠 (그 탭을 처음 열 때도 바로 보이게) */
+export function primeLoadCache(key: string, value: unknown) {
+  if (!loadCache.has(key)) loadCache.set(key, value)
+}
+/** 화면이 한가할 때 미리 불러와 넣어 둠 */
+export function prefetchLoadCache(key: string, fn: () => Promise<unknown>) {
+  if (loadCache.has(key)) return
+  fn().then((v) => primeLoadCache(key, v)).catch(() => {})
+}
 /** 로그아웃 때 기억해 둔 목록을 지움 */
 export function clearLoadCache() {
   loadCache.clear()

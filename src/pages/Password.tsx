@@ -32,9 +32,10 @@ export function ChangePasswordCard() {
       setCurrent('')
       setNext('')
       setAgain('')
+      // 안내('…로그인하셨어요')가 먼저 사라진 뒤 완료 문구가 보이도록 순서 맞춤
+      if (temp) await refresh()
       setMsg('비밀번호를 바꿨어요. 다음 로그인부터 새 비밀번호를 쓰세요.')
       setOpen(false)
-      if (temp) await refresh()
     } catch (e) {
       setError((e as Error).message)
     } finally {

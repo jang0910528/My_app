@@ -13,7 +13,7 @@ export function sortExecs(list: DirectoryEntry[]) {
 }
 
 export default function Executives() {
-  const { data, error } = useLoad(() => api.listDirectory())
+  const { data, error } = useLoad(() => api.listDirectory(), [], 'members')
   const execs = sortExecs(data ?? [])
   return (
     <Page title="집행부 소개" back>

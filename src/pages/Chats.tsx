@@ -5,7 +5,7 @@ import { CHAT_KIND_LABEL, chatTitle, type ChatKind, type ChatRoom } from '../lib
 
 export default function Chats() {
   const me = useMe()
-  const { data, error } = useLoad(() => api.listChatRooms())
+  const { data, error } = useLoad(() => api.listChatRooms(), [], 'chats')
   const rooms = data ?? []
   // 기수 방은 내 기수를 맨 위로
   const byKind = (k: ChatKind) =>

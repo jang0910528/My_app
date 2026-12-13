@@ -64,7 +64,7 @@ function FadeImg({ src, eager }: { src: string; eager: boolean }) {
 /** 홈 하단 '동문 비즈니스' 영역 */
 export function HomeBusiness() {
   const me = useMe()
-  const { data } = useLoad(() => api.listBusinesses())
+  const { data } = useLoad(() => api.listBusinesses(), [], 'business')
   const list = (data ?? []).filter((b) => b.status === 'approved')
   // 홈에는 무작위로 3곳만(홈을 열 때마다 바뀜), 나머지는 전체보기에서
   const pick = useMemo(() => {

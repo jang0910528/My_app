@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Newsletter } from '../lib/types'
 import { Link, useNavigate } from 'react-router-dom'
-import { Badge, Card, Icon, Input, useLoad } from '../components/ui'
+import { Badge, Card, Icon, Input, prefetchLoadCache, primeLoadCache, useLoad } from '../components/ui'
 import { NewsletterThumb } from './Newsletters'
 import { api } from '../lib/api'
 import { useAuth, useMe } from '../lib/auth'
@@ -31,6 +31,23 @@ export default function Home() {
   }, [], 'home')
 
   const letter = useLatestLetter(data?.letters)
+
+  // 홈에서 이미 받은 목록은 다른 탭에도 넣어 두고, 군 뉴스·업체 목록은 미리 받아 둠
+  // → 아래 탭을 처음 눌러도 기다리지 않고 바로 보임
+  useEffect(() => {
+    if (!data) return
+    primeLoadCache('members', data.members)
+    primeLoadCache('board-notice', data.notices)
+    primeLoadCache('board-family', data.family)
+    primeLoadCache('events', data.events)
+    primeLoadCache('chats', data.chats)
+    if (data.letters.length) primeLoadCache('newsletters', data.letters)
+    const t = setTimeout(() => {
+      prefetchLoadCache('news-military', () => api.listNews('military'))
+      prefetchLoadCache('business', () => api.listBusinesses())
+    }, 800)
+    return () => clearTimeout(t)
+  }, [data])
 
   const allEvents = data?.events ?? []
   const upcoming = upcomingDated(allEvents).slice(0, 3)
