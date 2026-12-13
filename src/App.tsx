@@ -10,6 +10,8 @@ import Directory from './pages/Directory'
 import DuesPage from './pages/Dues'
 import Events, { EventRoom } from './pages/Events'
 import Privacy, { ConsentGate } from './pages/Privacy'
+import Install from './pages/Install'
+import { InstallSheet } from './components/InstallGuide'
 import Home from './pages/Home'
 import Login from './pages/Login'
 import Me from './pages/Me'
@@ -102,6 +104,7 @@ export default function App() {
       <DemoBanner />
       <ScrollToTop />
       <TypingWatcher />
+      <InstallSheet />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/members" element={<Directory />} />
@@ -112,6 +115,7 @@ export default function App() {
         <Route path="/events" element={<Events />} />
         <Route path="/events/:id" element={<EventRoom />} />
         <Route path="/privacy" element={<Privacy />} />
+        <Route path="/install" element={<Install />} />
         <Route path="/news" element={<News />} />
         <Route path="/news/:id" element={<NewsDetail />} />
         <Route path="/business" element={<BusinessList />} />

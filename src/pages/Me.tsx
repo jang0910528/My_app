@@ -115,6 +115,7 @@ export default function Me() {
           </a>
         )}
         <MenuLink to="/notifications" icon="bell" label="알림함 · 푸시 알림 설정" />
+        <MenuLink to="/install" icon="phone" label="앱 설치 방법 (홈 화면에 추가)" />
         <MenuLink to="/business" icon="store" label="동문 비즈니스 · 내 업체 등록" />
         <MenuLink to="/chats" icon="chat" label="단톡방 (중앙회·기수·기타)" />
         <MenuLink to="/dues" icon="won" label="회비 납부 참여·현황" />
@@ -238,7 +239,7 @@ export default function Me() {
   )
 }
 
-function MenuLink({ to, icon, label, highlight }: { to: string; icon: 'shield' | 'chat' | 'won' | 'book' | 'bell' | 'store'; label: string; highlight?: boolean }) {
+function MenuLink({ to, icon, label, highlight }: { to: string; icon: 'shield' | 'chat' | 'won' | 'book' | 'bell' | 'store' | 'phone'; label: string; highlight?: boolean }) {
   return (
     <Link to={to} className={`flex items-center gap-3 px-4 py-3.5 ${highlight ? 'font-bold text-navy-900' : 'text-slate-700'}`}>
       <span className={highlight ? 'text-gold-500' : 'text-navy-600'}><Icon name={icon} /></span>
