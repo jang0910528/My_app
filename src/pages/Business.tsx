@@ -23,7 +23,12 @@ export function Logo({ b, size = 56 }: { b: Pick<Business, 'logo' | 'name'>; siz
 
 export function BusinessCard({ b }: { b: Business }) {
   return (
-    <Link to={`/business/${b.id}`} className="flex items-center gap-3 px-4 py-3">
+    <Link
+      to={`/business/${b.id}`}
+      // 누르는 순간 앞쪽 사진을 미리 받기 시작 (화면이 열릴 때 더 빨리 보이게)
+      onPointerDown={() => (b.images ?? []).slice(0, 3).forEach((src) => { new Image().src = src })}
+      className="flex items-center gap-3 px-4 py-3"
+    >
       <Logo b={b} />
       <div className="min-w-0 flex-1">
         <p className="flex items-center gap-1.5 truncate font-bold">
@@ -35,6 +40,24 @@ export function BusinessCard({ b }: { b: Business }) {
       </div>
       <Icon name="chevron" size={18} />
     </Link>
+  )
+}
+
+/** 사진이 받아지는 동안 회색 자리를 보여 주고, 다 받으면 부드럽게 나타남 */
+function FadeImg({ src, eager }: { src: string; eager: boolean }) {
+  const [loaded, setLoaded] = useState(false)
+  return (
+    <span className={`relative block h-72 overflow-hidden rounded-xl ring-1 ring-slate-200 ${loaded ? '' : 'w-52 animate-pulse bg-slate-200'}`}>
+      <img
+        src={src}
+        alt=""
+        loading={eager ? 'eager' : 'lazy'}
+        decoding="async"
+        onLoad={() => setLoaded(true)}
+        onError={() => setLoaded(true)}
+        className={`h-72 w-auto max-w-[85vw] object-cover transition-opacity duration-300 ${loaded ? 'opacity-100' : 'absolute inset-0 opacity-0'}`}
+      />
+    </span>
   )
 }
 
@@ -195,7 +218,7 @@ export function BusinessDetail() {
               <div className="-mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 {b.images.map((src, i) => (
                   <button key={src} onClick={() => setViewer(i)} className="shrink-0 snap-start scroll-ml-4">
-                    <img src={src} alt="" className="h-72 w-auto max-w-[85vw] rounded-xl bg-slate-100 object-cover ring-1 ring-slate-200" />
+                    <FadeImg src={src} eager={i < 2} />
                   </button>
                 ))}
               </div>

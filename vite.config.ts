@@ -22,7 +22,22 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       // 관리자 사이트 주소는 회원 앱으로 바꿔치기하지 않습니다.
-      workbox: { navigateFallbackDenylist: [/\/admin/], importScripts: ['push-sw.js'] },
+      workbox: {
+        navigateFallbackDenylist: [/\/admin/],
+        importScripts: ['push-sw.js'],
+        // 업체 사진·프로필 사진 등 공개 이미지는 한 번 받으면 휴대폰에 저장해 두고 바로 보여 줌
+        runtimeCaching: [
+          {
+            urlPattern: /\/storage\/v1\/object\/public\//,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'ocs-images',
+              expiration: { maxEntries: 400, maxAgeSeconds: 60 * 60 * 24 * 30 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+        ],
+      },
       includeAssets: ['favicon.png', 'logo.png', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'push-sw.js'],
       manifest: {
         name: '(사)해군OCS장교중앙회 동문수첩',

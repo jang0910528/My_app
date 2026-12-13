@@ -329,7 +329,7 @@ export function createSupabaseApi(url: string, key: string): Api {
     },
     async uploadBusinessImage(file) {
       const path = `${await uid()}/${crypto.randomUUID()}.jpg`
-      check(await sb.storage.from('business').upload(path, file, { contentType: file.type || 'image/jpeg' }))
+      check(await sb.storage.from('business').upload(path, file, { contentType: file.type || 'image/jpeg', cacheControl: '31536000' }))
       return sb.storage.from('business').getPublicUrl(path).data.publicUrl
     },
     async listAllBusinesses() {
