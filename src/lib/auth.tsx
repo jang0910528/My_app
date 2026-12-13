@@ -9,7 +9,7 @@ interface AuthState {
 }
 
 /** 마지막 사용 후 이 시간이 지나면 다시 로그인해야 합니다 */
-export const SESSION_HOURS = 1
+export const SESSION_HOURS = 24 * 30 // 30일
 const ACTIVE_KEY = 'ocs-last-active'
 
 function readActive(): number {
