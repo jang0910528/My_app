@@ -190,10 +190,16 @@ export function BusinessDetail() {
           )}
 
           {b.images.length > 0 && (
-            <div className="grid grid-cols-3 gap-2">
-              {b.images.map((src, i) => (
-                <button key={src} onClick={() => setViewer(i)}><img src={src} alt="" className="aspect-square w-full rounded-xl object-cover" /></button>
-              ))}
+            <div>
+              {/* 옆으로 밀어서 넘겨 보기, 누르면 크게 보기 */}
+              <div className="-mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                {b.images.map((src, i) => (
+                  <button key={src} onClick={() => setViewer(i)} className="shrink-0 snap-start scroll-ml-4">
+                    <img src={src} alt="" className="h-72 w-auto max-w-[85vw] rounded-xl bg-slate-100 object-cover ring-1 ring-slate-200" />
+                  </button>
+                ))}
+              </div>
+              {b.images.length > 1 && <p className="mt-1.5 text-center text-xs text-slate-500">사진 {b.images.length}장 · 옆으로 밀어서 보세요 · 누르면 크게 보여요</p>}
             </div>
           )}
 
