@@ -15,6 +15,7 @@ export default function MemberDetail() {
   const active = m.service_status === 'active'
   const rows: [string, string][] = [
     ['기수', m.cohort ? `${m.cohort}기` : ''],
+    ...(m.exec_title ? ([['집행부', m.exec_title], ['담당', m.exec_duty]] as [string, string][]) : []),
     ['복무', serviceLabel(m)],
     ['병과', m.branch],
     [active ? '근무지역' : '지역', m.region],
@@ -28,7 +29,7 @@ export default function MemberDetail() {
       <Card className="flex flex-col items-center gap-2 py-6 text-center">
         <Avatar name={m.name} src={m.avatar} size={96} />
         <h2 className="mt-1 flex items-center gap-1.5 text-xl font-bold">
-          {m.name} {m.role === 'admin' && <Badge tone="gold">운영진</Badge>}
+          {m.name} {m.exec_title ? <Badge>{m.exec_title}</Badge> : m.role === 'admin' && <Badge tone="gold">운영진</Badge>}
         </h2>
         <p className="text-sm text-slate-500">해군 OCS {m.cohort}기{m.branch && ` · ${m.branch}`}</p>
         <Badge tone={active ? 'navy' : 'gray'}>{serviceLabel(m)}</Badge>

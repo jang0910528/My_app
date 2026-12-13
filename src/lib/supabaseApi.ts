@@ -240,13 +240,14 @@ export function createSupabaseApi(url: string, key: string): Api {
     async getSettings() {
       const rows = check(await sb.from('settings').select('*')) ?? []
       const map = Object.fromEntries(rows.map((r: { key: string; value: string }) => [r.key, r.value]))
-      return { annual_dues: Number(map.annual_dues ?? 0), dues_account: map.dues_account ?? '' } as Settings
+      return { annual_dues: Number(map.annual_dues ?? 0), dues_account: map.dues_account ?? '', dues_holder: map.dues_holder ?? '' } as Settings
     },
     async updateSettings(s) {
       check(
         await sb.from('settings').upsert([
           { key: 'annual_dues', value: String(s.annual_dues) },
           { key: 'dues_account', value: s.dues_account },
+          { key: 'dues_holder', value: s.dues_holder },
         ]),
       )
     },

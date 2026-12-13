@@ -15,6 +15,7 @@ import Me from './pages/Me'
 import News, { NewsDetail } from './pages/News'
 import BusinessList, { BusinessDetail, BusinessForm } from './pages/Business'
 import Notifications from './pages/Notifications'
+import Executives from './pages/Executives'
 import Newsletters from './pages/Newsletters'
 import MemberDetail from './pages/MemberDetail'
 import Pending from './pages/Pending'
@@ -85,6 +86,7 @@ export default function App() {
         <Route path="/business/:id" element={<BusinessDetail />} />
         <Route path="/business/:id/edit" element={<BusinessForm />} />
         <Route path="/notifications" element={<Notifications />} />
+        <Route path="/executives" element={<Executives />} />
         <Route path="/newsletters" element={<Newsletters />} />
         <Route path="/chats" element={<Chats />} />
         <Route path="/dues" element={<DuesPage />} />

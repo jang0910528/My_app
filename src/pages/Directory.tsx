@@ -29,7 +29,7 @@ export default function Directory() {
       if (cohort && String(m.cohort) !== cohort) return false
       if (region && m.region !== region) return false
       if (branch && m.branch !== branch) return false
-      const hay = `${m.name} ${m.cohort ?? ''} ${m.company} ${m.job_title} ${m.region} ${m.branch} ${m.rank} ${m.service_status === 'active' ? '현역' : '예비역'}`.toLowerCase()
+      const hay = `${m.name} ${m.cohort ?? ''} ${m.company} ${m.job_title} ${m.region} ${m.branch} ${m.rank} ${m.service_status === 'active' ? '현역' : '예비역'} ${m.exec_title} ${m.exec_duty} ${m.exec_title ? '집행부' : ''}`.toLowerCase()
       return words.every((w) => hay.includes(w))
     })
   }, [data, q, cohort, region, branch])
@@ -79,6 +79,12 @@ export default function Directory() {
         )}
       </div>
 
+      <Link to="/executives" className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3 shadow-sm ring-1 ring-slate-200/70">
+        <span className="text-sea-600"><Icon name="users" /></span>
+        <span className="flex-1 font-semibold">집행부 소개 · 담당 역할</span>
+        <span className="text-slate-300"><Icon name="chevron" size={18} /></span>
+      </Link>
+
       <ErrorText>{error}</ErrorText>
       {!data && !error && <Loading />}
       {data && <p className="text-xs text-slate-500">{filtered.length}명</p>}
@@ -94,7 +100,7 @@ export default function Directory() {
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-1.5 font-semibold">
                     {m.name}
-                    {m.role === 'admin' && <Badge tone="gold">운영진</Badge>}
+                    {m.exec_title ? <Badge>{m.exec_title}</Badge> : m.role === 'admin' && <Badge tone="gold">운영진</Badge>}
                     {m.id === me.id && <Badge tone="gray">나</Badge>}
                   </p>
                   <p className="truncate text-sm text-slate-500">

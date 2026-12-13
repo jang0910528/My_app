@@ -79,16 +79,17 @@ export default function DuesPage() {
         </Card>
       )}
 
-      {me.dues_opt_in && data.settings.dues_account && (
+      {data.settings.dues_account && (
         <Card className="space-y-2">
           <h2 className="font-bold">입금 계좌</h2>
-          <div className="flex items-center gap-2 rounded-xl bg-slate-50 p-3">
-            <span className="flex-1 text-[15px] font-medium">{data.settings.dues_account}</span>
+          <div className="space-y-2 rounded-xl bg-slate-50 p-3">
+            <p className="text-[17px] font-bold tracking-tight whitespace-nowrap">{data.settings.dues_account}</p>
+            {data.settings.dues_holder && <p className="text-sm text-slate-600">예금주 : {data.settings.dues_holder}</p>}
             <button
-              onClick={() => navigator.clipboard?.writeText(data.settings.dues_account).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500) }).catch(() => {})}
-              className="rounded-lg bg-white px-3 py-1.5 text-xs font-semibold ring-1 ring-slate-200"
+              onClick={() => navigator.clipboard?.writeText(data.settings.dues_account.replace(/[^0-9-]/g, '').replace(/^-+|-+$/g, '')).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500) }).catch(() => {})}
+              className="w-full rounded-lg bg-white py-2 text-sm font-semibold ring-1 ring-slate-200"
             >
-              {copied ? '복사됨' : '복사'}
+              {copied ? '복사됨' : '계좌번호 복사'}
             </button>
           </div>
           <p className="text-xs text-slate-500">입금자명은 "기수+이름"(예: 120홍길동)으로 해 주세요. 운영진이 확인 후 납부 처리합니다.</p>

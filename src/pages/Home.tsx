@@ -5,6 +5,7 @@ import { useMe } from '../lib/auth'
 import { dday, formatDate, formatDateTime } from '../lib/format'
 import { useUnread } from '../lib/notify'
 import { HomeBusiness } from './Business'
+import { HomeExecutives } from './Executives'
 import { KIND_LABEL } from './Events'
 import { BellButton } from './Notifications'
 
@@ -93,6 +94,8 @@ export default function Home() {
             <Icon name="chevron" size={18} />
           </Link>
         )}
+
+        {data && <HomeExecutives members={data.members} />}
 
         <Section title="공지사항" to="/board?tab=notice">
           {(data?.notices ?? []).slice(0, 3).map((p) => (

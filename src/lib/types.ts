@@ -1,6 +1,8 @@
 export type Status = 'pending' | 'approved' | 'rejected'
 export type Role = 'member' | 'admin'
 export type ServiceStatus = 'active' | 'reserve'
+/** 집행부 직책 (관리자가 지정, 목록에 없는 직책도 직접 입력 가능) */
+export const EXEC_TITLES = ['회장', '수석부회장', '부회장', '사무총장', '사무국장', '재무이사', '감사', '이사', '지부장', '기수대표']
 export const RANKS = ['소위', '중위', '대위', '소령', '중령', '대령', '준장', '소장', '중장', '대장']
 
 export interface Profile {
@@ -24,6 +26,9 @@ export interface Profile {
   service_status: ServiceStatus
   rank: string
   discharge_year: number | null
+  exec_title: string
+  exec_duty: string
+  exec_order: number
   status: Status
   role: Role
   created_at: string
@@ -32,7 +37,7 @@ export interface Profile {
 /** 명부에 보이는 동문 정보 (비공개 항목은 빈 문자열) */
 export type DirectoryEntry = Pick<
   Profile,
-  'id' | 'name' | 'cohort' | 'branch' | 'region' | 'job_title' | 'bio' | 'role' | 'company' | 'phone' | 'email' | 'avatar' | 'service_status' | 'rank' | 'discharge_year'
+  'id' | 'name' | 'cohort' | 'branch' | 'region' | 'job_title' | 'bio' | 'role' | 'company' | 'phone' | 'email' | 'avatar' | 'service_status' | 'rank' | 'discharge_year' | 'exec_title' | 'exec_duty' | 'exec_order'
 >
 
 export type PostCategory = 'notice' | 'family'
@@ -158,6 +163,7 @@ export interface Dues {
 export interface Settings {
   annual_dues: number
   dues_account: string
+  dues_holder: string
 }
 
 export interface SignUpInput {

@@ -4,15 +4,16 @@ import { api } from '../lib/api'
 import { useMe } from '../lib/auth'
 import { downloadCsv } from '../lib/csv'
 import { formatDate, won } from '../lib/format'
-import type { Business, Dues, Profile } from '../lib/types'
+import { EXEC_TITLES, type Business, type Dues, type Profile } from '../lib/types'
 import { Logo, STATUS_LABEL } from './Business'
 import { BroadcastForm } from './Notifications'
 import { Link } from 'react-router-dom'
 
-type Tab = 'approve' | 'members' | 'business' | 'notify' | 'dues' | 'chats' | 'settings'
+type Tab = 'approve' | 'members' | 'execs' | 'business' | 'notify' | 'dues' | 'chats' | 'settings'
 const TABS: { value: Tab; label: string }[] = [
   { value: 'approve', label: '가입 승인' },
   { value: 'members', label: '회원 관리' },
+  { value: 'execs', label: '집행부' },
   { value: 'business', label: '비즈니스 승인' },
   { value: 'notify', label: '알림 보내기' },
   { value: 'dues', label: '회비 관리' },
@@ -45,6 +46,7 @@ export default function Admin() {
       {profiles && tab === 'members' && <Members profiles={profiles} onChange={reload} />}
       {profiles && tab === 'dues' && <DuesAdmin profiles={profiles.filter((p) => p.status === 'approved')} />}
       {profiles && tab === 'chats' && <ChatsAdmin profiles={profiles} />}
+      {profiles && tab === 'execs' && <ExecsAdmin profiles={profiles} onChange={reload} />}
       {tab === 'business' && <BusinessApprove />}
       {tab === 'notify' && <BroadcastForm />}
       {tab === 'settings' && <SettingsAdmin />}
@@ -298,8 +300,11 @@ export function SettingsAdmin() {
     <Card className="space-y-3">
       <h3 className="font-bold">회비 설정</h3>
       <p className="text-xs text-slate-500">회비는 회원이 참여 여부와 금액을 직접 정합니다.</p>
-      <Field label="입금 계좌" hint="회비 납부에 참여한 회원의 회비 화면에 표시됩니다.">
-        <Input value={data.dues_account} onChange={(e) => setData({ ...data, dues_account: e.target.value })} placeholder="○○은행 000-000-000000 (예금주)" />
+      <Field label="입금 계좌" hint="회원의 회비 화면에 표시됩니다.">
+        <Input value={data.dues_account} onChange={(e) => setData({ ...data, dues_account: e.target.value })} placeholder="○○은행 000-000-000000" />
+      </Field>
+      <Field label="예금주">
+        <Input value={data.dues_holder ?? ''} onChange={(e) => setData({ ...data, dues_holder: e.target.value })} />
       </Field>
       {msg && <p className="text-sm font-semibold text-emerald-700">{msg}</p>}
       <Button className="w-full" onClick={async () => { await api.updateSettings(data); setMsg('저장했습니다.') }}>저장</Button>
@@ -366,5 +371,78 @@ export function BusinessApprove({ linkBase = '#/business/' }: { linkBase?: strin
         </Card>
       ))}
     </div>
+  )
+}
+
+/** 집행부 지정 (직책·담당 역할·표시 순서) */
+export function ExecsAdmin({ profiles, onChange }: { profiles: Profile[]; onChange: () => void }) {
+  const approved = profiles.filter((p) => p.status === 'approved').sort((a, b) => (a.cohort ?? 0) - (b.cohort ?? 0) || a.name.localeCompare(b.name, 'ko'))
+  const execs = approved.filter((p) => p.exec_title).sort((a, b) => a.exec_order - b.exec_order)
+  const [id, setId] = useState('')
+  const [title, setTitle] = useState('')
+  const [duty, setDuty] = useState('')
+  const [order, setOrder] = useState('')
+  const [error, setError] = useState('')
+
+  function pick(pid: string) {
+    const p = profiles.find((x) => x.id === pid)
+    setId(pid)
+    setTitle(p?.exec_title ?? '')
+    setDuty(p?.exec_duty ?? '')
+    setOrder(p?.exec_title ? String(p.exec_order) : String((execs.at(-1)?.exec_order ?? 0) + 1))
+  }
+  async function save(pid: string, exec_title: string, exec_duty: string, exec_order: number) {
+    setError('')
+    try {
+      await api.updateMember(pid, { exec_title, exec_duty, exec_order })
+      setId('')
+      onChange()
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+
+  return (
+    <>
+      <Card className="space-y-3">
+        <h3 className="font-bold">집행부 지정 · 수정</h3>
+        <Field label="회원">
+          <Select value={id} onChange={pick}>
+            <option value="">선택</option>
+            {approved.map((p) => <option key={p.id} value={p.id}>{p.cohort}기 {p.name}{p.exec_title ? ` (${p.exec_title})` : ''}</option>)}
+          </Select>
+        </Field>
+        {id && (
+          <>
+            <div className="grid grid-cols-3 gap-2">
+              <div className="col-span-2">
+                <Field label="직책">
+                  <Input list="exec-titles-app" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="예) 회장" />
+                  <datalist id="exec-titles-app">{EXEC_TITLES.map((t) => <option key={t} value={t} />)}</datalist>
+                </Field>
+              </div>
+              <Field label="순서"><Input value={order} inputMode="numeric" onChange={(e) => setOrder(e.target.value.replace(/\D/g, ''))} /></Field>
+            </div>
+            <Field label="담당 역할"><Input value={duty} onChange={(e) => setDuty(e.target.value)} placeholder="예) 회비 관리 · 결산 보고" /></Field>
+            <ErrorText>{error}</ErrorText>
+            <Button className="w-full" onClick={() => (title.trim() ? save(id, title.trim(), duty.trim(), Number(order || 100)) : setError('직책을 입력해 주세요.'))}>저장</Button>
+          </>
+        )}
+      </Card>
+      <Card className="divide-y divide-slate-100 p-0">
+        {execs.map((p) => (
+          <div key={p.id} className="flex items-center gap-3 px-4 py-3">
+            <span className="w-7 text-center text-xs text-slate-400">{p.exec_order}</span>
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold"><span className="text-sea-600">{p.exec_title}</span> {p.name} <span className="text-sm font-normal text-slate-500">{p.cohort}기</span></p>
+              {p.exec_duty && <p className="truncate text-xs text-slate-500">{p.exec_duty}</p>}
+            </div>
+            <button onClick={() => pick(p.id)} className="text-xs font-semibold text-navy-600">수정</button>
+            <button onClick={() => { if (confirm(`${p.name} 님을 집행부에서 해제할까요?`)) save(p.id, '', '', 100) }} className="text-xs font-semibold text-red-600">해제</button>
+          </div>
+        ))}
+        {execs.length === 0 && <Empty>지정된 집행부가 없습니다.</Empty>}
+      </Card>
+    </>
   )
 }

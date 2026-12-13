@@ -16,7 +16,7 @@ interface Store {
   currentUserId: string | null
 }
 
-const KEY = 'ocs-alumni-demo-v4'
+const KEY = 'ocs-alumni-demo-v5'
 const memory: { data: string | null } = { data: null }
 
 function load(): string | null {
@@ -79,6 +79,9 @@ function person(
     service_status: 'reserve',
     rank: '대위',
     discharge_year: 2000 + (cohort - 90),
+    exec_title: '',
+    exec_duty: '',
+    exec_order: 100,
     status: 'approved',
     role: 'member',
     created_at: daysFromNow(-60),
@@ -94,19 +97,25 @@ function seed(): Store {
       dues_amount: 50000,
       bio: '동문회 운영을 맡고 있습니다. 문의는 언제든 연락 주세요.',
       email: 'admin@demo',
+      exec_title: '사무총장',
+      exec_duty: '회원 관리 · 가입 승인 · 앱 운영',
+      exec_order: 3,
     }),
     person('member', '이해군', 118, '정보통신', '부산', '한빛해운', '운항관리팀장', '0002', {
       email: 'member@demo',
+      exec_title: '지부장',
+      exec_duty: '부산·경남 지부 모임 운영',
+      exec_order: 20,
       bio: '부산 지역 동문 모임 총무입니다.',
     }),
-    person('p3', '박바다', 105, '보급', '서울', '서해물산', '대표이사', '0003', { dues_opt_in: true, dues_amount: 100000 }),
+    person('p3', '박바다', 105, '보급', '서울', '서해물산', '대표이사', '0003', { dues_opt_in: true, dues_amount: 100000, exec_title: '회장', exec_duty: '중앙회 대표 · 총회 주재', exec_order: 1 }),
     person('p4', '최항해', 118, '함정', '경기', '파랑엔지니어링', '수석연구원', '0004', { show_phone: false }),
     person('p5', '정파도', 121, '항공', '대전', '하늘항공정비', '정비본부장', '0005', { dues_opt_in: true, dues_amount: 30000 }),
     person('p6', '강등대', 109, '법무', '서울', '등대법률사무소', '변호사', '0006', { show_email: false }),
     person('p7', '윤닻별', 125, '정보', '인천', '인천항만공사', '과장', '0007', { rank: '소령' }),
     person('p8', '한물결', 112, '의무', '광주', '물결내과', '원장', '0008', { show_company: false }),
     person('p9', '오갈매', 130, '함정', '경남', '', '', '0009', { service_status: 'active', rank: '대위', discharge_year: null }),
-    person('p10', '서수평', 105, '재정', '서울', '수평회계법인', '파트너', '0010', { dues_opt_in: true, dues_amount: 50000 }),
+    person('p10', '서수평', 105, '재정', '서울', '수평회계법인', '파트너', '0010', { dues_opt_in: true, dues_amount: 50000, exec_title: '재무이사', exec_duty: '회비 관리 · 결산 보고', exec_order: 5 }),
     person('pend1', '신입회', 131, '함정', '부산', '', '', '0011', {
       status: 'pending',
       created_at: daysFromNow(-1),
@@ -225,7 +234,7 @@ function seed(): Store {
       { id: uuid(), user_id: 'admin', type: 'admin', title: '비즈니스 등록 심사 요청', body: '바다횟집 · 오갈매', link: '/admin', read_at: null, created_at: daysFromNow(-1) },
     ],
     dues,
-    settings: { annual_dues: 50000, dues_account: '예시은행 000-0000-0000 (동문회)' },
+    settings: { annual_dues: 50000, dues_account: '하나은행 779-910016-13104', dues_holder: '해군사관후보생장교중앙회' },
     currentUserId: null,
   }
 }
@@ -300,6 +309,9 @@ export function createDemoApi(): Api {
       service_status: p.service_status,
       rank: p.rank,
       discharge_year: p.discharge_year,
+      exec_title: p.exec_title,
+      exec_duty: p.exec_duty,
+      exec_order: p.exec_order,
     }
   }
   const delay = <T,>(v: T) => new Promise<T>((r) => setTimeout(() => r(v), 80))
@@ -358,7 +370,9 @@ export function createDemoApi(): Api {
     },
     async updateMyProfile(patch) {
       const m = requireMe()
-      Object.assign(m, patch)
+      const { exec_title, exec_duty, exec_order, ...safe } = patch
+      Object.assign(m, m.role === 'admin' ? patch : safe)
+      void exec_title; void exec_duty; void exec_order
       if (m.service_status === 'active') Object.assign(m, { company: '', job_title: '', discharge_year: null })
       commit()
       notify()

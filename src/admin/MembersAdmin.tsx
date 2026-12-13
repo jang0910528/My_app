@@ -4,7 +4,7 @@ import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { downloadCsv } from '../lib/csv'
 import { formatDate, serviceLabel } from '../lib/format'
-import { RANKS, type Profile, type Role, type ServiceStatus, type Status } from '../lib/types'
+import { EXEC_TITLES, RANKS, type Profile, type Role, type ServiceStatus, type Status } from '../lib/types'
 
 const STATUS_LABEL: Record<Status, string> = { approved: '승인', pending: '대기', rejected: '정지/거절' }
 
@@ -31,8 +31,8 @@ export default function MembersAdmin({ profiles, onChange }: { profiles: Profile
   function exportCsv() {
     downloadCsv(
       `동문명부_${new Date().toISOString().slice(0, 10)}.csv`,
-      ['이름', '기수', '복무', '계급', '전역연도', '병과', '지역', '직장', '직책', '휴대폰', '이메일', '상태', '권한', '가입일'],
-      list.map((p) => [p.name, p.cohort, p.service_status === 'active' ? '현역' : '예비역', p.rank, p.discharge_year ?? '', p.branch, p.region, p.company, p.job_title, p.phone, p.email, STATUS_LABEL[p.status], p.role === 'admin' ? '관리자' : '회원', formatDate(p.created_at)]),
+      ['이름', '기수', '집행부 직책', '담당 역할', '복무', '계급', '전역연도', '병과', '지역', '직장', '직책', '휴대폰', '이메일', '상태', '권한', '가입일'],
+      list.map((p) => [p.name, p.cohort, p.exec_title, p.exec_duty, p.service_status === 'active' ? '현역' : '예비역', p.rank, p.discharge_year ?? '', p.branch, p.region, p.company, p.job_title, p.phone, p.email, STATUS_LABEL[p.status], p.role === 'admin' ? '관리자' : '회원', formatDate(p.created_at)]),
     )
   }
 
@@ -72,7 +72,7 @@ export default function MembersAdmin({ profiles, onChange }: { profiles: Profile
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs text-slate-500">
               <tr>
-                {['이름', '기수', '복무', '병과', '지역', '직장 / 직책', '휴대폰', '이메일', '상태', '가입일'].map((h) => (
+                {['이름', '기수', '집행부', '복무', '병과', '지역', '직장 / 직책', '휴대폰', '이메일', '상태', '가입일'].map((h) => (
                   <th key={h} className="px-3 py-2.5 font-semibold whitespace-nowrap">{h}</th>
                 ))}
               </tr>
@@ -84,6 +84,7 @@ export default function MembersAdmin({ profiles, onChange }: { profiles: Profile
                     {p.name} {p.role === 'admin' && <Badge tone="gold">관리자</Badge>}
                   </td>
                   <td className="px-3 py-2.5">{p.cohort}</td>
+                  <td className="px-3 py-2.5 whitespace-nowrap">{p.exec_title}</td>
                   <td className="px-3 py-2.5 whitespace-nowrap">{serviceLabel(p)}</td>
                   <td className="px-3 py-2.5">{p.branch}</td>
                   <td className="px-3 py-2.5">{p.region}</td>
@@ -169,6 +170,21 @@ function EditMember({ member, onClose, onSaved }: { member: Profile; onClose: ()
           <div className="grid grid-cols-3 gap-2">
             <div className="col-span-2"><Field label="이름"><Input value={f.name} onChange={(e) => set('name', e.target.value)} /></Field></div>
             <Field label="기수"><Input value={f.cohort ?? ''} inputMode="numeric" onChange={(e) => set('cohort', e.target.value ? Number(e.target.value.replace(/\D/g, '')) : null)} /></Field>
+          </div>
+          <div className="space-y-2 rounded-xl bg-sea-50 p-3">
+            <p className="text-xs font-bold text-sea-700">집행부 (일반 회원은 비워 두세요)</p>
+            <div className="grid grid-cols-3 gap-2">
+              <div className="col-span-2">
+                <Field label="직책">
+                  <Input list="exec-titles" value={f.exec_title ?? ''} onChange={(e) => set('exec_title', e.target.value)} placeholder="예) 회장" />
+                  <datalist id="exec-titles">{EXEC_TITLES.map((t) => <option key={t} value={t} />)}</datalist>
+                </Field>
+              </div>
+              <Field label="표시 순서" hint="작을수록 위">
+                <Input value={f.exec_order ?? 100} inputMode="numeric" onChange={(e) => set('exec_order', Number(e.target.value.replace(/\D/g, '') || 100))} />
+              </Field>
+            </div>
+            <Field label="담당 역할"><Input value={f.exec_duty ?? ''} onChange={(e) => set('exec_duty', e.target.value)} placeholder="예) 회비 관리 · 결산 보고" /></Field>
           </div>
           <div className="grid grid-cols-3 gap-2">
             <Field label="복무">

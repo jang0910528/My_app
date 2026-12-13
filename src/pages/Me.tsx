@@ -75,7 +75,7 @@ export default function Me() {
         </label>
         <div className="flex-1">
           <p className="flex items-center gap-1.5 text-lg font-bold">
-            {me.name} {me.role === 'admin' && <Badge tone="gold">관리자</Badge>}
+            {me.name} {me.exec_title && <Badge>{me.exec_title}</Badge>} {me.role === 'admin' && <Badge tone="gold">관리자</Badge>}
           </p>
           <p className="text-sm text-slate-500">해군 OCS {me.cohort}기{(me.rank || me.service_status === 'active') && ` · ${serviceLabel(me)}`}</p>
           <p className="text-xs text-slate-400">
