@@ -63,7 +63,7 @@ export function InstallSheet() {
     return () => clearTimeout(t)
   }, [])
   if (!open) return null
-  const close = () => { markInstallIntroShown(); setOpen(false) }
+  const close = () => { markInstallIntroShown(); setOpen(false); window.dispatchEvent(new Event('ocs-install-intro-closed')) }
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40" onClick={close}>

@@ -12,6 +12,7 @@ import Events, { EventRoom } from './pages/Events'
 import Privacy, { ConsentGate } from './pages/Privacy'
 import Install from './pages/Install'
 import { InstallSheet } from './components/InstallGuide'
+import PushPrompt from './components/PushPrompt'
 import Home from './pages/Home'
 import Login from './pages/Login'
 import Me from './pages/Me'
@@ -105,6 +106,7 @@ export default function App() {
       <ScrollToTop />
       <TypingWatcher />
       <InstallSheet />
+      <PushPrompt />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/members" element={<Directory />} />
