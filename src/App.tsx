@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { Icon, Loading } from './components/ui'
 import { api } from './lib/api'
@@ -14,7 +14,7 @@ import Install from './pages/Install'
 import { InstallSheet } from './components/InstallGuide'
 import PushPrompt from './components/PushPrompt'
 import Home from './pages/Home'
-import Login from './pages/Login'
+import Login, { RecoveryConfirm } from './pages/Login'
 import Me from './pages/Me'
 import News, { NewsDetail } from './pages/News'
 import BusinessList, { BusinessDetail, BusinessForm } from './pages/Business'
@@ -88,7 +88,9 @@ function TypingWatcher() {
 
 export default function App() {
   const { profile, loading } = useAuth()
+  const [recovery, setRecovery] = useState(() => api.hasRecoveryLink?.() ?? false)
 
+  if (recovery) return <RecoveryConfirm onDone={() => setRecovery(false)} />
   if (loading) return <Loading />
   if (!profile)
     return (

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Button, ErrorText, Field, Input, Tabs } from '../components/ui'
 import { api, kakaoEnabled } from '../lib/api'
+import { useAuth } from '../lib/auth'
 import { ConsentChecks, PrivacyPolicy, type ConsentState } from '../components/Privacy'
 
 type Mode = 'login' | 'signup' | 'reset'
@@ -175,6 +176,51 @@ export default function Login() {
             <p className="text-center text-xs text-navy-100">가입 신청을 해 본 뒤 관리자로 로그인하면 승인 과정도 볼 수 있어요.</p>
           </div>
         )}
+      </div>
+    </div>
+  )
+}
+
+/** 비밀번호 찾기 메일의 링크로 들어왔을 때: 버튼을 눌러야 로그인 (메일 앱의 미리 열어보기 대비) */
+export function RecoveryConfirm({ onDone }: { onDone: () => void }) {
+  const { refresh } = useAuth()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function go() {
+    setBusy(true)
+    setError('')
+    try {
+      await api.confirmRecovery?.()
+      await refresh()
+      window.location.hash = '#/me'
+      onDone()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e))
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="min-h-full bg-gradient-to-b from-sea-700 to-sea-600">
+      <div className="mx-auto max-w-md px-5 pt-14 pb-10">
+        <div className="mb-8 text-center text-white">
+          <img src="./logo.png" alt="ROK NAVY OCS" className="mx-auto mb-4 h-24 w-24 rounded-full bg-white p-1 shadow-lg" />
+          <p className="text-sm font-semibold text-sea-50">(사)해군OCS장교중앙회</p>
+          <h1 className="mt-0.5 text-2xl font-extrabold tracking-tight">동문수첩</h1>
+        </div>
+        <div className="space-y-4 rounded-3xl bg-white p-5 shadow-xl">
+          <h2 className="text-lg font-bold text-navy-900">비밀번호 찾기</h2>
+          <p className="text-sm leading-relaxed text-slate-600">아래 버튼을 누르면 로그인되고 <b>내 정보 › 비밀번호 변경</b> 화면이 열려요.</p>
+          {error ? (
+            <>
+              <ErrorText>{error}</ErrorText>
+              <Button className="w-full" onClick={onDone}>로그인 화면으로</Button>
+            </>
+          ) : (
+            <Button className="w-full" onClick={go} disabled={busy}>{busy ? '확인 중…' : '로그인하고 새 비밀번호 정하기'}</Button>
+          )}
+        </div>
       </div>
     </div>
   )

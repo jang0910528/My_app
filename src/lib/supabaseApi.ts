@@ -33,20 +33,13 @@ export function createSupabaseApi(url: string, key: string): Api {
     if (event === 'PASSWORD_RECOVERY') sessionStorage.setItem(RECOVERY_KEY, '1')
   })
 
-  // 메일 링크(?pw=토큰)로 들어온 경우: 화면이 열린 뒤에 토큰을 확인해 로그인
-  // (메일 서비스가 링크를 미리 열어 보는 것만으로는 토큰이 소모되지 않게)
-  let pendingRecovery: Promise<void> | null = null
+  // 메일 링크(?pw=토큰)로 들어온 경우: 토큰만 보관하고, 사람이 버튼을 눌렀을 때 확인해 로그인
+  // (메일 앱이 링크를 미리 열어 보는 것만으로는 토큰이 소모되지 않게)
+  const PW_TOKEN_KEY = 'ocs-pw-token'
   const pw = new URLSearchParams(window.location.search).get('pw')
   if (pw) {
+    sessionStorage.setItem(PW_TOKEN_KEY, pw)
     history.replaceState(null, '', window.location.pathname + window.location.hash)
-    pendingRecovery = (async () => {
-      const { error } = await sb.auth.verifyOtp({ token_hash: pw, type: 'recovery' })
-      if (error) {
-        sessionStorage.setItem('ocs-auth-error', '링크가 만료되었거나 이미 사용되었어요. 비밀번호 찾기를 다시 해 주세요.')
-      } else {
-        sessionStorage.setItem(RECOVERY_KEY, '1')
-      }
-    })()
   }
 
   async function uid(): Promise<string> {
@@ -65,7 +58,6 @@ export function createSupabaseApi(url: string, key: string): Api {
     mode: 'supabase',
 
     async getMyProfile() {
-      if (pendingRecovery) await pendingRecovery
       const { data } = await sb.auth.getUser()
       if (!data.user) return null
       const res = await sb.from('profiles').select('*').eq('id', data.user.id).maybeSingle()
@@ -105,6 +97,18 @@ export function createSupabaseApi(url: string, key: string): Api {
           redirectTo: window.location.origin + window.location.pathname,
         }),
       )
+    },
+    hasRecoveryLink() {
+      return !!sessionStorage.getItem(PW_TOKEN_KEY)
+    },
+    async confirmRecovery() {
+      const token = sessionStorage.getItem(PW_TOKEN_KEY)
+      sessionStorage.removeItem(PW_TOKEN_KEY)
+      if (!token) throw new Error('링크 정보가 없어요. 비밀번호 찾기를 다시 해 주세요.')
+      await sb.auth.signOut({ scope: 'local' }).catch(() => {})
+      const { error } = await sb.auth.verifyOtp({ token_hash: token, type: 'recovery' })
+      if (error) throw new Error('링크가 만료되었거나 이미 사용되었어요. 비밀번호 찾기를 다시 해 주세요.')
+      sessionStorage.setItem(RECOVERY_KEY, '1')
     },
     async mustSetPassword() {
       if (sessionStorage.getItem(RECOVERY_KEY)) return true
