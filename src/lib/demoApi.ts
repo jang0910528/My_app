@@ -551,7 +551,7 @@ export function createDemoApi(): Api {
       return delay([...s.newsletters].sort((a, b) => b.issue.localeCompare(a.issue) || b.created_at.localeCompare(a.created_at)))
     },
     async uploadNewsletter(file, title, issue) {
-      requireAdmin()
+      requireApprover()
       const id = uuid()
       demoFiles.set(id, URL.createObjectURL(file))
       s.newsletters.push({ id, title, issue, file_path: id, file_name: file.name, mime: file.type, size: file.size, created_at: new Date().toISOString() })

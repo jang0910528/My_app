@@ -33,7 +33,7 @@ export default function Newsletters() {
 
   return (
     <Page title="OCS 월 소식지" back>
-      {me.role === 'admin' && <UploadNewsletter onDone={reload} />}
+      {(me.role === 'admin' || me.role === 'operator') && <UploadNewsletter onDone={reload} />}
       <ErrorText>{error}</ErrorText>
       {!data && !error && <Loading />}
       {data && data.length === 0 && <Empty>아직 올라온 소식지가 없습니다.</Empty>}
@@ -90,7 +90,7 @@ export function UploadNewsletter({ onDone }: { onDone: () => void }) {
   if (!open)
     return (
       <Button variant="gold" className="w-full" onClick={() => setOpen(true)}>
-        <Icon name="plus" size={16} /> 소식지 올리기 (관리자)
+        <Icon name="plus" size={16} /> 소식지 올리기 (관리자·운영자)
       </Button>
     )
 
