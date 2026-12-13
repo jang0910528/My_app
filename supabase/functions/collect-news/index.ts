@@ -86,11 +86,11 @@ function similar(a: Sig, b: Sig) {
 }
 const sig = (title: string): Sig => ({ bg: bigrams(titleKey(title)), w: words(title) })
 
-async function get(url: string, ms = 8000) {
+async function get(url: string, ms = 8000, ua = 'Mozilla/5.0 (compatible; OCSAlumniNewsBot/1.0)') {
   const ac = new AbortController()
   const t = setTimeout(() => ac.abort(), ms)
   try {
-    return await fetch(url, { signal: ac.signal, headers: { 'User-Agent': 'Mozilla/5.0 (compatible; OCSAlumniNewsBot/1.0)' } })
+    return await fetch(url, { signal: ac.signal, headers: { 'User-Agent': ua } })
   } finally {
     clearTimeout(t)
   }
@@ -117,16 +117,79 @@ async function rss(url: string, category: Item['category']): Promise<Item[]> {
   })
 }
 
-/** 썸네일이 없으면 기사 페이지의 대표 이미지(og:image)만 읽어 옵니다 */
-async function ogImage(link: string) {
+/** 구글 뉴스 주소(news.google.com/rss/articles/...)를 실제 기사 주소로 바꿈. 실패하면 원래 주소 */
+async function resolveGoogle(link: string) {
+  let id = ''
   try {
-    const r = await get(link, 5000)
+    const u = new URL(link)
+    if (u.hostname !== 'news.google.com') return link
+    id = u.pathname.split('/').pop() ?? ''
+  } catch {
+    return link
+  }
+  if (!id) return link
+  // 예전 형식: 주소가 그대로 들어 있음
+  try {
+    const raw = atob(id.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((id.length + 3) % 4))
+    const m = raw.match(/https?:\/\/[\x21-\x7e]+/)
+    if (m && !m[0].includes('news.google.com')) return m[0]
+  } catch { /* 새 형식 */ }
+  return link
+}
+
+const NOT_NEWS = /google\.|namu\.wiki|wikipedia|wiki\.|blog|cafe\.|tistory|youtube|youtu\.be|instagram|facebook|twitter|x\.com|brunch|post\.naver|kin\.naver|dcinside|fmkorea|theqoo|clien/i
+/** 같은 제목의 기사를 Bing 뉴스에서 찾아 실제 주소·썸네일을 얻음 */
+async function bingMatch(title: string): Promise<{ link: string; image: string } | null> {
+  try {
+    const q = titleKey(title).length > 40 ? title.slice(0, 60) : title
+    const me = sig(title)
+    const xs = await rss(`https://www.bing.com/news/search?q=${encodeURIComponent(q)}&format=rss&setlang=ko-KR&cc=KR`, 'org').catch(() => [])
+    // 거의 같은 제목 + 언론사 기사만 (짧은 제목이 우연히 겹치지 않도록 긴 쪽 기준으로 비교)
+    const same = (x: Item) => {
+      const o = overlap(sig(x.title).bg, me.bg)
+      return o.n / Math.max(me.bg.size, sig(x.title).bg.size, 1) >= 0.8
+    }
+    const hit = xs.find((x) => !NOT_NEWS.test(x.link) && same(x))
+    if (hit) return { link: hit.link, image: hit.image }
+    return null
+  } catch {
+    return null
+  }
+}
+
+const BAD_IMG = /logo|icon|favicon|banner|btn|button|sprite|blank|spacer|default|noimg|no_img|profile|reporter|byline|ad[_-]|\/ads?\/|\.gif(\?|$)|\.svg(\?|$)|1x1|pixel/i
+
+/** 기사 대표 이미지: og:image → 없으면 본문 첫 사진 */
+async function articleImage(link: string) {
+  if (/(^|\.)google\.com\//.test(link.replace(/^https?:\/\//, ''))) return '' // 구글 뉴스 공통 그림은 쓰지 않음
+  try {
+    const r = await get(link, 6000)
     if (!r.ok) return ''
-    const html = (await r.text()).slice(0, 200_000)
-    const m = html.match(/<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)["'][^>]*content=["']([^"']+)["']/i)
-      ?? html.match(/<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name)=["'](?:og:image|twitter:image)["']/i)
-    const src = m ? decode(m[1]) : ''
-    return src ? new URL(src, link).toString().replace(/^http:\/\//, 'https://') : ''
+    const html = (await r.text()).slice(0, 600_000)
+    const abs = (src: string) => {
+      try {
+        return new URL(decode(src), r.url || link).toString().replace(/^http:\/\//, 'https://')
+      } catch {
+        return ''
+      }
+    }
+    const m = html.match(/<meta[^>]+(?:property|name)=["'](?:og:image|twitter:image)(?::src)?["'][^>]*content=["']([^"']+)["']/i)
+      ?? html.match(/<meta[^>]+content=["']([^"']+)["'][^>]*(?:property|name)=["'](?:og:image|twitter:image)(?::src)?["']/i)
+    if (m && !BAD_IMG.test(m[1]) && !m[1].includes('googleusercontent.com')) return abs(m[1])
+    // 본문 영역(article 등)부터 찾고, 없으면 페이지 전체
+    const body = html.match(/<article[\s\S]*?<\/article>/i)?.[0]
+      ?? html.match(/<div[^>]+(?:id|class)=["'][^"']*(?:article|news_body|newsct|view_con|content|body)[^"']*["'][\s\S]{0,200000}/i)?.[0]
+      ?? html
+    for (const im of body.matchAll(/<img[^>]+>/gi)) {
+      const tagHtml = im[0]
+      const src = tagHtml.match(/(?:data-src|data-original|data-lazy-src|src)=["']([^"']+)["']/i)?.[1]
+      if (!src || src.startsWith('data:') || BAD_IMG.test(src)) continue
+      const w = Number(tagHtml.match(/width=["']?(\d+)/i)?.[1] ?? 0)
+      if (w && w < 200) continue
+      const u = abs(src)
+      if (u) return u
+    }
+    return ''
   } catch {
     return ''
   }
@@ -169,7 +232,7 @@ Deno.serve(async (req) => {
   // 중앙회 → OCS → 군 순서로 처리해, 같은 기사가 여러 곳에 걸리면 더 좁은 분류로 넣음
   const rank: Record<Cat, number> = { org: 0, ocs: 1, military: 2 }
   fetched.sort((a, b) => rank[a.category] - rank[b.category] || b.published.localeCompare(a.published))
-  const fresh: (Item & { title_key: string })[] = []
+  const fresh: (Item & { title_key: string; image_tried: boolean })[] = []
   for (const it of fetched) {
     if (ORG_RE.test(it.title + it.summary)) it.category = 'org'
     else if (COMMISSION_RE.test(it.title) && oldClass(it.title)) continue
@@ -184,11 +247,20 @@ Deno.serve(async (req) => {
     if (key.length < 6 || keys.some((k) => similar(k, sg))) continue
     links.add(it.link)
     keys.push(sg)
-    fresh.push({ ...it, title_key: key })
+    fresh.push({ ...it, title_key: key, image_tried: false })
   }
 
-  // 썸네일 보충 (한 번에 최대 20건)
-  await Promise.all(fresh.filter((f) => !f.image).slice(0, 20).map(async (f) => { f.image = await ogImage(f.link) }))
+  // 구글 뉴스 주소는 실제 기사 주소로, 썸네일이 없으면 기사에서 찾아 보충 (한 번에 최대 20건)
+  await Promise.all(fresh.filter((f) => !f.image || f.link.includes('news.google.com')).slice(0, 20).map(async (f) => {
+    f.link = await resolveGoogle(f.link)
+    if (f.link.includes('news.google.com')) {
+      const b = await bingMatch(f.title)
+      if (b) { f.link = b.link; if (!f.image) f.image = b.image }
+    }
+    if (!f.image) f.image = await articleImage(f.link)
+    f.image_tried = true
+  }))
+  // 같은 주소가 이미 있으면 저장할 때 자동으로 건너뜀(on_conflict=link)
 
   let inserted = 0
   if (fresh.length) {
@@ -200,8 +272,26 @@ Deno.serve(async (req) => {
     if (!r.ok) return new Response(JSON.stringify({ error: await r.text() }), { status: 500 })
     inserted = fresh.length
   }
+  // 이미 저장된 기사 중 썸네일 없는 것 보충 (한 번에 최대 15건, 기사마다 한 번만 시도)
+  const missing: { id: string; link: string; title: string }[] = await (await db('news_articles?select=id,link,title&image=eq.&image_tried=is.false&order=published.desc&limit=15')).json()
+  let backfilled = 0
+  await Promise.all(missing.map(async (a) => {
+    let link = await resolveGoogle(a.link)
+    let image = ''
+    if (link.includes('news.google.com')) {
+      const b = await bingMatch(a.title)
+      if (b) { link = b.link; image = b.image }
+    }
+    if (!image) image = await articleImage(link)
+    if (image) backfilled++
+    const patch: Record<string, unknown> = { image, image_tried: true }
+    if (link !== a.link) patch.link = link
+    let r = await db(`news_articles?id=eq.${a.id}`, { method: 'PATCH', body: JSON.stringify(patch) })
+    if (!r.ok && patch.link) { delete patch.link; r = await db(`news_articles?id=eq.${a.id}`, { method: 'PATCH', body: JSON.stringify(patch) }) } // 같은 주소가 이미 있으면 주소는 그대로
+  }))
+
   // 60일 지난 군·동문 기사 정리 (중앙회 기사는 보관)
   await db(`news_articles?category=neq.org&published=lt.${new Date(Date.now() - 60 * 864e5).toISOString()}`, { method: 'DELETE' })
   const byCat = Object.fromEntries((['military', 'ocs', 'org'] as Cat[]).map((c) => [c, fetched.filter((f) => f.category === c).length]))
-  return new Response(JSON.stringify({ fetched: fetched.length, byCat, inserted }), { headers: { 'Content-Type': 'application/json' } })
+  return new Response(JSON.stringify({ fetched: fetched.length, byCat, inserted, backfilled, tried: missing.length }), { headers: { 'Content-Type': 'application/json' } })
 })
