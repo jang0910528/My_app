@@ -558,7 +558,7 @@ export function createDemoApi(): Api {
       commit()
     },
     async deleteNewsletter(n) {
-      requireAdmin()
+      requireApprover()
       s.newsletters = s.newsletters.filter((x) => x.id !== n.id)
       commit()
     },

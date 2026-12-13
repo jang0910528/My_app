@@ -30,20 +30,31 @@ export async function openNewsletter(n: Newsletter) {
 export default function Newsletters() {
   const me = useMe()
   const { data, error, reload } = useLoad(() => api.listNewsletters())
+  const canManage = me.role === 'admin' || me.role === 'operator'
+
+  async function remove(n: Newsletter) {
+    if (!confirm(`‘${n.title}’ 소식지를 삭제할까요? 삭제하면 되돌릴 수 없어요.`)) return
+    try {
+      await api.deleteNewsletter(n)
+      reload()
+    } catch (e) {
+      alert((e as Error).message)
+    }
+  }
 
   return (
     <Page title="OCS 월 소식지" back>
-      {(me.role === 'admin' || me.role === 'operator') && <UploadNewsletter onDone={reload} />}
+      {canManage && <UploadNewsletter onDone={reload} />}
       <ErrorText>{error}</ErrorText>
       {!data && !error && <Loading />}
       {data && data.length === 0 && <Empty>아직 올라온 소식지가 없습니다.</Empty>}
       {data && data.length > 0 && (
         <div className="grid grid-cols-2 gap-3">
           {data.map((n, i) => (
+            <div key={n.id} className={`relative ${i === 0 ? 'col-span-2' : ''}`}>
             <button
-              key={n.id}
               onClick={() => openNewsletter(n)}
-              className={`flex flex-col items-start gap-2 rounded-2xl p-4 text-left shadow-sm ring-1 ${i === 0 ? 'col-span-2 bg-navy-900 text-white ring-navy-900' : 'bg-white ring-slate-200/70'}`}
+              className={`flex h-full w-full flex-col items-start gap-2 rounded-2xl p-4 text-left shadow-sm ring-1 ${i === 0 ? 'bg-navy-900 text-white ring-navy-900' : 'bg-white ring-slate-200/70'}`}
             >
               <span className={i === 0 ? 'text-gold-400' : 'text-navy-600'}><Icon name="book" size={i === 0 ? 30 : 24} /></span>
               {i === 0 && <span className="rounded-full bg-gold-400 px-2 py-0.5 text-xs font-bold text-navy-900">최신호</span>}
@@ -51,6 +62,15 @@ export default function Newsletters() {
               <span className={`text-sm ${i === 0 ? 'text-navy-100' : 'text-slate-600'}`}>{n.title}</span>
               <span className={`text-xs ${i === 0 ? 'text-navy-100' : 'text-slate-400'}`}>{n.mime.includes('pdf') ? 'PDF' : '이미지'} · {fileSize(n.size)}</span>
             </button>
+            {canManage && (
+              <button
+                onClick={() => remove(n)}
+                className={`absolute right-2 top-2 rounded-lg px-2 py-1 text-xs font-semibold ${i === 0 ? 'bg-white/15 text-white' : 'bg-red-50 text-red-600'}`}
+              >
+                삭제
+              </button>
+            )}
+            </div>
           ))}
         </div>
       )}
