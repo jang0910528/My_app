@@ -1,19 +1,22 @@
-// 군 소식 · OCS 동문 소식 자동 수집 (30분마다 pg_cron 이 호출)
+// 군 소식 · OCS 동문 소식 · 중앙회 소식 자동 수집 (30분마다 pg_cron 이 호출)
 // 기사 본문은 저장하지 않고 제목·썸네일·짧은 요약·언론사·원문 주소만 보관합니다.
 const SB_URL = Deno.env.get('SUPABASE_URL')!
 const SB_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
 const CRON_SECRET = Deno.env.get('CRON_SECRET')!
 
-const QUERIES: Record<'military' | 'ocs', string[]> = {
+type Cat = 'military' | 'ocs' | 'org'
+const QUERIES: Record<Cat, string[]> = {
+  org: ['해군OCS장교중앙회', '해군 OCS장교중앙회', '해군사관후보생장교중앙회', 'OCS장교중앙회', '해군 OCS 중앙회'],
   military: ['국방부', '합동참모본부', '육군', '해군', '공군', '해병대', '군 장병', '방위사업청', '국군'],
   ocs: ['해군 OCS', '해군 학사장교', '사관후보생', '학사사관', 'OCS 동문', '해군 사관후보생 임관'],
 }
 const YNA_FEEDS = ['https://www.yna.co.kr/rss/northkorea.xml', 'https://www.yna.co.kr/rss/politics.xml']
 const MILITARY_RE = /국방|군사|육군|해군|공군|해병|합참|장병|함정|잠수함|전투기|미사일|훈련|부대|병역|방산|국군/
 const OCS_RE = /OCS|학사장교|사관후보생|학사사관/i
+const ORG_RE = /OCS\s*장교\s*중앙회|사관후보생\s*장교\s*중앙회|OCS\s*중앙회/i
 const STOP = new Set(['대법', '정부', '한국', '오늘', '속보', '단독', '종합', '이유', '위해', '관련', '포토', '영상'])
 
-interface Item { category: 'military' | 'ocs'; title: string; link: string; source: string; published: string; summary: string; image: string }
+interface Item { category: Cat; title: string; link: string; source: string; published: string; summary: string; image: string }
 
 function decode(s: string) {
   return s
@@ -130,23 +133,26 @@ Deno.serve(async (req) => {
   const bing = (q: string) => `https://www.bing.com/news/search?q=${encodeURIComponent(q)}&format=rss&setlang=ko-KR&cc=KR`
   const jobs: Promise<Item[]>[] = []
   for (const q of QUERIES.military) jobs.push(rss(bing(q), 'military').catch(() => []))
+  for (const q of QUERIES.org) jobs.push(rss(bing(q), 'org').then((xs) => xs.filter((x) => ORG_RE.test(x.title + x.summary))).catch(() => []))
   for (const q of QUERIES.ocs) jobs.push(rss(bing(q), 'ocs').then((xs) => xs.filter((x) => OCS_RE.test(x.title + x.summary) && /해군|OCS/i.test(x.title + x.summary))).catch(() => []))
   for (const u of YNA_FEEDS) jobs.push(rss(u, 'military').then((xs) => xs.filter((x) => MILITARY_RE.test(x.title))).catch(() => []))
   const fetched = (await Promise.all(jobs)).flat()
 
   // 이미 저장된 최근 기사와 비교해 같은/비슷한 제목은 버림
   const since = new Date(Date.now() - 14 * 864e5).toISOString()
-  const existing: { link: string; title: string }[] = await (await db(`news_articles?select=link,title&published=gte.${since}`)).json()
+  const existing: { link: string; title: string }[] = await (await db(`news_articles?select=link,title&or=(published.gte.${since},category.eq.org)`)).json()
   const links = new Set(existing.map((e) => e.link))
   const keys = existing.map((e) => sig(e.title))
   const weekAgo = Date.now() - 7 * 864e5
 
-  // OCS 기사를 먼저 처리해 같은 기사가 양쪽에 있으면 동문 소식으로 분류
-  fetched.sort((a, b) => (a.category === b.category ? b.published.localeCompare(a.published) : a.category === 'ocs' ? -1 : 1))
+  // 중앙회 → OCS → 군 순서로 처리해, 같은 기사가 여러 곳에 걸리면 더 좁은 분류로 넣음
+  const rank: Record<Cat, number> = { org: 0, ocs: 1, military: 2 }
+  fetched.sort((a, b) => rank[a.category] - rank[b.category] || b.published.localeCompare(a.published))
   const fresh: (Item & { title_key: string })[] = []
   for (const it of fetched) {
-    if (!it.title || !it.link || links.has(it.link) || new Date(it.published).getTime() < weekAgo) continue
-    if (it.category === 'military' && OCS_RE.test(it.title)) it.category = 'ocs'
+    if (ORG_RE.test(it.title + it.summary)) it.category = 'org'
+    if (!it.title || !it.link || links.has(it.link) || (it.category !== 'org' && new Date(it.published).getTime() < weekAgo)) continue // 중앙회 기사는 드물어서 기간 제한 없음
+    else if (it.category === 'military' && OCS_RE.test(it.title)) it.category = 'ocs'
     const key = titleKey(it.title)
     const sg = sig(it.title)
     if (key.length < 6 || keys.some((k) => similar(k, sg))) continue
@@ -168,7 +174,8 @@ Deno.serve(async (req) => {
     if (!r.ok) return new Response(JSON.stringify({ error: await r.text() }), { status: 500 })
     inserted = fresh.length
   }
-  // 60일 지난 기사 정리
-  await db(`news_articles?published=lt.${new Date(Date.now() - 60 * 864e5).toISOString()}`, { method: 'DELETE' })
-  return new Response(JSON.stringify({ fetched: fetched.length, inserted }), { headers: { 'Content-Type': 'application/json' } })
+  // 60일 지난 군·동문 기사 정리 (중앙회 기사는 보관)
+  await db(`news_articles?category=neq.org&published=lt.${new Date(Date.now() - 60 * 864e5).toISOString()}`, { method: 'DELETE' })
+  const byCat = Object.fromEntries((['military', 'ocs', 'org'] as Cat[]).map((c) => [c, fetched.filter((f) => f.category === c).length]))
+  return new Response(JSON.stringify({ fetched: fetched.length, byCat, inserted }), { headers: { 'Content-Type': 'application/json' } })
 })

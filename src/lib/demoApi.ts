@@ -1,5 +1,6 @@
 // 체험 모드: Supabase 설정 없이 앱을 둘러볼 수 있도록, 예시 데이터를 이 기기에만 저장합니다.
-import type { Api, AppNotification, Business, CohortChat, Dues, EventItem, Newsletter, NewsItem, NotificationType, Post, Profile, Rsvp, Settings } from './types'
+import { sortChats } from './types'
+import type { Api, AppNotification, Business, ChatRoom, Dues, EventItem, Newsletter, NewsItem, NotificationType, Post, Profile, Rsvp, Settings } from './types'
 
 interface Store {
   profiles: Profile[]
@@ -7,7 +8,8 @@ interface Store {
   posts: Post[]
   events: EventItem[]
   rsvps: Rsvp[]
-  chats: CohortChat[]
+  chats: Omit<ChatRoom, 'owner_name'>[]
+  orgNews: NewsItem[]
   newsletters: Newsletter[]
   businesses: Business[]
   notifications: (AppNotification & { user_id: string })[]
@@ -16,7 +18,7 @@ interface Store {
   currentUserId: string | null
 }
 
-const KEY = 'ocs-alumni-demo-v10'
+const KEY = 'ocs-alumni-demo-v11'
 const memory: { data: string | null } = { data: null }
 
 function load(): string | null {
@@ -233,10 +235,12 @@ function seed(): Store {
     { event_id: 'ev1', member_id: 'p6', member_name: '강등대', attending: false },
     { event_id: 'ev2a', member_id: 'p9', member_name: '오갈매', attending: true },
   ]
-  const chats: CohortChat[] = [
-    { cohort: 105, url: 'https://open.kakao.com/o/example105', owner_id: 'p3' },
-    { cohort: 112, url: 'https://open.kakao.com/o/example112', owner_id: 'admin' },
-    { cohort: 118, url: 'https://open.kakao.com/o/example118', owner_id: 'member' },
+  const chats: Store['chats'] = [
+    { id: 'c0', kind: 'org', cohort: null, title: 'OCS중앙회 전체 공지방', url: 'https://open.kakao.com/o/exampleOrg', owner_id: 'admin' },
+    { id: 'c1', kind: 'cohort', cohort: 105, title: '', url: 'https://open.kakao.com/o/example105', owner_id: 'p3' },
+    { id: 'c2', kind: 'cohort', cohort: 112, title: '', url: 'https://open.kakao.com/o/example112', owner_id: 'admin' },
+    { id: 'c3', kind: 'cohort', cohort: 118, title: '118기 동기회', url: 'https://open.kakao.com/o/example118', owner_id: 'member' },
+    { id: 'c4', kind: 'other', cohort: null, title: 'OCS 골프 동호회', url: 'https://open.kakao.com/o/exampleGolf', owner_id: null },
   ]
   const year = new Date().getFullYear()
   const dues: Dues[] = [
@@ -252,6 +256,9 @@ function seed(): Store {
     events,
     rsvps,
     chats,
+    orgNews: [
+      { id: 'o1', category: 'org', title: '(사)해군OCS장교중앙회, 정기총회 개최', link: 'https://www.mnd.go.kr', source: '예시뉴스', published: new Date(Date.now() - 50 * 3600e3).toISOString(), summary: '중앙회 관련 예시 기사입니다. 관리자는 기사 링크를 직접 추가할 수 있어요.', image: '' },
+    ],
     newsletters: [],
     businesses: sampleBusinesses(),
     notifications: [
@@ -521,25 +528,21 @@ export function createDemoApi(): Api {
 
     async listChatRooms() {
       const m = requireMe()
-      return delay(
-        [...s.chats]
-          .sort((a, b) => a.cohort - b.cohort)
-          .map((c) => ({
-            cohort: c.cohort,
-            owner_id: c.owner_id,
-            owner_name: s.profiles.find((p) => p.id === c.owner_id)?.name ?? '',
-            url: m.status === 'approved' ? c.url : '',
-          })),
-      )
+      if (m.status !== 'approved') return delay([])
+      return delay(sortChats(s.chats.map((c) => ({ ...c, owner_name: s.profiles.find((p) => p.id === c.owner_id)?.name ?? '' }))))
     },
-    async upsertCohortChat(c) {
+    async saveChatRoom(c, id) {
       requireAdmin()
-      s.chats = s.chats.filter((x) => x.cohort !== c.cohort).concat(c)
+      const row = { ...c, cohort: c.kind === 'cohort' ? c.cohort : null }
+      if (row.kind === 'cohort' && s.chats.some((x) => x.kind === 'cohort' && x.cohort === row.cohort && x.id !== id))
+        throw new Error(`${row.cohort}기 단톡방은 이미 등록되어 있어요. 목록에서 수정해 주세요.`)
+      if (id) s.chats = s.chats.map((x) => (x.id === id ? { ...row, id } : x))
+      else s.chats.push({ ...row, id: uuid() })
       commit()
     },
-    async deleteCohortChat(cohort) {
+    async deleteChatRoom(id) {
       requireAdmin()
-      s.chats = s.chats.filter((x) => x.cohort !== cohort)
+      s.chats = s.chats.filter((x) => x.id !== id)
       commit()
     },
 
@@ -565,10 +568,22 @@ export function createDemoApi(): Api {
       return u
     },
     async listNews(category, limit = 60) {
-      return delay(sampleNews().filter((n) => n.category === category).slice(0, limit))
+      const all = [...sampleNews(), ...s.orgNews].sort((a, b) => b.published.localeCompare(a.published))
+      return delay(all.filter((n) => n.category === category).slice(0, limit))
     },
     async getNews(id) {
-      return delay(sampleNews().find((n) => n.id === id) ?? null)
+      return delay([...sampleNews(), ...s.orgNews].find((n) => n.id === id) ?? null)
+    },
+    async addOrgNews(n) {
+      requireAdmin()
+      if (s.orgNews.some((x) => x.link === n.link)) throw new Error('이미 등록된 기사 링크입니다.')
+      s.orgNews.push({ ...n, id: uuid(), category: 'org', image: '' })
+      commit()
+    },
+    async deleteNews(id) {
+      requireAdmin()
+      s.orgNews = s.orgNews.filter((x) => x.id !== id)
+      commit()
     },
 
     async listBusinesses() {

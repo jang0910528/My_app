@@ -87,18 +87,32 @@ export interface Rsvp {
   attending: boolean
 }
 
-export interface CohortChat {
-  cohort: number
+/** 단톡방 종류: 중앙회 방 · 기수 방 · 기타 방 */
+export type ChatKind = 'org' | 'cohort' | 'other'
+export const CHAT_KIND_LABEL: Record<ChatKind, string> = { org: '중앙회 단톡방', cohort: '기수별 단톡방', other: '기타 단톡방' }
+
+export interface ChatInput {
+  kind: ChatKind
+  /** 기수 방일 때만 */
+  cohort: number | null
+  /** 방 이름 (기수 방은 비워 두면 ‘N기 단톡방’) */
+  title: string
   url: string
   owner_id: string | null
 }
 
 /** 단톡방 목록 (승인된 회원에게 링크 공개, 입장 승인은 카카오톡 오픈채팅 설정에서) */
-export interface ChatRoom {
-  cohort: number
-  owner_id: string | null
+export interface ChatRoom extends ChatInput {
+  id: string
   owner_name: string
-  url: string
+}
+
+export const chatTitle = (r: Pick<ChatRoom, 'kind' | 'cohort' | 'title'>) => r.title || (r.kind === 'cohort' ? `${r.cohort}기 단톡방` : '단톡방')
+
+/** 정렬: 중앙회 → 기수(오름차순) → 기타(이름순) */
+export const sortChats = (rooms: ChatRoom[]) => {
+  const order: Record<ChatKind, number> = { org: 0, cohort: 1, other: 2 }
+  return [...rooms].sort((a, b) => order[a.kind] - order[b.kind] || (a.cohort ?? 0) - (b.cohort ?? 0) || chatTitle(a).localeCompare(chatTitle(b), 'ko'))
 }
 
 export interface Newsletter {
@@ -112,7 +126,8 @@ export interface Newsletter {
   created_at: string
 }
 
-export type NewsCategory = 'military' | 'ocs'
+export type NewsCategory = 'military' | 'ocs' | 'org'
+export type NewsInput = Pick<NewsItem, 'title' | 'link' | 'source' | 'published' | 'summary'>
 
 export interface NewsItem {
   id: string
@@ -225,8 +240,8 @@ export interface Api {
   setRsvp(eventId: string, attending: boolean): Promise<void>
   // 단톡방
   listChatRooms(): Promise<ChatRoom[]>
-  upsertCohortChat(c: CohortChat): Promise<void>
-  deleteCohortChat(cohort: number): Promise<void>
+  saveChatRoom(c: ChatInput, id?: string): Promise<void>
+  deleteChatRoom(id: string): Promise<void>
   // 소식지 · 뉴스
   listNewsletters(): Promise<Newsletter[]>
   uploadNewsletter(file: File, title: string, issue: string): Promise<void>
@@ -234,6 +249,9 @@ export interface Api {
   newsletterUrl(n: Newsletter): Promise<string>
   listNews(category: NewsCategory, limit?: number): Promise<NewsItem[]>
   getNews(id: string): Promise<NewsItem | null>
+  /** 관리자: 중앙회 기사 직접 등록·삭제 */
+  addOrgNews(n: NewsInput): Promise<void>
+  deleteNews(id: string): Promise<void>
   // 동문 비즈니스
   listBusinesses(): Promise<Business[]>
   getBusiness(id: string): Promise<Business | null>

@@ -116,7 +116,7 @@ export default function Me() {
         )}
         <MenuLink to="/notifications" icon="bell" label="알림함 · 푸시 알림 설정" />
         <MenuLink to="/business" icon="store" label="동문 비즈니스 · 내 업체 등록" />
-        <MenuLink to="/chats" icon="chat" label="기수별 단톡방" />
+        <MenuLink to="/chats" icon="chat" label="단톡방 (중앙회·기수·기타)" />
         <MenuLink to="/dues" icon="won" label="회비 납부 참여·현황" />
         <MenuLink to="/newsletters" icon="book" label="OCS 월 소식지" />
         <MenuLink to="/privacy" icon="shield" label="개인정보 처리방침 · 동의 관리 · 탈퇴" />

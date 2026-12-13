@@ -4,7 +4,7 @@ import { api } from '../lib/api'
 import { useMe } from '../lib/auth'
 import { downloadCsv } from '../lib/csv'
 import { formatDate, won } from '../lib/format'
-import { EXEC_TITLES, ROLE_LABEL, type Business, type Dues, type Profile } from '../lib/types'
+import { chatTitle, EXEC_TITLES, ROLE_LABEL, type Business, type ChatInput, type ChatKind, type ChatRoom, type Dues, type Profile } from '../lib/types'
 import { Logo, STATUS_LABEL } from './Business'
 import { BroadcastForm } from './Notifications'
 import { Link } from 'react-router-dom'
@@ -232,64 +232,86 @@ export function DuesAdmin({ profiles }: { profiles: Profile[] }) {
 export function ChatsAdmin({ profiles }: { profiles: Profile[] }) {
   const { data, reload } = useLoad(() => api.listChatRooms())
   const approved = profiles.filter((p) => p.status === 'approved').sort((a, b) => (a.cohort ?? 0) - (b.cohort ?? 0))
-  const [cohort, setCohort] = useState('')
-  const [url, setUrl] = useState('')
-  const [owner, setOwner] = useState('')
+  const empty: ChatInput = { kind: 'cohort', cohort: null, title: '', url: '', owner_id: null }
+  const [f, setF] = useState<ChatInput>(empty)
+  const [editId, setEditId] = useState<string | null>(null)
   const [error, setError] = useState('')
-  const [confirming, setConfirming] = useState<number | null>(null)
+  const [confirming, setConfirming] = useState<string | null>(null)
+  const set = <K extends keyof ChatInput>(k: K, v: ChatInput[K]) => setF((x) => ({ ...x, [k]: v }))
 
   async function save() {
     setError('')
-    if (!cohort || !/^https?:\/\//.test(url)) return setError('기수와 https:// 로 시작하는 링크를 입력해 주세요.')
+    if (f.kind === 'cohort' && !f.cohort) return setError('기수를 입력해 주세요.')
+    if (f.kind !== 'cohort' && !f.title.trim()) return setError('방 이름을 입력해 주세요.')
+    if (!/^https?:\/\//.test(f.url.trim())) return setError('https:// 로 시작하는 오픈채팅 링크를 입력해 주세요.')
     try {
-      await api.upsertCohortChat({ cohort: Number(cohort), url: url.trim(), owner_id: owner || null })
-      setCohort('')
-      setUrl('')
-      setOwner('')
+      await api.saveChatRoom({ ...f, title: f.title.trim(), url: f.url.trim() }, editId ?? undefined)
+      setF(empty)
+      setEditId(null)
       reload()
     } catch (e) {
       setError((e as Error).message)
     }
   }
 
-  async function edit(c: number) {
-    const full = (await api.listChatRooms()).find((r) => r.cohort === c)
-    setCohort(String(c))
-    setUrl(full?.url ?? '')
-    setOwner(full?.owner_id ?? '')
+  function edit(r: ChatRoom) {
+    setF({ kind: r.kind, cohort: r.cohort, title: r.title, url: r.url, owner_id: r.owner_id })
+    setEditId(r.id)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   return (
     <>
       <Card className="space-y-3">
-        <h3 className="font-bold">단톡방 등록·변경</h3>
-        <p className="text-xs text-slate-500">회원은 입장 신청을 하고, 방장이 승인하면 링크가 보여요. 방장이 없으면 관리자가 승인합니다.</p>
+        <h3 className="font-bold">{editId ? '단톡방 수정' : '단톡방 등록'}</h3>
+        <Field label="종류">
+          <div className="grid grid-cols-3 gap-2">
+            {(['org', 'cohort', 'other'] as ChatKind[]).map((k) => (
+              <button key={k} type="button" onClick={() => set('kind', k)}
+                className={`rounded-xl py-2 text-sm font-bold ring-1 ${f.kind === k ? 'bg-sea-600 text-white ring-sea-600' : 'bg-white text-slate-600 ring-slate-200'}`}>
+                {k === 'org' ? '중앙회' : k === 'cohort' ? '기수' : '기타'}
+              </button>
+            ))}
+          </div>
+        </Field>
         <div className="grid grid-cols-4 gap-2">
-          <Field label="기수"><Input value={cohort} inputMode="numeric" onChange={(e) => setCohort(e.target.value.replace(/\D/g, ''))} /></Field>
-          <div className="col-span-3"><Field label="오픈채팅 링크"><Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://open.kakao.com/o/..." /></Field></div>
+          {f.kind === 'cohort' && (
+            <Field label="기수"><Input value={f.cohort ?? ''} inputMode="numeric" onChange={(e) => { const v = e.target.value.replace(/\D/g, ''); set('cohort', v ? Number(v) : null) }} /></Field>
+          )}
+          <div className={f.kind === 'cohort' ? 'col-span-3' : 'col-span-4'}>
+            <Field label={f.kind === 'cohort' ? '방 이름 (선택)' : '방 이름'}>
+              <Input value={f.title} onChange={(e) => set('title', e.target.value)}
+                placeholder={f.kind === 'cohort' ? `비우면 ‘${f.cohort ?? 'N'}기 단톡방’` : f.kind === 'org' ? '예) OCS중앙회 전체 공지방' : '예) OCS 골프 동호회'} />
+            </Field>
+          </div>
         </div>
+        <Field label="오픈채팅 링크" hint="카카오톡 오픈채팅방 › 메뉴 › 공유 › 링크 복사 후 붙여넣기">
+          <Input value={f.url} onChange={(e) => set('url', e.target.value)} placeholder="https://open.kakao.com/o/..." />
+        </Field>
         <Field label="방장" hint="입장 승인은 카카오톡 오픈채팅 설정(참여 코드·방장 승인)에서 관리합니다.">
-          <Select value={owner} onChange={setOwner}>
+          <Select value={f.owner_id ?? ''} onChange={(v) => set('owner_id', v || null)}>
             <option value="">지정 안 함</option>
             {approved.map((p) => <option key={p.id} value={p.id}>{p.cohort}기 {p.name}</option>)}
           </Select>
         </Field>
         <ErrorText>{error}</ErrorText>
-        <Button onClick={save} className="w-full">저장</Button>
+        <div className="flex gap-2">
+          {editId && <Button variant="secondary" onClick={() => { setF(empty); setEditId(null); setError('') }} className="flex-1">취소</Button>}
+          <Button onClick={save} className="flex-1">저장</Button>
+        </div>
       </Card>
       <Card className="divide-y divide-slate-100 p-0">
-        {(data ?? []).map((c) => (
-          <div key={c.cohort} className="flex items-center gap-3 px-4 py-3">
-            <span className="w-14 font-bold">{c.cohort}기</span>
-            <span className="min-w-0 flex-1 text-sm">
-              방장 <b>{c.owner_name || '없음'}</b>
-            </span>
-            <button onClick={() => edit(c.cohort)} className="text-xs font-semibold text-navy-600">수정</button>
-            {confirming === c.cohort ? (
-              <button onClick={async () => { await api.deleteCohortChat(c.cohort); setConfirming(null); reload() }} className="text-xs font-bold text-red-600">정말 삭제</button>
+        {(data ?? []).map((r) => (
+          <div key={r.id} className="flex items-center gap-3 px-4 py-3">
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-semibold">{chatTitle(r)}</p>
+              <p className="text-xs text-slate-500">{r.kind === 'org' ? '중앙회' : r.kind === 'cohort' ? `${r.cohort}기` : '기타'} · 방장 {r.owner_name || '없음'}</p>
+            </div>
+            <button onClick={() => edit(r)} className="text-xs font-semibold text-navy-600">수정</button>
+            {confirming === r.id ? (
+              <button onClick={async () => { await api.deleteChatRoom(r.id); setConfirming(null); reload() }} className="text-xs font-bold text-red-600">정말 삭제</button>
             ) : (
-              <button onClick={() => setConfirming(c.cohort)} className="text-xs font-semibold text-red-600">삭제</button>
+              <button onClick={() => setConfirming(r.id)} className="text-xs font-semibold text-red-600">삭제</button>
             )}
           </div>
         ))}

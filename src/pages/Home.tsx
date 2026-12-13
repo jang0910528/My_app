@@ -29,7 +29,7 @@ export default function Home() {
   const allEvents = data?.events ?? []
   const upcoming = upcomingDated(allEvents).slice(0, 3)
   const roomName = (id?: string | null) => allEvents.find((x) => x.id === id)?.title
-  const myChat = data?.chats.find((c) => c.cohort === me.cohort)
+  const myChat = data?.chats.find((c) => c.kind === 'cohort' && c.cohort === me.cohort)
   const sameCohort = (data?.members ?? []).filter((m) => m.cohort === me.cohort).length
 
   return (
@@ -69,7 +69,7 @@ export default function Home() {
         <div className="grid grid-cols-4 gap-2">
           {[
             { to: '/newsletters', icon: 'book' as const, label: '월 소식지' },
-            { to: '/chats', icon: 'chat' as const, label: '기수 단톡방' },
+            { to: '/chats', icon: 'chat' as const, label: '단톡방' },
             { to: '/events', icon: 'calendar' as const, label: '모임 신청' },
             { to: '/dues', icon: 'won' as const, label: '회비' },
           ].map((q) => (

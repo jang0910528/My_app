@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { Api, AppNotification, Business, ChatRoom, Dues, Newsletter, NewsItem, Profile, Settings } from './types'
+import { sortChats } from './types'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function check<R extends { data: any; error: { message: string } | null }>(res: R): R['data'] {
@@ -141,13 +142,16 @@ export function createSupabaseApi(url: string, key: string): Api {
     },
 
     async listChatRooms() {
-      return (check(await sb.from('chat_rooms').select('cohort,owner_id,owner_name,url').order('cohort')) ?? []) as ChatRoom[]
+      return sortChats((check(await sb.from('chat_room_list').select('*')) ?? []) as ChatRoom[])
     },
-    async upsertCohortChat(c) {
-      check(await sb.from('cohort_chats').upsert({ ...c, updated_at: new Date().toISOString() }))
+    async saveChatRoom(c, id) {
+      const row = { ...c, cohort: c.kind === 'cohort' ? c.cohort : null, updated_at: new Date().toISOString() }
+      const res = id ? await sb.from('chat_links').update(row).eq('id', id) : await sb.from('chat_links').insert(row)
+      if (res.error?.code === '23505') throw new Error(`${c.cohort}기 단톡방은 이미 등록되어 있어요. 목록에서 수정해 주세요.`)
+      check(res)
     },
-    async deleteCohortChat(cohort) {
-      check(await sb.from('cohort_chats').delete().eq('cohort', cohort))
+    async deleteChatRoom(id) {
+      check(await sb.from('chat_links').delete().eq('id', id))
     },
 
     async listNewsletters() {
@@ -175,6 +179,14 @@ export function createSupabaseApi(url: string, key: string): Api {
     },
     async getNews(id) {
       return check(await sb.from('news_articles').select('*').eq('id', id).maybeSingle()) as NewsItem | null
+    },
+    async addOrgNews(n) {
+      const res = await sb.from('news_articles').insert({ ...n, category: 'org', title_key: n.title.replace(/[^0-9a-zA-Z가-힣]/g, '').toLowerCase() })
+      if (res.error?.code === '23505') throw new Error('이미 등록된 기사 링크입니다.')
+      check(res)
+    },
+    async deleteNews(id) {
+      check(await sb.from('news_articles').delete().eq('id', id))
     },
 
     async listBusinesses() {
