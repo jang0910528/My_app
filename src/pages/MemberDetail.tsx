@@ -25,7 +25,7 @@ export default function MemberDetail() {
   return (
     <Page title="동문 정보" back>
       <Card className="flex flex-col items-center gap-2 py-6 text-center">
-        <Avatar name={m.name} size={76} />
+        <Avatar name={m.name} src={m.avatar} size={96} />
         <h2 className="mt-1 flex items-center gap-1.5 text-xl font-bold">
           {m.name} {m.role === 'admin' && <Badge tone="gold">운영진</Badge>}
         </h2>

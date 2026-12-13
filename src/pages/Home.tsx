@@ -3,22 +3,24 @@ import { Badge, Card, Icon, Input, useLoad } from '../components/ui'
 import { api } from '../lib/api'
 import { useMe } from '../lib/auth'
 import { dday, formatDate, formatDateTime } from '../lib/format'
+import { KIND_LABEL } from './Events'
 
 export default function Home() {
   const me = useMe()
   const nav = useNavigate()
   const { data } = useLoad(async () => {
-    const [notices, family, events, chats, members] = await Promise.all([
+    const [notices, family, events, chats, members, letters] = await Promise.all([
       api.listPosts('notice'),
       api.listPosts('family'),
       api.listEvents(),
-      api.listCohortChats(),
+      api.listChatRooms(),
       api.listDirectory(),
+      api.listNewsletters().catch(() => []),
     ])
-    return { notices, family, events, chats, members }
+    return { notices, family, events, chats, members, letters }
   })
 
-  const upcoming = (data?.events ?? []).filter((e) => new Date(e.starts_at) >= new Date(new Date().toDateString())).slice(0, 2)
+  const upcoming = (data?.events ?? []).filter((e) => new Date(e.starts_at) >= new Date(new Date().toDateString())).slice(0, 3)
   const myChat = data?.chats.find((c) => c.cohort === me.cohort)
   const sameCohort = (data?.members ?? []).filter((m) => m.cohort === me.cohort).length
 
@@ -51,9 +53,9 @@ export default function Home() {
 
         <div className="grid grid-cols-4 gap-2">
           {[
-            { to: '/members', icon: 'users' as const, label: '동문찾기' },
+            { to: '/newsletters', icon: 'book' as const, label: '월 소식지' },
             { to: '/chats', icon: 'chat' as const, label: '기수 단톡방' },
-            { to: '/events', icon: 'calendar' as const, label: '행사 일정' },
+            { to: '/events', icon: 'calendar' as const, label: '모임 신청' },
             { to: '/dues', icon: 'won' as const, label: '회비' },
           ].map((q) => (
             <Link key={q.to} to={q.to} className="flex flex-col items-center gap-1.5 rounded-2xl bg-white py-3 text-xs font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200/70">
@@ -64,11 +66,30 @@ export default function Home() {
         </div>
 
         {myChat && (
-          <a href={myChat.url} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-2xl bg-[#FEE500] p-4 font-semibold text-[#191919] shadow-sm">
-            <Icon name="chat" />
-            <span className="flex-1">{me.cohort}기 동기 단톡방 바로가기</span>
+          myChat.url ? (
+            <a href={myChat.url} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-2xl bg-[#FEE500] p-4 font-semibold text-[#191919] shadow-sm">
+              <Icon name="chat" />
+              <span className="flex-1">{me.cohort}기 동기 단톡방 입장하기</span>
+              <Icon name="chevron" size={18} />
+            </a>
+          ) : (
+            <Link to="/chats" className="flex items-center gap-3 rounded-2xl bg-[#FEE500] p-4 font-semibold text-[#191919] shadow-sm">
+              <Icon name="chat" />
+              <span className="flex-1">{me.cohort}기 동기 단톡방 {myChat.my_status === 'pending' ? '· 방장 승인 대기 중' : '입장 신청하기'}</span>
+              <Icon name="chevron" size={18} />
+            </Link>
+          )
+        )}
+
+        {data && data.letters.length > 0 && (
+          <Link to="/newsletters" className="flex items-center gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
+            <span className="text-navy-600"><Icon name="book" size={26} /></span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs font-bold text-gold-500">최신 소식지</span>
+              <span className="block truncate font-semibold">{data.letters[0].title}</span>
+            </span>
             <Icon name="chevron" size={18} />
-          </a>
+          </Link>
         )}
 
         <Section title="공지사항" to="/board?tab=notice">
@@ -82,17 +103,17 @@ export default function Home() {
           {data && data.notices.length === 0 && <p className="py-3 text-sm text-slate-500">등록된 공지가 없습니다.</p>}
         </Section>
 
-        <Section title="다가오는 행사" to="/events">
+        <Section title="다가오는 모임·행사" to="/events">
           {upcoming.map((e) => (
             <Link key={e.id} to="/events" className="flex items-center gap-3 py-2.5">
-              <Badge tone="navy">{dday(e.starts_at)}</Badge>
+              <Badge tone={e.kind === 'official' ? 'navy' : 'green'}>{dday(e.starts_at)}</Badge>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[15px] font-medium">{e.title}</p>
-                <p className="text-xs text-slate-500">{formatDateTime(e.starts_at)} · {e.location}</p>
+                <p className="text-xs text-slate-500">{KIND_LABEL[e.kind]} · {formatDateTime(e.starts_at)}{e.location && ` · ${e.location}`}</p>
               </div>
             </Link>
           ))}
-          {data && upcoming.length === 0 && <p className="py-3 text-sm text-slate-500">예정된 행사가 없습니다.</p>}
+          {data && upcoming.length === 0 && <p className="py-3 text-sm text-slate-500">예정된 모임이 없습니다.</p>}
         </Section>
 
         <Section title="경조사" to="/board?tab=family">

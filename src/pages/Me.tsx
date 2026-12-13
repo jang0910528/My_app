@@ -4,6 +4,7 @@ import { Avatar, Badge, Button, Card, ErrorText, Field, Icon, Input, Page, Texta
 import { api } from '../lib/api'
 import { useAuth, useMe } from '../lib/auth'
 import { resetDemo } from '../lib/demoApi'
+import { resizeImage } from '../lib/image'
 import type { ProfileUpdate } from '../lib/types'
 
 const BRANCHES = ['함정', '항공', '정보', '정보통신', '보급', '조함', '병기', '재정', '공병', '헌병', '정훈', '법무', '의무', '군종', '해병', '기타']
@@ -28,6 +29,22 @@ export default function Me() {
   })
   const [msg, setMsg] = useState('')
   const [error, setError] = useState('')
+  const [photoBusy, setPhotoBusy] = useState(false)
+
+  async function changePhoto(file: File | undefined) {
+    if (!file) return
+    setError('')
+    setPhotoBusy(true)
+    try {
+      const avatar = await resizeImage(file)
+      await api.updateMyProfile({ avatar })
+      await refresh()
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setPhotoBusy(false)
+    }
+  }
   const set = <K extends keyof ProfileUpdate>(k: K, v: ProfileUpdate[K]) => setForm((f) => ({ ...f, [k]: v }))
 
   async function save() {
@@ -45,12 +62,24 @@ export default function Me() {
   return (
     <Page title="내 정보">
       <Card className="flex items-center gap-3">
-        <Avatar name={me.name} size={56} />
+        <label className="relative cursor-pointer" title="프로필 사진 바꾸기">
+          <Avatar name={me.name} src={me.avatar} size={64} />
+          <span className="absolute -right-1 -bottom-1 flex h-7 w-7 items-center justify-center rounded-full bg-navy-900 text-white ring-2 ring-white">
+            <Icon name="camera" size={15} />
+          </span>
+          <input type="file" accept="image/*" className="hidden" disabled={photoBusy} onChange={(e) => { changePhoto(e.target.files?.[0]); e.target.value = '' }} />
+        </label>
         <div className="flex-1">
           <p className="flex items-center gap-1.5 text-lg font-bold">
             {me.name} {me.role === 'admin' && <Badge tone="gold">관리자</Badge>}
           </p>
           <p className="text-sm text-slate-500">해군 OCS {me.cohort}기</p>
+          <p className="text-xs text-slate-400">
+            {photoBusy ? '사진 올리는 중…' : '사진을 눌러 프로필 사진 등록'}
+            {me.avatar && !photoBusy && (
+              <button className="ml-2 text-red-500" onClick={async () => { await api.updateMyProfile({ avatar: '' }); await refresh() }}>삭제</button>
+            )}
+          </p>
         </div>
         <Link to={`/members/${me.id}`} className="text-xs font-semibold text-navy-600">동문에게 보이는 모습</Link>
       </Card>
@@ -65,7 +94,8 @@ export default function Me() {
           </a>
         )}
         <MenuLink to="/chats" icon="chat" label="기수별 단톡방" />
-        <MenuLink to="/dues" icon="won" label="회비 납부 현황" />
+        <MenuLink to="/dues" icon="won" label="회비 납부 참여·현황" />
+        <MenuLink to="/newsletters" icon="book" label="OCS 월 소식지" />
       </Card>
 
       <Card className="space-y-3">
@@ -128,7 +158,7 @@ export default function Me() {
   )
 }
 
-function MenuLink({ to, icon, label, highlight }: { to: string; icon: 'shield' | 'chat' | 'won'; label: string; highlight?: boolean }) {
+function MenuLink({ to, icon, label, highlight }: { to: string; icon: 'shield' | 'chat' | 'won' | 'book'; label: string; highlight?: boolean }) {
   return (
     <Link to={to} className={`flex items-center gap-3 px-4 py-3.5 ${highlight ? 'font-bold text-navy-900' : 'text-slate-700'}`}>
       <span className={highlight ? 'text-gold-500' : 'text-navy-600'}><Icon name={icon} /></span>

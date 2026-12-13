@@ -94,7 +94,8 @@ export function Badge({ children, tone = 'navy' }: { children: ReactNode; tone?:
   return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${tones[tone]}`}>{children}</span>
 }
 
-export function Avatar({ name, size = 44 }: { name: string; size?: number }) {
+export function Avatar({ name, src, size = 44 }: { name: string; src?: string; size?: number }) {
+  if (src) return <img src={src} alt={name} className="shrink-0 rounded-full object-cover" style={{ width: size, height: size }} />
   const ch = name.trim().slice(0, 1) || '?'
   return (
     <div
@@ -158,7 +159,7 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   return { data, error, reload: () => setTick((t) => t + 1), setData }
 }
 
-export function Icon({ name, size = 22 }: { name: 'home' | 'users' | 'board' | 'calendar' | 'user' | 'phone' | 'sms' | 'mail' | 'chat' | 'won' | 'shield' | 'plus' | 'search' | 'pin' | 'save' | 'chevron' | 'logout'; size?: number }) {
+export function Icon({ name, size = 22 }: { name: 'home' | 'users' | 'board' | 'calendar' | 'user' | 'news' | 'book' | 'camera' | 'phone' | 'sms' | 'mail' | 'chat' | 'won' | 'shield' | 'plus' | 'search' | 'pin' | 'save' | 'chevron' | 'logout'; size?: number }) {
   const paths: Record<string, ReactNode> = {
     home: <path d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z" />,
     users: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5" /><circle cx="17" cy="9" r="2.5" /><path d="M17 14.5c2.4 0 4 1.5 4.5 4" /></>,
@@ -176,6 +177,9 @@ export function Icon({ name, size = 22 }: { name: 'home' | 'users' | 'board' | '
     pin: <path d="M9 4h6l-1 5 3 3H7l3-3zM12 12v8" />,
     save: <><path d="M12 4v11M7 10l5 5 5-5" /><path d="M5 20h14" /></>,
     chevron: <path d="M9 6l6 6-6 6" />,
+    news: <><rect x="3" y="4" width="15" height="16" rx="2" /><path d="M18 8h2a1 1 0 011 1v9a2 2 0 01-2 2M7 8h7M7 12h7M7 16h4" /></>,
+    book: <><path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2z" /><path d="M4 19V5M8 7h7" /></>,
+    camera: <><path d="M4 8h3l2-3h6l2 3h3a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1z" /><circle cx="12" cy="13" r="3.5" /></>,
     logout: <><path d="M15 4h4a1 1 0 011 1v14a1 1 0 01-1 1h-4" /><path d="M10 8l-4 4 4 4M6 12h10" /></>,
   }
   return (

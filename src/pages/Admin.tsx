@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Avatar, Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Page, Select, useLoad } from '../components/ui'
 import { api } from '../lib/api'
 import { useMe } from '../lib/auth'
+import { downloadCsv } from '../lib/csv'
 import { formatDate, won } from '../lib/format'
 import type { Dues, Profile } from '../lib/types'
 
@@ -38,7 +39,7 @@ export default function Admin() {
       {profiles && tab === 'approve' && <Approve pending={pending} onChange={reload} />}
       {profiles && tab === 'members' && <Members profiles={profiles} onChange={reload} />}
       {profiles && tab === 'dues' && <DuesAdmin profiles={profiles.filter((p) => p.status === 'approved')} />}
-      {tab === 'chats' && <ChatsAdmin />}
+      {profiles && tab === 'chats' && <ChatsAdmin profiles={profiles} />}
       {tab === 'settings' && <SettingsAdmin />}
     </Page>
   )
@@ -52,7 +53,7 @@ export function Approve({ pending, onChange }: { pending: Profile[]; onChange: (
       {pending.map((p) => (
         <Card key={p.id} className="space-y-3">
           <div className="flex items-center gap-3">
-            <Avatar name={p.name} />
+            <Avatar name={p.name} src={p.avatar} />
             <div className="flex-1">
               <p className="font-bold">{p.name} <span className="font-normal text-slate-500">· {p.cohort ?? '?'}기</span></p>
               <p className="text-sm text-slate-500">{p.phone || '연락처 없음'} · {p.email}</p>
@@ -118,24 +119,40 @@ export function Members({ profiles, onChange }: { profiles: Profile[]; onChange:
 
 export function DuesAdmin({ profiles }: { profiles: Profile[] }) {
   const [year, setYear] = useState(new Date().getFullYear())
+  const [group, setGroup] = useState<'in' | 'out'>('in')
   const [filter, setFilter] = useState<'all' | 'paid' | 'unpaid'>('all')
-  const { data: settings } = useLoad(() => api.getSettings())
   const { data: dues, reload } = useLoad(() => api.listDuesByYear(year), [year])
   const byMember = useMemo(() => new Map((dues ?? []).map((d) => [d.member_id, d])), [dues])
 
-  const paid = profiles.filter((p) => byMember.get(p.id)?.paid_at)
-  const total = (dues ?? []).filter((d) => d.paid_at).reduce((s, d) => s + d.amount, 0)
-  const list = profiles
-    .filter((p) => (filter === 'all' ? true : filter === 'paid' ? byMember.get(p.id)?.paid_at : !byMember.get(p.id)?.paid_at))
+  const joined = profiles.filter((p) => p.dues_opt_in)
+  const notJoined = profiles.filter((p) => !p.dues_opt_in)
+  const paid = joined.filter((p) => byMember.get(p.id)?.paid_at)
+  const expected = joined.reduce((s, p) => s + (p.dues_amount || 0), 0)
+  const collected = (dues ?? []).filter((d) => d.paid_at).reduce((s, d) => s + d.amount, 0)
+
+  const base = group === 'in' ? joined : notJoined
+  const list = base
+    .filter((p) => (group === 'out' || filter === 'all' ? true : filter === 'paid' ? byMember.get(p.id)?.paid_at : !byMember.get(p.id)?.paid_at))
     .sort((a, b) => (a.cohort ?? 0) - (b.cohort ?? 0))
 
   async function toggle(p: Profile) {
     const cur = byMember.get(p.id)
     const d: Dues = cur?.paid_at
       ? { ...cur, paid_at: null }
-      : { member_id: p.id, year, amount: cur?.amount || settings?.annual_dues || 0, paid_at: new Date().toISOString().slice(0, 10), note: cur?.note ?? '' }
+      : { member_id: p.id, year, amount: p.dues_amount || cur?.amount || 0, paid_at: new Date().toISOString().slice(0, 10), note: cur?.note ?? '' }
     await api.setDues(d)
     reload()
+  }
+
+  function exportCsv() {
+    downloadCsv(
+      `회비_${year}.csv`,
+      ['이름', '기수', '참여', '약정 금액', '납부 금액', '납부일'],
+      [...joined, ...notJoined].map((p) => {
+        const d = byMember.get(p.id)
+        return [p.name, p.cohort, p.dues_opt_in ? '참여' : '미참여', p.dues_opt_in ? p.dues_amount : '', d?.paid_at ? d.amount : '', d?.paid_at ?? '']
+      }),
+    )
   }
 
   return (
@@ -147,72 +164,121 @@ export function DuesAdmin({ profiles }: { profiles: Profile[] }) {
             return <option key={y} value={y}>{y}년</option>
           })}
         </Select>
-        <Select value={filter} onChange={(v) => setFilter(v as typeof filter)} className="flex-1">
-          <option value="all">전체</option>
-          <option value="paid">납부</option>
-          <option value="unpaid">미납</option>
-        </Select>
+        <Button variant="secondary" className="ml-auto" onClick={exportCsv}>엑셀(CSV)</Button>
       </div>
-      <Card className="grid grid-cols-3 text-center">
-        <div><p className="text-xs text-slate-500">납부율</p><p className="text-xl font-extrabold">{profiles.length ? Math.round((paid.length / profiles.length) * 100) : 0}%</p></div>
-        <div><p className="text-xs text-slate-500">납부/전체</p><p className="text-xl font-extrabold">{paid.length}/{profiles.length}</p></div>
-        <div><p className="text-xs text-slate-500">모인 회비</p><p className="text-lg font-extrabold">{won(total)}</p></div>
+      <Card className="grid grid-cols-2 gap-y-3 text-center sm:grid-cols-4">
+        <div><p className="text-xs text-slate-500">납부 참여</p><p className="text-xl font-extrabold">{joined.length}명</p></div>
+        <div><p className="text-xs text-slate-500">납부 완료</p><p className="text-xl font-extrabold">{paid.length}/{joined.length}</p></div>
+        <div><p className="text-xs text-slate-500">약정 합계</p><p className="text-lg font-extrabold">{won(expected)}</p></div>
+        <div><p className="text-xs text-slate-500">모인 회비</p><p className="text-lg font-extrabold text-navy-700">{won(collected)}</p></div>
       </Card>
-      <Card className="divide-y divide-slate-100 p-0">
-        {list.map((p) => {
-          const d = byMember.get(p.id)
-          return (
-            <div key={p.id} className="flex items-center gap-3 px-4 py-3">
-              <div className="flex-1">
-                <p className="font-semibold">{p.name} <span className="text-sm font-normal text-slate-500">{p.cohort}기</span></p>
-                <p className="text-xs text-slate-500">{d?.paid_at ? `${won(d.amount)} · ${formatDate(d.paid_at)}` : '미납'}</p>
+      <div className="flex gap-1 rounded-xl bg-slate-200/70 p-1">
+        {([['in', `납부 참여 ${joined.length}`], ['out', `미참여·미선택 ${notJoined.length}`]] as const).map(([v, l]) => (
+          <button key={v} onClick={() => setGroup(v)} className={`flex-1 rounded-lg py-2 text-sm font-semibold ${group === v ? 'bg-white text-navy-900 shadow-sm' : 'text-slate-600'}`}>{l}</button>
+        ))}
+      </div>
+      {group === 'in' && (
+        <Select value={filter} onChange={(v) => setFilter(v as typeof filter)}>
+          <option value="all">전체</option>
+          <option value="paid">납부 완료</option>
+          <option value="unpaid">입금 확인 전</option>
+        </Select>
+      )}
+      {list.length === 0 && <Empty>{group === 'in' ? '해당하는 회원이 없습니다.' : '미참여 회원이 없습니다.'}</Empty>}
+      {list.length > 0 && (
+        <Card className="divide-y divide-slate-100 p-0">
+          {list.map((p) => {
+            const d = byMember.get(p.id)
+            return (
+              <div key={p.id} className="flex items-center gap-3 px-4 py-3">
+                <div className="flex-1">
+                  <p className="font-semibold">{p.name} <span className="text-sm font-normal text-slate-500">{p.cohort}기</span></p>
+                  <p className="text-xs text-slate-500">
+                    {group === 'in'
+                      ? `약정 ${won(p.dues_amount)} · ${d?.paid_at ? `${won(d.amount)} 납부 (${formatDate(d.paid_at)})` : '입금 확인 전'}`
+                      : d?.paid_at ? `${won(d.amount)} 납부 기록 있음` : '회비 납부 미참여'}
+                  </p>
+                </div>
+                {group === 'in' && (
+                  <Button variant={d?.paid_at ? 'secondary' : 'primary'} className="px-3 py-1.5 text-xs" onClick={() => toggle(p)}>
+                    {d?.paid_at ? '납부 취소' : '납부 확인'}
+                  </Button>
+                )}
               </div>
-              <Button variant={d?.paid_at ? 'secondary' : 'primary'} className="px-3 py-1.5 text-xs" onClick={() => toggle(p)}>
-                {d?.paid_at ? '납부 취소' : '납부 처리'}
-              </Button>
-            </div>
-          )
-        })}
-      </Card>
+            )
+          })}
+        </Card>
+      )}
     </>
   )
 }
 
-export function ChatsAdmin() {
-  const { data, reload } = useLoad(() => api.listCohortChats())
+export function ChatsAdmin({ profiles }: { profiles: Profile[] }) {
+  const { data, reload } = useLoad(() => api.listChatRooms())
+  const approved = profiles.filter((p) => p.status === 'approved').sort((a, b) => (a.cohort ?? 0) - (b.cohort ?? 0))
   const [cohort, setCohort] = useState('')
   const [url, setUrl] = useState('')
+  const [owner, setOwner] = useState('')
   const [error, setError] = useState('')
+  const [confirming, setConfirming] = useState<number | null>(null)
 
-  async function add() {
+  async function save() {
     setError('')
     if (!cohort || !/^https?:\/\//.test(url)) return setError('기수와 https:// 로 시작하는 링크를 입력해 주세요.')
-    await api.upsertCohortChat({ cohort: Number(cohort), url: url.trim() })
-    setCohort('')
-    setUrl('')
-    reload()
+    try {
+      await api.upsertCohortChat({ cohort: Number(cohort), url: url.trim(), owner_id: owner || null })
+      setCohort('')
+      setUrl('')
+      setOwner('')
+      reload()
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+
+  async function edit(c: number) {
+    const full = (await api.listChatRooms()).find((r) => r.cohort === c)
+    setCohort(String(c))
+    setUrl(full?.url ?? '')
+    setOwner(full?.owner_id ?? '')
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   return (
     <>
       <Card className="space-y-3">
-        <h3 className="font-bold">단톡방 링크 등록·변경</h3>
+        <h3 className="font-bold">단톡방 등록·변경</h3>
+        <p className="text-xs text-slate-500">회원은 입장 신청을 하고, 방장이 승인하면 링크가 보여요. 방장이 없으면 관리자가 승인합니다.</p>
         <div className="grid grid-cols-4 gap-2">
           <Field label="기수"><Input value={cohort} inputMode="numeric" onChange={(e) => setCohort(e.target.value.replace(/\D/g, ''))} /></Field>
           <div className="col-span-3"><Field label="오픈채팅 링크"><Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://open.kakao.com/o/..." /></Field></div>
         </div>
+        <Field label="방장 (입장 승인 담당)">
+          <Select value={owner} onChange={setOwner}>
+            <option value="">지정 안 함 (관리자가 승인)</option>
+            {approved.map((p) => <option key={p.id} value={p.id}>{p.cohort}기 {p.name}</option>)}
+          </Select>
+        </Field>
         <ErrorText>{error}</ErrorText>
-        <Button onClick={add} className="w-full">저장</Button>
+        <Button onClick={save} className="w-full">저장</Button>
       </Card>
       <Card className="divide-y divide-slate-100 p-0">
         {(data ?? []).map((c) => (
           <div key={c.cohort} className="flex items-center gap-3 px-4 py-3">
             <span className="w-14 font-bold">{c.cohort}기</span>
-            <span className="flex-1 truncate text-sm text-slate-500">{c.url}</span>
-            <button onClick={async () => { if (confirm(`${c.cohort}기 링크를 삭제할까요?`)) { await api.deleteCohortChat(c.cohort); reload() } }} className="text-xs font-semibold text-red-600">삭제</button>
+            <span className="min-w-0 flex-1 text-sm">
+              방장 <b>{c.owner_name || '없음'}</b>
+              {c.pending_count > 0 && <span className="ml-2 text-xs font-bold text-red-600">신청 {c.pending_count}</span>}
+            </span>
+            <button onClick={() => edit(c.cohort)} className="text-xs font-semibold text-navy-600">수정</button>
+            {confirming === c.cohort ? (
+              <button onClick={async () => { await api.deleteCohortChat(c.cohort); setConfirming(null); reload() }} className="text-xs font-bold text-red-600">정말 삭제</button>
+            ) : (
+              <button onClick={() => setConfirming(c.cohort)} className="text-xs font-semibold text-red-600">삭제</button>
+            )}
           </div>
         ))}
-        {data && data.length === 0 && <Empty>등록된 링크가 없습니다.</Empty>}
+        {data && data.length === 0 && <Empty>등록된 단톡방이 없습니다.</Empty>}
       </Card>
     </>
   )
@@ -225,10 +291,8 @@ export function SettingsAdmin() {
   return (
     <Card className="space-y-3">
       <h3 className="font-bold">회비 설정</h3>
-      <Field label="연회비 (원)">
-        <Input value={data.annual_dues} inputMode="numeric" onChange={(e) => setData({ ...data, annual_dues: Number(e.target.value.replace(/\D/g, '')) || 0 })} />
-      </Field>
-      <Field label="입금 계좌" hint="회원의 회비 화면에 표시됩니다.">
+      <p className="text-xs text-slate-500">회비는 회원이 참여 여부와 금액을 직접 정합니다.</p>
+      <Field label="입금 계좌" hint="회비 납부에 참여한 회원의 회비 화면에 표시됩니다.">
         <Input value={data.dues_account} onChange={(e) => setData({ ...data, dues_account: e.target.value })} placeholder="○○은행 000-000-000000 (예금주)" />
       </Field>
       {msg && <p className="text-sm font-semibold text-emerald-700">{msg}</p>}

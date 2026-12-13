@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { Api, Dues, Profile, Settings } from './types'
+import type { Api, ChatRequest, ChatRoom, Dues, Newsletter, Profile, Settings } from './types'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function check<R extends { data: any; error: { message: string } | null }>(res: R): R['data'] {
@@ -18,6 +18,7 @@ function translateError(msg: string): string {
 
 export function createSupabaseApi(url: string, key: string): Api {
   const sb: SupabaseClient = createClient(url, key)
+  const newsUrl = `${url}/functions/v1/navy-news`
 
   async function uid(): Promise<string> {
     const { data } = await sb.auth.getUser()
@@ -112,7 +113,7 @@ export function createSupabaseApi(url: string, key: string): Api {
       return check(await sb.from('events').select('*').order('starts_at')) ?? []
     },
     async createEvent(e) {
-      check(await sb.from('events').insert(e))
+      check(await sb.from('events').insert({ ...e, created_by: await uid(), creator_name: await myName() }))
     },
     async deleteEvent(id) {
       check(await sb.from('events').delete().eq('id', id))
@@ -132,14 +133,55 @@ export function createSupabaseApi(url: string, key: string): Api {
       )
     },
 
-    async listCohortChats() {
-      return check(await sb.from('cohort_chats').select('cohort,url').order('cohort')) ?? []
+    async listChatRooms() {
+      return (check(await sb.from('chat_rooms').select('*').order('cohort')) ?? []) as ChatRoom[]
+    },
+    async requestChat(cohort) {
+      const me = await uid()
+      const prof = check(await sb.from('profiles').select('name,cohort').eq('id', me).single())
+      // 거절된 신청이 있으면 지우고 다시 신청
+      await sb.from('chat_requests').delete().eq('cohort', cohort).eq('member_id', me)
+      check(await sb.from('chat_requests').insert({ cohort, member_id: me, member_name: prof?.name ?? '', member_cohort: prof?.cohort ?? null }))
+    },
+    async cancelChatRequest(cohort) {
+      check(await sb.from('chat_requests').delete().eq('cohort', cohort).eq('member_id', await uid()))
+    },
+    async listChatRequests(cohort) {
+      const res = await sb.from('chat_requests').select('*').eq('cohort', cohort).order('created_at', { ascending: false })
+      return (check(res) ?? []) as ChatRequest[]
+    },
+    async decideChatRequest(cohort, memberId, status) {
+      check(await sb.from('chat_requests').update({ status }).eq('cohort', cohort).eq('member_id', memberId))
     },
     async upsertCohortChat(c) {
       check(await sb.from('cohort_chats').upsert({ ...c, updated_at: new Date().toISOString() }))
     },
     async deleteCohortChat(cohort) {
       check(await sb.from('cohort_chats').delete().eq('cohort', cohort))
+    },
+
+    async listNewsletters() {
+      const res = await sb.from('newsletters').select('*').order('issue', { ascending: false }).order('created_at', { ascending: false })
+      return (check(res) ?? []) as Newsletter[]
+    },
+    async uploadNewsletter(file, title, issue) {
+      const ext = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '')
+      const path = `${issue || 'etc'}/${crypto.randomUUID()}.${ext}`
+      check(await sb.storage.from('newsletters').upload(path, file, { contentType: file.type || undefined }))
+      check(await sb.from('newsletters').insert({ title, issue, file_path: path, file_name: file.name, mime: file.type, size: file.size }))
+    },
+    async deleteNewsletter(n) {
+      await sb.storage.from('newsletters').remove([n.file_path])
+      check(await sb.from('newsletters').delete().eq('id', n.id))
+    },
+    async newsletterUrl(n) {
+      const res = check(await sb.storage.from('newsletters').createSignedUrl(n.file_path, 3600))
+      return res?.signedUrl as string
+    },
+    async listNews() {
+      const r = await fetch(newsUrl)
+      if (!r.ok) throw new Error('뉴스를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.')
+      return (await r.json()).items ?? []
     },
 
     async getSettings() {

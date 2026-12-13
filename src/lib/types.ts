@@ -15,6 +15,9 @@ export interface Profile {
   show_phone: boolean
   show_email: boolean
   show_company: boolean
+  avatar: string
+  dues_opt_in: boolean
+  dues_amount: number
   status: Status
   role: Role
   created_at: string
@@ -23,7 +26,7 @@ export interface Profile {
 /** 명부에 보이는 동문 정보 (비공개 항목은 빈 문자열) */
 export type DirectoryEntry = Pick<
   Profile,
-  'id' | 'name' | 'cohort' | 'branch' | 'region' | 'job_title' | 'bio' | 'role' | 'company' | 'phone' | 'email'
+  'id' | 'name' | 'cohort' | 'branch' | 'region' | 'job_title' | 'bio' | 'role' | 'company' | 'phone' | 'email' | 'avatar'
 >
 
 export type PostCategory = 'notice' | 'family'
@@ -39,12 +42,17 @@ export interface Post {
   created_at: string
 }
 
+export type EventKind = 'official' | 'branch' | 'group'
+
 export interface EventItem {
   id: string
+  kind: EventKind
   title: string
   description: string
   location: string
   starts_at: string
+  created_by: string | null
+  creator_name: string
 }
 
 export interface Rsvp {
@@ -57,6 +65,47 @@ export interface Rsvp {
 export interface CohortChat {
   cohort: number
   url: string
+  owner_id: string | null
+}
+
+export type ChatStatus = '' | 'pending' | 'approved' | 'rejected'
+
+/** 단톡방 목록 (링크는 입장 승인된 경우에만 채워짐) */
+export interface ChatRoom {
+  cohort: number
+  owner_id: string | null
+  owner_name: string
+  url: string
+  my_status: ChatStatus
+  pending_count: number
+}
+
+export interface ChatRequest {
+  cohort: number
+  member_id: string
+  member_name: string
+  member_cohort: number | null
+  status: Exclude<ChatStatus, ''>
+  created_at: string
+}
+
+export interface Newsletter {
+  id: string
+  title: string
+  issue: string
+  file_path: string
+  file_name: string
+  mime: string
+  size: number
+  created_at: string
+}
+
+export interface NewsItem {
+  title: string
+  link: string
+  source: string
+  published: string
+  summary: string
 }
 
 export interface Dues {
@@ -106,14 +155,24 @@ export interface Api {
   deletePost(id: string): Promise<void>
   // 행사
   listEvents(): Promise<EventItem[]>
-  createEvent(e: Omit<EventItem, 'id'>): Promise<void>
+  createEvent(e: Pick<EventItem, 'kind' | 'title' | 'description' | 'location' | 'starts_at'>): Promise<void>
   deleteEvent(id: string): Promise<void>
   listRsvps(eventId: string): Promise<Rsvp[]>
   setRsvp(eventId: string, attending: boolean): Promise<void>
   // 단톡방
-  listCohortChats(): Promise<CohortChat[]>
+  listChatRooms(): Promise<ChatRoom[]>
+  requestChat(cohort: number): Promise<void>
+  cancelChatRequest(cohort: number): Promise<void>
+  listChatRequests(cohort: number): Promise<ChatRequest[]>
+  decideChatRequest(cohort: number, memberId: string, status: 'approved' | 'rejected'): Promise<void>
   upsertCohortChat(c: CohortChat): Promise<void>
   deleteCohortChat(cohort: number): Promise<void>
+  // 소식지 · 뉴스
+  listNewsletters(): Promise<Newsletter[]>
+  uploadNewsletter(file: File, title: string, issue: string): Promise<void>
+  deleteNewsletter(n: Newsletter): Promise<void>
+  newsletterUrl(n: Newsletter): Promise<string>
+  listNews(): Promise<NewsItem[]>
   // 회비
   getSettings(): Promise<Settings>
   updateSettings(s: Settings): Promise<void>

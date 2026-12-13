@@ -16,6 +16,13 @@
 | 기수별 단톡방 | 카카오 오픈채팅 링크 모음, 홈 화면에 내 기수 바로가기 |
 | 회비 | 연회비·입금 계좌 안내, 내 납부 내역 / 관리자: 연도별 납부 처리, 납부율·모인 금액 |
 | 관리자 | 가입 승인·거절, 회원 관리(관리자 지정·이용 정지), 회비 관리, 단톡방 링크, 회비 설정 |
+| 자동 로그인 | 마지막 사용 후 1시간 동안 다시 로그인 없이 이용 (`src/lib/auth.tsx` 의 `SESSION_HOURS`) |
+| 프로필 사진 | 내 정보에서 사진 등록 (자동으로 작게 줄여 저장) |
+| 단톡방 방장 승인 | 회원이 입장 신청 → 그 기수 방장(관리자가 지정)이 승인하면 링크 공개 |
+| 회비 자율 참여 | 회원이 참여 여부와 금액을 직접 선택, 관리자는 참여/미참여 회원을 나눠서 관리 |
+| 모임 | 공식 행사(관리자) + 지부모임·별도모임(회원 누구나 만들고 참여 신청) |
+| 해군 뉴스 | 최근 30일 해군 관련 기사 모음 (`supabase/functions/navy-news`) |
+| 월 소식지 | 관리자가 PDF·사진 업로드, 승인 회원만 열람 |
 
 ## 체험 모드
 
@@ -33,7 +40,8 @@ Supabase 설정(`.env`)이 없으면 **체험 모드**로 실행됩니다. 예�
 
 ### 1. Supabase (회원·데이터 저장, 무료)
 1. https://supabase.com 에서 새 프로젝트를 만듭니다. (Region: Northeast Asia (Seoul))
-2. 왼쪽 메뉴 **SQL Editor** → `supabase/schema.sql` 내용을 전부 붙여넣고 **Run**.
+2. 왼쪽 메뉴 **SQL Editor** → `supabase/schema.sql`, 이어서 `supabase/migration_002.sql` 내용을 붙여넣고 **Run**.
+   뉴스 기능은 `supabase/functions/navy-news` 를 Edge Function(이름 `navy-news`, JWT 검증 끔)으로 배포합니다.
 3. **Project Settings → API** 에서 `Project URL` 과 `anon public` 키를 복사합니다.
 4. **Authentication → URL Configuration** 의 Site URL 에 배포 주소(아래 2번)를 넣습니다.
 

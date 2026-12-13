@@ -7,6 +7,7 @@ import { Approve, ChatsAdmin, DuesAdmin, SettingsAdmin } from '../pages/Admin'
 import Dashboard from './Dashboard'
 import EventsAdmin from './EventsAdmin'
 import MembersAdmin from './MembersAdmin'
+import NewslettersAdmin from './NewslettersAdmin'
 import PostsAdmin from './PostsAdmin'
 
 const MENU = [
@@ -14,7 +15,8 @@ const MENU = [
   { to: '/approve', label: '가입 승인', icon: 'shield' as const },
   { to: '/members', label: '회원 관리', icon: 'users' as const },
   { to: '/posts', label: '게시판 관리', icon: 'board' as const },
-  { to: '/events', label: '행사 관리', icon: 'calendar' as const },
+  { to: '/events', label: '모임·행사 관리', icon: 'calendar' as const },
+  { to: '/newsletters', label: '소식지 관리', icon: 'book' as const },
   { to: '/dues', label: '회비 관리', icon: 'won' as const },
   { to: '/chats', label: '단톡방 링크', icon: 'chat' as const },
   { to: '/settings', label: '설정', icon: 'pin' as const },
@@ -108,8 +110,9 @@ function Shell() {
               <Route path="/members" element={<MembersAdmin profiles={profiles} onChange={reload} />} />
               <Route path="/posts" element={<PostsAdmin />} />
               <Route path="/events" element={<EventsAdmin />} />
+              <Route path="/newsletters" element={<NewslettersAdmin />} />
               <Route path="/dues" element={<Narrow><DuesAdmin profiles={profiles.filter((p) => p.status === 'approved')} /></Narrow>} />
-              <Route path="/chats" element={<Narrow><ChatsAdmin /></Narrow>} />
+              <Route path="/chats" element={<Narrow><ChatsAdmin profiles={profiles} /></Narrow>} />
               <Route path="/settings" element={<Narrow><SettingsAdmin /></Narrow>} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

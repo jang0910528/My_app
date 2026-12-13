@@ -90,7 +90,7 @@ export default function Directory() {
           <Card className="divide-y divide-slate-100 p-0">
             {members.map((m) => (
               <Link key={m.id} to={`/members/${m.id}`} className="flex items-center gap-3 px-4 py-3">
-                <Avatar name={m.name} />
+                <Avatar name={m.name} src={m.avatar} />
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-1.5 font-semibold">
                     {m.name}

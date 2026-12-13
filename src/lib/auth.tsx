@@ -8,6 +8,33 @@ interface AuthState {
   refresh: () => Promise<void>
 }
 
+/** 마지막 사용 후 이 시간이 지나면 다시 로그인해야 합니다 */
+export const SESSION_HOURS = 1
+const ACTIVE_KEY = 'ocs-last-active'
+
+function readActive(): number {
+  try {
+    return Number(localStorage.getItem(ACTIVE_KEY) || 0)
+  } catch {
+    return 0
+  }
+}
+function markActive() {
+  try {
+    localStorage.setItem(ACTIVE_KEY, String(Date.now()))
+  } catch {
+    /* 저장 불가 환경 */
+  }
+}
+
+function clearActive() {
+  try {
+    localStorage.removeItem(ACTIVE_KEY)
+  } catch {
+    /* 저장 불가 환경 */
+  }
+}
+
 const Ctx = createContext<AuthState>({ profile: null, loading: true, refresh: async () => {} })
 
 export function AuthProvider({ children }: { children: ReactNode }) {
@@ -16,7 +43,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     try {
-      setProfile(await api.getMyProfile())
+      const p = await api.getMyProfile()
+      const last = readActive()
+      // 로그인 상태가 남아 있어도 마지막 사용 후 SESSION_HOURS 가 지났으면 자동 로그아웃
+      if (p && last && Date.now() - last > SESSION_HOURS * 3600e3) {
+        clearActive()
+        await api.signOut()
+        setProfile(null)
+        return
+      }
+      // 로그아웃 상태면 기록을 지워서, 다음 로그인 때 바로 끊기지 않게 합니다
+      if (p) markActive()
+      else clearActive()
+      setProfile(p)
     } catch {
       setProfile(null)
     } finally {
@@ -28,6 +67,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     refresh()
     return api.onAuthChange(() => refresh())
   }, [refresh])
+
+  // 사용 중에는 시간을 계속 연장하고, 앱을 다시 열 때 시간이 지났는지 확인
+  useEffect(() => {
+    let lastMark = 0
+    const touch = () => {
+      if (Date.now() - lastMark > 60e3) {
+        lastMark = Date.now()
+        if (profile) markActive()
+      }
+    }
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        if (profile && Date.now() - readActive() > SESSION_HOURS * 3600e3) refresh()
+        else touch()
+      }
+    }
+    window.addEventListener('pointerdown', touch)
+    window.addEventListener('keydown', touch)
+    document.addEventListener('visibilitychange', onVisible)
+    return () => {
+      window.removeEventListener('pointerdown', touch)
+      window.removeEventListener('keydown', touch)
+      document.removeEventListener('visibilitychange', onVisible)
+    }
+  }, [profile, refresh])
 
   return <Ctx.Provider value={{ profile, loading, refresh }}>{children}</Ctx.Provider>
 }

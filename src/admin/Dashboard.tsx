@@ -21,7 +21,8 @@ export default function Dashboard({ profiles }: { profiles: Profile[] }) {
   const weekAgo = Date.now() - 7 * 864e5
   const newThisWeek = approved.filter((p) => new Date(p.created_at).getTime() > weekAgo).length
   const paidIds = new Set((data?.dues ?? []).filter((d) => d.paid_at).map((d) => d.member_id))
-  const paidCount = approved.filter((p) => paidIds.has(p.id)).length
+  const joined = approved.filter((p) => p.dues_opt_in)
+  const paidCount = joined.filter((p) => paidIds.has(p.id)).length
   const total = (data?.dues ?? []).filter((d) => d.paid_at).reduce((s, d) => s + d.amount, 0)
   const upcoming = (data?.events ?? []).filter((e) => new Date(e.starts_at) >= new Date(new Date().toDateString())).slice(0, 4)
 
@@ -38,7 +39,7 @@ export default function Dashboard({ profiles }: { profiles: Profile[] }) {
   const stats = [
     { label: '승인 회원', value: `${approved.length}명`, sub: `이번 주 +${newThisWeek}` },
     { label: '가입 대기', value: `${pending.length}명`, sub: pending.length ? '승인이 필요해요' : '대기 없음', to: '/approve', alert: pending.length > 0 },
-    { label: `${year}년 회비 납부율`, value: `${approved.length ? Math.round((paidCount / approved.length) * 100) : 0}%`, sub: `${paidCount}/${approved.length}명`, to: '/dues' },
+    { label: `${year}년 회비 납부`, value: `${paidCount}/${joined.length}명`, sub: `납부 참여 ${joined.length}명 · 미참여 ${approved.length - joined.length}명`, to: '/dues' },
     { label: `${year}년 모인 회비`, value: won(total), sub: '납부 처리 기준', to: '/dues' },
   ]
 

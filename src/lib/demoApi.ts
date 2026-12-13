@@ -1,5 +1,5 @@
 // 체험 모드: Supabase 설정 없이 앱을 둘러볼 수 있도록, 예시 데이터를 이 기기에만 저장합니다.
-import type { Api, CohortChat, Dues, EventItem, Post, Profile, Rsvp, Settings } from './types'
+import type { Api, ChatRequest, CohortChat, Dues, EventItem, Newsletter, NewsItem, Post, Profile, Rsvp, Settings } from './types'
 
 interface Store {
   profiles: Profile[]
@@ -8,12 +8,14 @@ interface Store {
   events: EventItem[]
   rsvps: Rsvp[]
   chats: CohortChat[]
+  chatRequests: ChatRequest[]
+  newsletters: Newsletter[]
   dues: Dues[]
   settings: Settings
   currentUserId: string | null
 }
 
-const KEY = 'ocs-alumni-demo-v1'
+const KEY = 'ocs-alumni-demo-v2'
 const memory: { data: string | null } = { data: null }
 
 function load(): string | null {
@@ -69,6 +71,9 @@ function person(
     show_phone: true,
     show_email: true,
     show_company: true,
+    avatar: '',
+    dues_opt_in: false,
+    dues_amount: 0,
     status: 'approved',
     role: 'member',
     created_at: daysFromNow(-60),
@@ -80,6 +85,8 @@ function seed(): Store {
   const profiles: Profile[] = [
     person('admin', '김동문', 112, '함정', '서울', '동문회 사무국', '사무총장', '0001', {
       role: 'admin',
+      dues_opt_in: true,
+      dues_amount: 50000,
       bio: '동문회 운영을 맡고 있습니다. 문의는 언제든 연락 주세요.',
       email: 'admin@demo',
     }),
@@ -87,14 +94,14 @@ function seed(): Store {
       email: 'member@demo',
       bio: '부산 지역 동문 모임 총무입니다.',
     }),
-    person('p3', '박바다', 105, '보급', '서울', '서해물산', '대표이사', '0003'),
+    person('p3', '박바다', 105, '보급', '서울', '서해물산', '대표이사', '0003', { dues_opt_in: true, dues_amount: 100000 }),
     person('p4', '최항해', 118, '함정', '경기', '파랑엔지니어링', '수석연구원', '0004', { show_phone: false }),
-    person('p5', '정파도', 121, '항공', '대전', '하늘항공정비', '정비본부장', '0005'),
+    person('p5', '정파도', 121, '항공', '대전', '하늘항공정비', '정비본부장', '0005', { dues_opt_in: true, dues_amount: 30000 }),
     person('p6', '강등대', 109, '법무', '서울', '등대법률사무소', '변호사', '0006', { show_email: false }),
     person('p7', '윤닻별', 125, '정보', '인천', '인천항만공사', '과장', '0007'),
     person('p8', '한물결', 112, '의무', '광주', '물결내과', '원장', '0008', { show_company: false }),
     person('p9', '오갈매', 130, '함정', '경남', '진해조선', '설계팀', '0009'),
-    person('p10', '서수평', 105, '재정', '서울', '수평회계법인', '파트너', '0010'),
+    person('p10', '서수평', 105, '재정', '서울', '수평회계법인', '파트너', '0010', { dues_opt_in: true, dues_amount: 50000 }),
     person('pend1', '신입회', 131, '함정', '부산', '', '', '0011', {
       status: 'pending',
       created_at: daysFromNow(-1),
@@ -150,6 +157,9 @@ function seed(): Store {
   const events: EventItem[] = [
     {
       id: 'ev1',
+      kind: 'official',
+      created_by: 'admin',
+      creator_name: '김동문',
       title: '정기총회 및 송년회',
       description: '연간 결산 보고, 신임 임원 선출, 송년 만찬',
       location: '서울 용산 해군회관',
@@ -157,13 +167,19 @@ function seed(): Store {
     },
     {
       id: 'ev2',
-      title: '부산 지역 동문 번개',
+      kind: 'branch',
+      created_by: 'member',
+      creator_name: '이해군',
+      title: '부산 지부 송년 모임',
       description: '부산·경남 동문 친목 모임',
       location: '부산 해운대',
       starts_at: daysFromNow(5, 19),
     },
     {
       id: 'ev3',
+      kind: 'group',
+      created_by: 'p3',
+      creator_name: '박바다',
       title: '신년 산행 (북한산)',
       description: '가족 동반 환영합니다.',
       location: '북한산 우이역 1번 출구',
@@ -177,9 +193,13 @@ function seed(): Store {
     { event_id: 'ev2', member_id: 'p9', member_name: '오갈매', attending: true },
   ]
   const chats: CohortChat[] = [
-    { cohort: 105, url: 'https://open.kakao.com/o/example105' },
-    { cohort: 112, url: 'https://open.kakao.com/o/example112' },
-    { cohort: 118, url: 'https://open.kakao.com/o/example118' },
+    { cohort: 105, url: 'https://open.kakao.com/o/example105', owner_id: 'p3' },
+    { cohort: 112, url: 'https://open.kakao.com/o/example112', owner_id: 'admin' },
+    { cohort: 118, url: 'https://open.kakao.com/o/example118', owner_id: 'member' },
+  ]
+  const chatRequests: ChatRequest[] = [
+    { cohort: 118, member_id: 'p4', member_name: '최항해', member_cohort: 118, status: 'pending', created_at: daysFromNow(-1) },
+    { cohort: 112, member_id: 'p8', member_name: '한물결', member_cohort: 112, status: 'pending', created_at: daysFromNow(-2) },
   ]
   const year = new Date().getFullYear()
   const dues: Dues[] = [
@@ -195,10 +215,23 @@ function seed(): Store {
     events,
     rsvps,
     chats,
+    chatRequests,
+    newsletters: [],
     dues,
     settings: { annual_dues: 50000, dues_account: '예시은행 000-0000-0000 (동문회)' },
     currentUserId: null,
   }
+}
+
+const demoFiles = new Map<string, string>()
+
+function sampleNews(): NewsItem[] {
+  const t = (h: number) => new Date(Date.now() - h * 3600e3).toISOString()
+  return [
+    { title: '해군, 동해서 연합 해상훈련 실시', link: 'https://www.navy.mil.kr', source: '예시뉴스', published: t(2), summary: '체험 모드에서는 예시 기사가 표시됩니다.' },
+    { title: '해군 순항훈련전단, 남미 기항 마치고 귀국길', link: 'https://www.navy.mil.kr', source: '예시일보', published: t(9), summary: '' },
+    { title: '차기 구축함 진수식 열려', link: 'https://www.navy.mil.kr', source: '예시방송', published: t(26), summary: '' },
+  ]
 }
 
 export function createDemoApi(): Api {
@@ -234,6 +267,7 @@ export function createDemoApi(): Api {
       company: full || p.show_company ? p.company : '',
       phone: full || p.show_phone ? p.phone : '',
       email: full || p.show_email ? p.email : '',
+      avatar: p.avatar,
     }
   }
   const delay = <T,>(v: T) => new Promise<T>((r) => setTimeout(() => r(v), 80))
@@ -334,12 +368,15 @@ export function createDemoApi(): Api {
       return delay([...s.events].sort((a, b) => a.starts_at.localeCompare(b.starts_at)))
     },
     async createEvent(e) {
-      requireAdmin()
-      s.events.push({ ...e, id: uuid() })
+      const m = requireMe()
+      if (e.kind === 'official' && m.role !== 'admin') throw new Error('공식 행사는 관리자만 등록할 수 있습니다.')
+      s.events.push({ ...e, id: uuid(), created_by: m.id, creator_name: m.name })
       commit()
     },
     async deleteEvent(id) {
-      requireAdmin()
+      const m = requireMe()
+      const ev = s.events.find((e) => e.id === id)
+      if (m.role !== 'admin' && ev?.created_by !== m.id) throw new Error('만든 사람만 삭제할 수 있습니다.')
       s.events = s.events.filter((e) => e.id !== id)
       s.rsvps = s.rsvps.filter((r) => r.event_id !== id)
       commit()
@@ -354,8 +391,47 @@ export function createDemoApi(): Api {
       commit()
     },
 
-    async listCohortChats() {
-      return delay([...s.chats].sort((a, b) => a.cohort - b.cohort))
+    async listChatRooms() {
+      const m = requireMe()
+      const can = (c: CohortChat) =>
+        m.role === 'admin' || c.owner_id === m.id || s.chatRequests.some((r) => r.cohort === c.cohort && r.member_id === m.id && r.status === 'approved')
+      return delay(
+        [...s.chats]
+          .sort((a, b) => a.cohort - b.cohort)
+          .map((c) => ({
+            cohort: c.cohort,
+            owner_id: c.owner_id,
+            owner_name: s.profiles.find((p) => p.id === c.owner_id)?.name ?? '',
+            url: can(c) ? c.url : '',
+            my_status: s.chatRequests.find((r) => r.cohort === c.cohort && r.member_id === m.id)?.status ?? '',
+            pending_count: s.chatRequests.filter((r) => r.cohort === c.cohort && r.status === 'pending').length,
+          })),
+      )
+    },
+    async requestChat(cohort) {
+      const m = requireMe()
+      s.chatRequests = s.chatRequests.filter((r) => !(r.cohort === cohort && r.member_id === m.id))
+      s.chatRequests.push({ cohort, member_id: m.id, member_name: m.name, member_cohort: m.cohort, status: 'pending', created_at: new Date().toISOString() })
+      commit()
+    },
+    async cancelChatRequest(cohort) {
+      const m = requireMe()
+      s.chatRequests = s.chatRequests.filter((r) => !(r.cohort === cohort && r.member_id === m.id))
+      commit()
+    },
+    async listChatRequests(cohort) {
+      const m = requireMe()
+      const room = s.chats.find((c) => c.cohort === cohort)
+      if (m.role !== 'admin' && room?.owner_id !== m.id) return []
+      return delay(s.chatRequests.filter((r) => r.cohort === cohort).sort((a, b) => b.created_at.localeCompare(a.created_at)))
+    },
+    async decideChatRequest(cohort, memberId, status) {
+      const m = requireMe()
+      const room = s.chats.find((c) => c.cohort === cohort)
+      if (m.role !== 'admin' && room?.owner_id !== m.id) throw new Error('방장만 승인할 수 있습니다.')
+      const r = s.chatRequests.find((x) => x.cohort === cohort && x.member_id === memberId)
+      if (r) r.status = status
+      commit()
     },
     async upsertCohortChat(c) {
       requireAdmin()
@@ -366,6 +442,31 @@ export function createDemoApi(): Api {
       requireAdmin()
       s.chats = s.chats.filter((x) => x.cohort !== cohort)
       commit()
+    },
+
+    async listNewsletters() {
+      requireMe()
+      return delay([...s.newsletters].sort((a, b) => b.issue.localeCompare(a.issue) || b.created_at.localeCompare(a.created_at)))
+    },
+    async uploadNewsletter(file, title, issue) {
+      requireAdmin()
+      const id = uuid()
+      demoFiles.set(id, URL.createObjectURL(file))
+      s.newsletters.push({ id, title, issue, file_path: id, file_name: file.name, mime: file.type, size: file.size, created_at: new Date().toISOString() })
+      commit()
+    },
+    async deleteNewsletter(n) {
+      requireAdmin()
+      s.newsletters = s.newsletters.filter((x) => x.id !== n.id)
+      commit()
+    },
+    async newsletterUrl(n) {
+      const u = demoFiles.get(n.file_path)
+      if (!u) throw new Error('체험 모드에서는 올린 파일이 새로고침하면 사라집니다.')
+      return u
+    },
+    async listNews() {
+      return delay(sampleNews())
     },
 
     async getSettings() {
