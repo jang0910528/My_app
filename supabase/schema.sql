@@ -212,6 +212,15 @@ create policy "회원 조회" on public.settings for select using (public.is_app
 drop policy if exists "관리자 관리" on public.settings;
 create policy "관리자 관리" on public.settings for all using (public.is_admin()) with check (public.is_admin());
 
+-- ---------- API 접근 권한 ----------
+-- 새 프로젝트에서 "Grant API access to new tables automatically" 를 끈 경우에도 동작하도록
+-- 로그인한 사용자에게 테이블 권한을 명시적으로 줍니다. (실제 허용 범위는 위의 RLS 정책이 결정)
+grant usage on schema public to anon, authenticated;
+grant select, update, delete on public.profiles to authenticated;
+grant select, insert, update, delete on public.posts, public.events, public.event_rsvps,
+  public.cohort_chats, public.dues, public.settings to authenticated;
+grant execute on function public.is_approved(), public.is_admin() to authenticated;
+
 -- ============================================================
 -- 관리자 지정 (앱에서 처음 가입한 뒤, 본인 이메일로 바꿔서 한 번 실행)
 -- update public.profiles set status = 'approved', role = 'admin'
