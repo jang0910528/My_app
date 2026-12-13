@@ -1,3 +1,4 @@
+import ImageViewer from '../components/ImageViewer'
 import { useScrollRestore } from '../lib/scroll'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -139,7 +140,7 @@ export function BusinessDetail() {
   const nav = useNavigate()
   const { data: res, error } = useLoad(async () => ({ b: await api.getBusiness(id) }), [id])
   const b = res?.b
-  const [viewer, setViewer] = useState<string | null>(null)
+  const [viewer, setViewer] = useState<number | null>(null)
   const canEdit = b && (b.owner_id === me.id || me.role === 'admin')
 
   return (
@@ -190,8 +191,8 @@ export function BusinessDetail() {
 
           {b.images.length > 0 && (
             <div className="grid grid-cols-3 gap-2">
-              {b.images.map((src) => (
-                <button key={src} onClick={() => setViewer(src)}><img src={src} alt="" className="aspect-square w-full rounded-xl object-cover" /></button>
+              {b.images.map((src, i) => (
+                <button key={src} onClick={() => setViewer(i)}><img src={src} alt="" className="aspect-square w-full rounded-xl object-cover" /></button>
               ))}
             </div>
           )}
@@ -208,11 +209,7 @@ export function BusinessDetail() {
               업체 삭제
             </Button>
           )}
-          {viewer && (
-            <button onClick={() => setViewer(null)} className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4">
-              <img src={viewer} alt="" className="max-h-full max-w-full rounded-xl" />
-            </button>
-          )}
+          {viewer !== null && <ImageViewer images={b.images} start={viewer} onClose={() => setViewer(null)} />}
         </>
       )}
     </Page>
