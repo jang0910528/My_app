@@ -231,7 +231,7 @@ export interface SignUpInput {
 
 export type ProfileUpdate = Partial<Omit<Profile, 'id' | 'created_at' | 'status' | 'role'>>
 
-export const BUSINESS_CATEGORIES = ['음식·카페', '제조·산업', 'IT·통신', '건설·부동산', '법률·세무·회계', '의료·건강', '금융·보험', '교육', '유통·무역', '해운·물류', '서비스', '기타']
+export const BUSINESS_CATEGORIES = ['음식·카페', '제조·산업', 'IT·통신', '건설·부동산', '법률·세무·회계', '의료·건강', '금융·보험', '장기렌트·리스', '교육', '유통·무역', '해운·물류', '서비스', '기타']
 
 /** 앱이 사용하는 모든 데이터 기능. Supabase 와 체험 모드가 같은 모양을 구현합니다. */
 export interface Api {
