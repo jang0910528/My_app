@@ -97,14 +97,14 @@ export function Badge({ children, tone = 'navy' }: { children: ReactNode; tone?:
 
 export function Avatar({ name, src, size = 44 }: { name: string; src?: string; size?: number }) {
   if (src) return <img src={src} alt={name} className="shrink-0 rounded-full object-cover" style={{ width: size, height: size }} />
-  const ch = name.trim().slice(0, 1) || '?'
+  // 사진을 올리기 전 기본 사진: 해군OCS 로고
   return (
-    <div
-      className="flex shrink-0 items-center justify-center rounded-full bg-navy-100 font-bold text-navy-700"
-      style={{ width: size, height: size, fontSize: size * 0.42 }}
-    >
-      {ch}
-    </div>
+    <img
+      src="./logo.png"
+      alt={name}
+      className="shrink-0 rounded-full bg-white object-contain ring-1 ring-slate-200"
+      style={{ width: size, height: size, padding: Math.max(1, Math.round(size * 0.04)) }}
+    />
   )
 }
 
