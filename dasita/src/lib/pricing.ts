@@ -5,6 +5,7 @@
 //  - 고객 월 렌트료 = 공급사 고정 렌트료 + 다시타 가산액(기본 0) − 공급사 프로모션 할인
 //  - 다시타 수익 = 공급사 중개 수수료 (+ 가산액을 쓰는 경우 가산액 × 기간)
 
+import { won } from './format'
 import type { DepositOption, FeeType, Offer, PenaltyRule, Promotion, Quote, QuoteInput, Supplier, SupplierPolicy } from './types'
 
 export const DEFAULT_INPUT = { term: 36, mileage: 20000 }
@@ -44,12 +45,24 @@ export function activePromotions(offer: Offer, promotions: Promotion[], now = ne
   )
 }
 
-/** 보증금 금액 안내 (렌트료에는 영향 없음). 알 수 없으면 undefined */
-export function depositAmount(opt: DepositOption, offer: Offer): number | undefined {
-  if (opt.amount !== undefined) return opt.amount
-  if (offer.depositAmount && opt.code !== '0' && !/무보증|없음/.test(opt.label)) return offer.depositAmount
-  if (opt.rate !== undefined) return Math.round((offer.supplyPrice * opt.rate) / 100 / 10000) * 10000
-  return undefined
+/**
+ * 보증금 안내 (렌트료에는 영향 없음)
+ *  - 고정 금액 / 차량가 × 비율(대부분의 렌터카사) / 월 렌트료 × n개월(리본카 2~4개월)
+ *  rent: 이 조건의 월 렌트료 (개월 수 방식 계산용)
+ */
+export function depositInfo(opt: DepositOption, offer: Offer, rent: number): { amount: number; text: string } {
+  if (opt.months) {
+    const [min, max] = opt.months
+    const m = offer.depositMonths
+    if (m) return { amount: rent * m, text: `월 렌트료 ${m}개월분 ${won(rent * m)}` }
+    return { amount: rent * min, text: `월 렌트료 ${min}~${max}개월분 (${won(rent * min)}~${won(rent * max)}, 렌터카사 결정)` }
+  }
+  if (opt.rate !== undefined) {
+    const amount = Math.round((offer.supplyPrice * opt.rate) / 100 / 10000) * 10000
+    return { amount, text: opt.rate === 0 ? '0원' : `차량가의 ${opt.rate}% ${won(amount)}` }
+  }
+  const amount = opt.amount ?? 0
+  return { amount, text: amount ? won(amount) : '0원' }
 }
 
 /** 기본 조건: 36개월·연 2만km에 가장 가까운 조건, 보증금은 정책의 첫 선택지(보통 무보증) */
@@ -68,6 +81,7 @@ export function calcQuote(offer: Offer, supplier: Supplier, promotions: Promotio
   const cell = [...offer.prices].sort((a, b) => score(a) - score(b))[0]
   const opt = policy.deposits.find((d) => d.code === cell.deposit) ?? { code: cell.deposit, label: cell.deposit }
   const supplyRent = cell.supplyRent
+  const dep = depositInfo(opt, offer, supplyRent)
 
   const mk = offer.markupOverride ?? { type: supplier.markupType, value: supplier.markupValue }
   const markup = Math.round(feeAmount(mk.type, mk.value, supplyRent))
@@ -81,8 +95,9 @@ export function calcQuote(offer: Offer, supplier: Supplier, promotions: Promotio
     term: cell.term,
     mileage: cell.mileage,
     depositOption: cell.deposit,
-    deposit: depositAmount(opt, offer) ?? 0,
+    deposit: dep.amount,
     depositLabel: opt.label,
+    depositText: dep.text,
     supplyRent,
     markup,
     discount,

@@ -20,10 +20,10 @@ export type PenaltyRule =
 export interface DepositOption {
   code: string
   label: string
-  /** 보증금 금액(원). 비우면 차량별 보증금액(엑셀 열) 또는 rate로 계산해 보여주기만 함 */
-  amount?: number
-  /** 차량가 대비 % (금액 안내용) */
-  rate?: number
+  /** 보증금 정하는 방식 (금액 안내용, 렌트료에는 영향 없음) — 셋 중 하나 */
+  amount?: number // 고정 금액 (원). 0이면 무보증
+  rate?: number // 차량가 대비 % (BNK 등 대부분의 렌터카사)
+  months?: [number, number] // 월 렌트료 n개월분 범위 (리본카: 2~4개월). 차량별 개월 수를 받으면 그 값으로 확정
 }
 
 /**
@@ -62,7 +62,7 @@ export type ColumnMap = Partial<Record<StdField, string>>
 
 export const STD_FIELDS = [
   '공급사매물번호', '차대번호', '차량번호', '제조사', '모델', '트림', '차종', '최초등록', '주행거리', '연료', '색상', '옵션',
-  '차량가격', '보증금액', '인수금', '출고가능일', '상태', '원본링크',
+  '차량가격', '보증금개월', '인수금', '출고가능일', '상태', '원본링크',
 ] as const
 export type StdField = (typeof STD_FIELDS)[number]
 
@@ -138,7 +138,7 @@ export interface Offer {
   supplierRef: string // 공급업체 쪽 매물 번호
   sourceUrl?: string // 공급사 원본 매물 링크
   supplyPrice: number // 차량가격 (안내용)
-  depositAmount?: number // 이 차량의 보증금액 (공급사가 차량별로 주는 경우)
+  depositMonths?: number // 이 차량의 보증금 개월 수 (월 렌트료 n개월분 방식일 때)
   prices: PriceCell[]
   /** 이 차량만 공급사 정책과 다른 조건 */
   policyOverride?: Partial<SupplierPolicy>
@@ -181,8 +181,9 @@ export interface QuoteInput {
 export interface Quote extends QuoteInput {
   offerId: string
   supplierId: string
-  deposit: number // 보증금 금액 (알 수 없으면 0)
+  deposit: number // 보증금 금액 (범위로만 알 때는 최소 금액)
   depositLabel: string
+  depositText: string // 고객 안내 문구 (예: 월 렌트료 3개월분 1,452,600원)
   supplyRent: number // 공급사 고정 월 렌트료
   markup: number // 다시타 가산액 (기본 0)
   discount: number // 공급사 프로모션 할인

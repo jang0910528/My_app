@@ -195,15 +195,23 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 
 /** 보증금 선택지: 한 줄에 "code | 이름 | 금액(원, 선택)" */
 function DepositEditor({ options, onChange }: { options: DepositOption[]; onChange: (o: DepositOption[]) => void }) {
-  const text = options.map((d) => [d.code, d.label, d.amount ?? ''].join(' | ')).join('\n')
+  const val = (d: DepositOption) => (d.months ? `${d.months[0]}~${d.months[1]}개월` : d.rate !== undefined ? `${d.rate}%` : String(d.amount ?? 0))
+  const text = options.map((d) => [d.code, d.label, val(d)].join(' | ')).join('\n')
+  const parse = (code: string, label: string, v = ''): DepositOption => {
+    const base = { code, label: label || code }
+    const m = v.match(/(\d+)\s*~\s*(\d+)\s*개월/)
+    if (m) return { ...base, months: [Number(m[1]), Number(m[2])] }
+    if (v.includes('%')) return { ...base, rate: Number(v.replace(/[^0-9.]/g, '')) }
+    return { ...base, amount: Number(v.replace(/[^0-9]/g, '')) || 0 }
+  }
   return (
-    <Field label="보증금 선택지 (한 줄에: 열 이름 code | 고객에게 보일 이름 | 금액)" hint="금액을 비우면 차량별 '보증금액' 열 값을 보여줍니다. 렌트료는 선택지마다 공급사 금액을 그대로 씁니다.">
+    <Field label="보증금 선택지 (한 줄에: 열 이름 code | 고객에게 보일 이름 | 보증금 기준)" hint="기준: 금액(예: 0) · 차량가 비율(예: 20%) · 월 렌트료 개월분(예: 2~4개월, 차량별 '보증금개월' 열로 확정). 렌트료는 선택지마다 공급사 금액 그대로.">
       <Textarea
         rows={3}
         defaultValue={text}
         onBlur={(e) =>
           onChange(
-            e.target.value.split('\n').map((line) => line.split('|').map((x) => x.trim())).filter(([c]) => c).map(([code, label, amount]) => ({ code, label: label || code, amount: amount ? Number(amount.replace(/[^0-9]/g, '')) : undefined })),
+            e.target.value.split('\n').map((line) => line.split('|').map((x) => x.trim())).filter(([c]) => c).map(([code, label, v]) => parse(code, label, v)),
           )
         }
       />

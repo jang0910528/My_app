@@ -22,7 +22,7 @@ function Login({ onLogin }: { onLogin: (s: Staff) => void }) {
   return (
     <div className="flex min-h-screen items-center justify-center p-4">
       <div className="w-full max-w-sm rounded-2xl bg-white p-6 shadow-sm ring-1 ring-slate-200">
-        <p className="text-2xl font-black text-brand-700">다시타 관리자</p>
+        <img src="../logo.png" alt="다시타" className="h-10 w-auto" /><p className="mt-1 text-lg font-bold text-slate-700">관리자</p>
         <p className="mt-1 text-sm text-slate-500">체험 모드: 계정을 골라 역할별 화면을 확인하세요.</p>
         <div className="mt-5 space-y-3">
           <Field label="계정">
@@ -59,7 +59,7 @@ function Admin() {
     <StaffCtx.Provider value={me}>
       <div className="flex min-h-screen">
         <aside className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col border-r border-slate-200 bg-white p-3 md:flex">
-          <p className="px-3 py-2 text-xl font-black text-brand-700">다시타 <span className="text-sm font-semibold text-slate-400">관리자</span></p>
+          <div className="flex items-end gap-1.5 px-3 py-2"><img src="../logo.png" alt="다시타" className="h-8 w-auto" /><span className="text-sm font-semibold text-slate-400">관리자</span></div>
           <nav className="mt-2 flex-1 space-y-0.5">
             {menu.map((m) => (
               <NavLink key={m.to} to={m.to} end={m.to === '/'} className={({ isActive }) => `flex items-center justify-between rounded-xl px-3 py-2 text-sm font-medium ${isActive ? 'bg-brand-50 text-brand-700' : 'text-slate-600 hover:bg-slate-50'}`}>

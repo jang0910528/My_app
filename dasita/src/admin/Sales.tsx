@@ -85,7 +85,7 @@ export function Applications() {
                 <div className="rounded-xl bg-slate-50 p-3">
                   <p className="font-semibold">{v.maker} {v.model} {v.trim} ({v.plate})</p>
                   <p className="text-slate-500">공급사: <b>{s.name}</b> · 매물 {o.supplierRef} · {s.policy.screening}</p>
-                  <p className="mt-1">{a.quote.term}개월 · 연 {kmShort(a.quote.mileage)} · {a.quote.depositLabel}{a.quote.deposit ? ` ${won(a.quote.deposit)}` : ''}</p>
+                  <p className="mt-1">{a.quote.term}개월 · 연 {kmShort(a.quote.mileage)} · {a.quote.depositLabel} ({a.quote.depositText})</p>
                   <p>고객 월 {won(a.quote.monthly)}{canSee(staff.role, 'cost') && <> · 중개 수수료 <b className="text-emerald-700">{won(a.quote.commission)}</b>{a.quote.markup > 0 && ` + 가산 ${won(a.quote.markup * a.quote.term)}`}</>}</p>
                   {a.supplierRef && <p>{s.name} 접수번호 {a.supplierRef}</p>}
                   {a.contractNo && <p>{s.name} 계약번호 {a.contractNo}</p>}

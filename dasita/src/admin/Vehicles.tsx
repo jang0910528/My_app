@@ -148,8 +148,12 @@ function Editor({ initial, onClose }: { initial: { v: Vehicle; o: Offer }; onClo
           <div className="grid grid-cols-2 gap-3">
             <Field label="공급사" hint="바꾸면 그 공급사 조건·가격표 모양으로 바뀝니다"><Select value={o.supplierId} onChange={(e) => setO({ ...o, supplierId: e.target.value })}>{d.suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select></Field>
             <Field label="공급사 매물번호"><Input value={o.supplierRef} onChange={(e) => setO({ ...o, supplierRef: e.target.value })} /></Field>
-            <Field label="보증금액 (원, 선택)" hint="공급사가 차량별 보증금액을 주면 입력"><Input type="number" value={o.depositAmount ?? 0} onChange={(e) => setO({ ...o, depositAmount: Number(e.target.value) || undefined })} /></Field>
-            <Field label="차량가격 (원)" hint="안내용"><Input type="number" value={o.supplyPrice} onChange={(e) => setO({ ...o, supplyPrice: Number(e.target.value) })} /></Field>
+            {sup.policy.deposits.some((d) => d.months) ? (
+              <Field label="보증금 개월 수" hint={`월 렌트료 n개월분 (${sup.name} 기준 ${sup.policy.deposits.find((d) => d.months)!.months!.join('~')}개월). 비우면 범위로 안내`}>
+                <Input type="number" value={o.depositMonths ?? ''} onChange={(e) => setO({ ...o, depositMonths: Number(e.target.value) || undefined })} />
+              </Field>
+            ) : <span />}
+            <Field label="차량가격 (원)" hint="보증금 비율 계산 기준"><Input type="number" value={o.supplyPrice} onChange={(e) => setO({ ...o, supplyPrice: Number(e.target.value) })} /></Field>
             <Field label="출고 가능일"><Input type="date" value={o.availableFrom} onChange={(e) => setO({ ...o, availableFrom: e.target.value })} /></Field>
             <Field label="공급사 원본 링크"><Input value={o.sourceUrl ?? ''} onChange={(e) => setO({ ...o, sourceUrl: e.target.value || undefined })} placeholder="https://" /></Field>
             {pol.buyout === 'fixed' && <Field label="만기 인수금 (36개월 기준, 원)"><Input type="number" value={o.buyoutPrice ?? 0} onChange={(e) => setO({ ...o, buyoutPrice: Number(e.target.value) || undefined })} /></Field>}

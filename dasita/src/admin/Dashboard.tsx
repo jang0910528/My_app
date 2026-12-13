@@ -48,14 +48,14 @@ export default function Dashboard() {
               const h2 = (x.quote / maxDay) * 150
               return (
                 <g key={x.date}>
-                  <rect x={i * w + 2} y={160 - h1} width={w - 4} height={h1} rx="2" fill="#99e2d6" />
-                  <rect x={i * w + 2} y={160 - h2} width={w - 4} height={h2} rx="2" fill="#0f857a" />
+                  <rect x={i * w + 2} y={160 - h1} width={w - 4} height={h1} rx="2" fill="#b9c4f5" />
+                  <rect x={i * w + 2} y={160 - h2} width={w - 4} height={h2} rx="2" fill="#2d46bd" />
                   {i % 5 === 0 && <text x={i * w + w / 2} y="176" fontSize="10" textAnchor="middle" fill="#64748b">{x.date.slice(5)}</text>}
                 </g>
               )
             })}
           </svg>
-          <div className="mt-1 flex gap-4 text-xs text-slate-500"><span><i className="mr-1 inline-block h-2 w-2 rounded-sm bg-[#99e2d6]" />조회</span><span><i className="mr-1 inline-block h-2 w-2 rounded-sm bg-brand-600" />견적</span></div>
+          <div className="mt-1 flex gap-4 text-xs text-slate-500"><span><i className="mr-1 inline-block h-2 w-2 rounded-sm bg-[#b9c4f5]" />조회</span><span><i className="mr-1 inline-block h-2 w-2 rounded-sm bg-brand-600" />견적</span></div>
         </div>
         <div className="rounded-2xl bg-white p-4 ring-1 ring-slate-200/70 lg:col-span-2">
           <p className="font-semibold">전환율</p>

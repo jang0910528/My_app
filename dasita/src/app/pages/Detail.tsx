@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { CarImage } from '../../components/CarImage'
 import { Badge, Button, Card, Empty, Field, Input, Row, Segmented, Sheet, Tag, Textarea } from '../../components/ui'
 import { km, kmShort, manwon, regLabel, won } from '../../lib/format'
-import { buyoutLabel, defaultInputFor, depositAmount, depositsOf, mileagesOf, penaltyAt, penaltyText, termsOf } from '../../lib/pricing'
+import { buyoutLabel, defaultInputFor, depositsOf, mileagesOf, penaltyAt, penaltyText, termsOf } from '../../lib/pricing'
 import { createConsultation, listing, quote, toggleCompare, track, useCompare, useSession, useStore } from '../../lib/store'
 import type { QuoteInput } from '../../lib/types'
 import { BrokerNotice, FavButton, Header, SupplierBadge, useLogin } from '../shared'
@@ -87,16 +87,12 @@ export default function Detail() {
                   value={q.depositOption}
                   options={depositsOf(o, pol, q.term, q.mileage).map((d) => d.code)}
                   onChange={(c) => change({ depositOption: c })}
-                  format={(c) => {
-                    const d = pol.deposits.find((x) => x.code === c)!
-                    const amt = depositAmount(d, o)
-                    return amt && d.amount === undefined ? `${d.label} (${manwon(amt)})` : d.label
-                  }}
+                  format={(c) => pol.deposits.find((x) => x.code === c)!.label}
                 />
               </Field>
             </div>
             <div className="mt-4 rounded-xl bg-slate-50 px-3 py-2">
-              <Row k="보증금 (만기 시 돌려받음)" v={q.deposit ? won(q.deposit) : q.depositLabel} />
+              <Row k="보증금 (만기 시 돌려받음)" v={q.depositText} />
               <Row k="배송" v={pol.deliveryNote || (pol.deliveryFee ? won(pol.deliveryFee) : '무료')} />
               <Row k={`${q.term}개월 총 이용료`} v={won(q.totalCost)} strong />
             </div>

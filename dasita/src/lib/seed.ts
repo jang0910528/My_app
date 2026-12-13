@@ -18,10 +18,11 @@ export const REBORN_EXAMPLE: Supplier = {
   policy: {
     terms: [12, 24, 36],
     mileages: [10000, 20000, 30000],
-    // 리본카는 계약기간·약정거리·보증금 유무별 고정 렌트료를 줍니다. 보증금액은 차량별로 받습니다.
+    // 리본카는 계약기간·약정거리·보증금 유무별 고정 렌트료를 줍니다.
+    // 보증금은 월 렌트료(정액)의 2~4개월분이며, 차량별 개월 수를 받으면 그 값으로 확정합니다.
     deposits: [
       { code: '무보증', label: '보증금 없음', amount: 0 },
-      { code: '보증금', label: '보증금 있음' },
+      { code: '보증금', label: '보증금 있음', months: [2, 4] },
     ],
     vatIncluded: true,
     insurance: '대인 무한, 대물 1억, 자기신체 1억, 자차 포함(면책금 50만 원)',
@@ -45,7 +46,7 @@ export const REBORN_EXAMPLE: Supplier = {
   columnMap: {
     공급사매물번호: '매물코드', 차대번호: '차대번호', 차량번호: '차량번호', 제조사: '브랜드', 모델: '모델명', 트림: '등급', 차종: '차종',
     최초등록: '최초등록', 주행거리: '주행(km)', 연료: '연료', 색상: '색상', 옵션: '옵션', 차량가격: '차량가', 인수금: '인수가',
-    보증금액: '보증금액', 출고가능일: '출고가능일', 상태: '판매상태', 원본링크: '상세URL',
+    보증금개월: '보증금개월', 출고가능일: '출고가능일', 상태: '판매상태', 원본링크: '상세URL',
   },
   priceColumnPattern: '{term}개월_{man}만km_{dep}',
   amountUnit: '원',
@@ -68,9 +69,11 @@ export const BNK_EXAMPLE: Supplier = {
   policy: {
     terms: [24, 36, 48, 60],
     mileages: [15000, 20000, 30000, 40000],
+    // 보증금은 차량가의 일정 비율 (선택지 비율은 예시, 확인 필요)
     deposits: [
-      { code: '0', label: '보증금 0원', amount: 0 },
-      { code: '500', label: '보증금 500만 원', amount: 5000000 },
+      { code: '0', label: '보증금 0%', rate: 0 },
+      { code: '10', label: '보증금 10%', rate: 10 },
+      { code: '20', label: '보증금 20%', rate: 20 },
     ],
     vatIncluded: true,
     insurance: '대인 무한, 대물 2억, 자기신체 1.5억, 자차 포함(면책금 30만 원)',
@@ -224,7 +227,7 @@ export function buildSeed(now = new Date()): DB {
     const prices: PriceCell[] = []
     // 샘플 가격표: 보증금을 내는 선택지는 렌트료가 조금 낮게 (실제로는 공급사가 정한 금액 그대로 받음)
     for (const t of terms) for (const km of supplier.policy.mileages) supplier.policy.deposits.forEach((dep, di) => {
-      const raw = base * termFactor[t] * mileageFactor[km] * (di === 0 ? 1 : isBnk ? 0.95 : 0.92)
+      const raw = base * termFactor[t] * mileageFactor[km] * (1 - di * (isBnk ? 0.05 : 0.08))
       prices.push({ term: t, mileage: km, deposit: dep.code, supplyRent: isBnk ? Math.round(raw / 1000) * 1000 : Math.round(raw / 100) * 100 })
     })
     const tags: Offer['tags'] = []
@@ -238,7 +241,7 @@ export function buildSeed(now = new Date()): DB {
       supplierId: supplier.id,
       supplierRef: isBnk ? `BNK${240000 + i * 37}` : `RB-${10000 + i * 37}`,
       supplyPrice,
-      depositAmount: isBnk ? undefined : Math.round((supplyPrice * 0.2) / 1000000) * 1000000,
+      depositMonths: isBnk ? undefined : [2, 3, 4][i % 3],
       prices,
       // 수입차는 초과 주행 요금·연령 조건이 다른 경우 (차량별 예외 예시)
       policyOverride: m.body === '수입' ? { excessPerKm: 250, minAge: 26 } : undefined,

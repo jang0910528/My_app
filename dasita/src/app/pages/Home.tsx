@@ -1,8 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Icon } from '../../components/ui'
-import { listings, useSession, useStore } from '../../lib/store'
-import { Header, ListingCard, Page, SectionTitle, BrokerNotice } from '../shared'
+import { listings, makers, useSession, useStore } from '../../lib/store'
+import { BrokerNotice, ListingCard, Page, SectionTitle } from '../shared'
+import { ConsultSheet } from './Detail'
+
+/** 고객센터 번호 — 실제 대표번호로 바꿔 주세요 */
+export const CS_PHONE = '02-0000-0000'
 
 export default function Home() {
   const nav = useNavigate()
@@ -11,6 +15,9 @@ export default function Home() {
   const all = useStore(() => listings())
   const unread = useStore((d) => (user ? d.notifications.filter((n) => n.userId === user.id && !n.read).length : 0))
   const [bi, setBi] = useState(0)
+  const [consult, setConsult] = useState(false)
+  const [q, setQ] = useState('')
+  const makerList = useStore(() => makers())
   useEffect(() => {
     if (banners.length < 2) return
     const t = setInterval(() => setBi((i) => (i + 1) % banners.length), 4000)
@@ -25,22 +32,26 @@ export default function Home() {
 
   return (
     <>
-      <Header
-        title={<span className="text-xl font-black tracking-tight text-brand-700">다시타</span>}
-        right={
+      <header className="pt-safe sticky top-0 z-30 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-2xl items-center gap-1 px-4">
+          <Link to="/" className="mr-auto" aria-label="다시타 홈"><img src="./logo.png" alt="다시타 No.1 중고렌트 플랫폼" className="h-9 w-auto" /></Link>
+          <Link to="/search" className="rounded-full p-2 hover:bg-slate-100" aria-label="차량 검색"><Icon name="search" /></Link>
+          <Link to="/favorites" className="rounded-full p-2 hover:bg-slate-100" aria-label="관심 차량"><Icon name="heart" /></Link>
           <Link to="/my/notifications" className="relative rounded-full p-2 hover:bg-slate-100" aria-label="알림">
             <Icon name="bell" />
             {unread > 0 && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-accent-500" />}
           </Link>
-        }
-      />
-      <Page>
-        <button onClick={() => nav('/search')} className="flex w-full items-center gap-2 rounded-2xl bg-white px-4 py-3.5 text-left text-slate-400 shadow-sm ring-1 ring-slate-200">
-          <Icon name="search" className="h-5 w-5" /> 모델명으로 찾기 (예: 쏘렌토, K5)
-        </button>
+          <Link to="/my" className="rounded-full p-2 hover:bg-slate-100" aria-label="마이페이지"><Icon name="user" /></Link>
+        </div>
+      </header>
+      <Page className="pt-2">
+        <div className="flex justify-center gap-2">
+          <button onClick={() => setConsult(true)} className="h-12 flex-1 rounded-full bg-brand-600 text-base font-semibold text-white sm:max-w-[200px]">상담신청 ✎</button>
+          <a href={`tel:${CS_PHONE}`} className="flex h-12 flex-1 items-center justify-center rounded-full bg-brand-900 text-base font-semibold text-white sm:max-w-[160px]">즉시연락</a>
+        </div>
 
         {b && (
-          <Link to={b.link} className="mt-4 block rounded-2xl bg-gradient-to-br from-brand-600 to-brand-900 p-5 text-white shadow-sm">
+          <Link to={b.link} className="mt-4 block rounded-2xl bg-gradient-to-br from-brand-900 via-brand-700 to-brand-600 p-5 text-white shadow-sm">
             <p className="text-xl font-bold">{b.title}</p>
             <p className="mt-1 text-sm text-white/80">{b.subtitle}</p>
             <div className="mt-4 flex gap-1">
@@ -48,6 +59,16 @@ export default function Home() {
             </div>
           </Link>
         )}
+
+        <form onSubmit={(e) => { e.preventDefault(); nav(`/search${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`) }} className="mt-5 flex items-center rounded-2xl border-[1.5px] border-brand-900/80 bg-white px-4">
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="원하는 모델명을 검색하세요 (ex. 싼타페)" className="h-14 min-w-0 flex-1 bg-transparent outline-none placeholder:text-slate-400" />
+          <button aria-label="검색"><Icon name="search" className="h-6 w-6" /></button>
+        </form>
+
+        <div className="no-scrollbar -mx-4 mt-4 flex gap-2 overflow-x-auto px-4">
+          <Link to="/search" className="shrink-0 rounded-full bg-brand-50 px-5 py-2.5 font-semibold text-brand-600">전체</Link>
+          {makerList.map((m) => <Link key={m} to={`/search?maker=${encodeURIComponent(m)}`} className="shrink-0 rounded-full bg-slate-100 px-5 py-2.5 font-semibold text-slate-700">{m}</Link>)}
+        </div>
 
         <div className="mt-4 grid grid-cols-4 gap-2">
           {[
@@ -91,6 +112,7 @@ export default function Home() {
         </div>
         <div className="mt-3"><BrokerNotice /></div>
       </Page>
+      <ConsultSheet open={consult} onClose={() => setConsult(false)} />
     </>
   )
 }

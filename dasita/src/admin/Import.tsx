@@ -12,7 +12,7 @@ function sampleFor(s: Supplier): (string | number)[][] {
   const mk = (ref: string, v: Partial<Vehicle>, price: number, base: number, buyout: number): { v: Vehicle; o: Offer } => ({
     v: { id: '', plate: '', maker: '', model: '', trim: '', body: '세단', firstRegistered: '', year: 0, mileage: 0, fuel: '가솔린', color: '흰색', colorHex: '', options: [], photoCount: 0, history: [], ...v },
     o: {
-      id: '', vehicleId: '', supplierId: s.id, supplierRef: ref, supplyPrice: price, depositAmount: Math.round((price * 0.2) / 1000000) * 1000000, buyoutPrice: buyout, availableFrom: '2026-12-20', status: 'available', tags: [], createdAt: '', updatedAt: '',
+      id: '', vehicleId: '', supplierId: s.id, supplierRef: ref, supplyPrice: price, depositMonths: 3, buyoutPrice: buyout, availableFrom: '2026-12-20', status: 'available', tags: [], createdAt: '', updatedAt: '',
       prices: s.policy.terms.flatMap((t) => s.policy.mileages.flatMap((k) => s.policy.deposits.map((d, di) => ({ term: t, mileage: k, deposit: d.code, supplyRent: Math.round((base * (f[t] ?? 1) * (f[k] ?? 1) * (di ? 0.93 : 1)) / 1000) * 1000 })))),
     },
   })

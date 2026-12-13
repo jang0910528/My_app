@@ -25,7 +25,7 @@ create table suppliers (
   id uuid primary key default gen_random_uuid(),
   name text not null,
   tier integration_tier not null default 'excel',
-  -- 공급사 조건 정책 (types.ts SupplierPolicy): 계약기간·약정거리·보증금 선택지(code·이름·금액)·심사·연령·
+  -- 공급사 조건 정책 (types.ts SupplierPolicy): 계약기간·약정거리·보증금 선택지(code·이름·금액/차량가 비율/월 렌트료 개월분)·심사·연령·
   -- 정비·위약금 규칙·인수·배송·필요 서류·계약 방법. 매물은 이 정책을 물려받고 예외만 덮어씁니다.
   policy jsonb not null,
   policy_verified boolean not null default false,   -- 계약서·조건표로 확인했는지
@@ -97,7 +97,7 @@ create table offers (
   supplier_ref text,                                 -- 공급사 쪽 매물 번호
   source_url text,                                   -- 공급사 원본 매물 링크
   supply_price int,                                  -- 차량가격 (안내용)
-  deposit_amount int,                                -- 차량별 보증금액 (공급사가 주는 경우)
+  deposit_months int,                                -- 보증금 개월 수 (리본카: 월 렌트료 2~4개월분)
   policy_override jsonb,                             -- 이 차량만 공급사 정책과 다른 조건
   buyout_price int,                                  -- 확정 인수금 방식일 때 (36개월 기준)
   available_from date,
@@ -231,7 +231,7 @@ create view public_listings as
 select o.id as offer_id, s.id as supplier_id, s.name as supplier_name,
        s.policy || coalesce(o.policy_override, '{}') as policy,   -- 실제 적용 조건
        v.maker, v.model, v.trim, v.body, v.first_registered, v.model_year, v.mileage, v.fuel, v.color, v.options,
-       o.supplier_ref, o.deposit_amount, o.buyout_price, o.available_from, o.status, o.tags, o.updated_at
+       o.supplier_ref, o.deposit_months, o.buyout_price, o.available_from, o.status, o.tags, o.updated_at
 from offers o join vehicles v on v.id = o.vehicle_id join suppliers s on s.id = o.supplier_id
 where o.status in ('available', 'reserved') and s.active;
 -- 고객 월 렌트료 = offer_prices의 고정 금액 + 가산액(기본 0) − 공급사 할인.

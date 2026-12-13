@@ -1,12 +1,13 @@
 @import "tailwindcss";
 
 @theme {
-  --color-brand-50: #effaf8;
-  --color-brand-100: #d2f1ec;
-  --color-brand-500: #14a38f;
-  --color-brand-600: #0f857a;
-  --color-brand-700: #0f6b63;
-  --color-brand-900: #0b3d3a;
+  /* 다시타 로고 파랑 (#2D46BD) · 남색 */
+  --color-brand-50: #eef1fd;
+  --color-brand-100: #dbe1fa;
+  --color-brand-500: #3a55d6;
+  --color-brand-600: #2d46bd;
+  --color-brand-700: #2538a0;
+  --color-brand-900: #1e2a4f;
   --color-accent-500: #f97316;
   --font-sans: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
 }

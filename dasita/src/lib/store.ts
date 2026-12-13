@@ -117,7 +117,7 @@ export function listings(f: SearchFilter = {}): Listing[] {
   if (f.tag) list = list.filter((l) => l.offer.tags.includes(f.tag!))
   if (f.supplierId) list = list.filter((l) => l.supplier.id === f.supplierId)
   if (f.screening) list = list.filter((l) => l.policy.screening === f.screening)
-  if (f.zeroDeposit) list = list.filter((l) => l.policy.deposits.some((d) => d.amount === 0) && l.offer.prices.some((p) => l.policy.deposits.find((d) => d.code === p.deposit)?.amount === 0))
+  if (f.zeroDeposit) list = list.filter((l) => l.offer.prices.some((p) => { const d = l.policy.deposits.find((x) => x.code === p.deposit); return d?.amount === 0 || d?.rate === 0 }))
   if (f.age) list = list.filter((l) => eligible(l.policy, f.age!).length === 0)
   if (f.buyout) list = list.filter((l) => l.policy.buyout !== 'none')
   if (f.maintenance) list = list.filter((l) => l.policy.maintenanceIncluded)
@@ -446,7 +446,7 @@ export function templateHeaders(s: Supplier) {
   return [...base, ...priceKeys(s).map((k) => priceHeader(s, k.term, k.mileage, k.deposit))]
 }
 const STD_FIELDS_ORDER: StdField[] = [
-  '공급사매물번호', '차대번호', '차량번호', '제조사', '모델', '트림', '차종', '최초등록', '주행거리', '연료', '색상', '옵션', '차량가격', '보증금액', '인수금', '출고가능일', '상태', '원본링크',
+  '공급사매물번호', '차대번호', '차량번호', '제조사', '모델', '트림', '차종', '최초등록', '주행거리', '연료', '색상', '옵션', '차량가격', '보증금개월', '인수금', '출고가능일', '상태', '원본링크',
 ]
 
 /** 업체마다 다른 모델명을 표준 모델명으로 맞춥니다 */
@@ -561,7 +561,7 @@ export function importRows(supplierId: string, rows: ImportRow[], opts: { source
       supplierRef: get(r, '공급사매물번호') || existingOffer?.supplierRef || '',
       sourceUrl: get(r, '원본링크') || existingOffer?.sourceUrl,
       supplyPrice: num(get(r, '차량가격')) * unit || existingOffer?.supplyPrice || 0,
-      depositAmount: num(get(r, '보증금액')) * unit || existingOffer?.depositAmount,
+      depositMonths: num(get(r, '보증금개월')) || existingOffer?.depositMonths,
       prices,
       buyoutPrice: num(get(r, '인수금')) * unit || undefined,
       availableFrom: get(r, '출고가능일') || nowIso().slice(0, 10),
@@ -621,7 +621,7 @@ export function rowsInSupplierFormat(s: Supplier, list: { v: Vehicle; o: Offer; 
     const std: Partial<Record<StdField, string>> = {
       공급사매물번호: o.supplierRef, 차대번호: v.vin, 차량번호: v.plate, 제조사: v.maker, 모델: v.model, 트림: v.trim, 차종: v.body,
       최초등록: v.firstRegistered, 주행거리: String(v.mileage + mileageAdd), 연료: v.fuel, 색상: v.color, 옵션: v.options.join(';'),
-      차량가격: String(Math.round(o.supplyPrice / unit)), 보증금액: o.depositAmount ? String(Math.round(o.depositAmount / unit)) : '', 인수금: o.buyoutPrice ? String(Math.round(o.buyoutPrice / unit)) : '',
+      차량가격: String(Math.round(o.supplyPrice / unit)), 보증금개월: o.depositMonths ? String(o.depositMonths) : '', 인수금: o.buyoutPrice ? String(Math.round(o.buyoutPrice / unit)) : '',
       출고가능일: o.availableFrom, 상태: sold ? '판매완료' : '판매중', 원본링크: o.sourceUrl ?? '',
     }
     const row: ImportRow = {}
