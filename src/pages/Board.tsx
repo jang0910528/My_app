@@ -31,7 +31,7 @@ export default function Board() {
           { value: 'family', label: '경조사' },
         ]}
       />
-      {tab === 'family' && <p className="px-1 text-xs text-slate-500">결혼·부고·출산 등 동문 경조사를 누구나 올릴 수 있어요.</p>}
+      {tab === 'family' && <FamilySupportBanner />}
       <ErrorText>{error}</ErrorText>
       {!data && !error && <Loading />}
       {data && data.length === 0 && <Empty>아직 글이 없습니다.</Empty>}
@@ -49,5 +49,25 @@ export default function Board() {
         </Card>
       )}
     </Page>
+  )
+}
+
+/** 경조사 탭 상단: 경조사 지원 안내 */
+function FamilySupportBanner() {
+  return (
+    <div className="rounded-2xl bg-sea-50 p-4 ring-1 ring-sea-100">
+      <p className="flex items-center gap-1.5 font-bold text-navy-900">
+        <span className="text-sea-600"><Icon name="gift" size={18} /></span>
+        경조사 지원 안내
+      </p>
+      <p className="mt-1.5 text-sm leading-relaxed text-slate-700">
+        <b>회비 납부 동문</b> 본인·직계가족 경조사 시 <b>축하화환·근조화환·근조기</b>를 지원해요.
+      </p>
+      <p className="mt-1 text-xs text-slate-500">※ 회비 미납 동문은 지원 대상에서 제외돼요.</p>
+      <div className="mt-3 flex items-center justify-between gap-2 border-t border-sea-100 pt-3">
+        <p className="text-xs text-slate-600">경조사 소식은 <b>회비 납부와 관계없이 누구나</b> 올릴 수 있어요.</p>
+        <Link to="/dues" className="shrink-0 rounded-full bg-white px-3 py-1 text-xs font-semibold text-sea-700 ring-1 ring-sea-100">회비 납부</Link>
+      </div>
+    </div>
   )
 }
