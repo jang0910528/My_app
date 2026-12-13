@@ -181,24 +181,47 @@ export default function Login() {
   )
 }
 
-/** 비밀번호 찾기 메일의 링크로 들어왔을 때: 버튼을 눌러야 로그인 (메일 앱의 미리 열어보기 대비) */
+/** 비밀번호 찾기 메일의 링크로 들어왔을 때: 이 화면에서 바로 새 비밀번호를 정함
+ *  (버튼을 눌러야 링크를 쓰므로, 메일 앱이 미리 열어 봐도 링크가 소모되지 않음) */
 export function RecoveryConfirm({ onDone }: { onDone: () => void }) {
   const { refresh } = useAuth()
+  const [pw1, setPw1] = useState('')
+  const [pw2, setPw2] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const [linkDead, setLinkDead] = useState(false)
+  const [verified, setVerified] = useState(false)
+  const [done, setDone] = useState(false)
 
-  async function go() {
-    setBusy(true)
+  async function submit(e: FormEvent) {
+    e.preventDefault()
     setError('')
+    if (pw1.length < 6) return setError('비밀번호는 6자 이상으로 정해 주세요.')
+    if (pw1 !== pw2) return setError('두 번 넣은 비밀번호가 서로 달라요.')
+    setBusy(true)
     try {
-      await api.confirmRecovery?.()
+      if (!verified) {
+        try {
+          await api.confirmRecovery?.()
+          setVerified(true)
+        } catch (err) {
+          setLinkDead(true)
+          throw err
+        }
+      }
+      await api.changePassword(pw1)
       await refresh()
-      window.location.hash = '#/me'
-      onDone()
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
+      setDone(true)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err))
+    } finally {
       setBusy(false)
     }
+  }
+
+  function finish() {
+    window.location.hash = '#/'
+    onDone()
   }
 
   return (
@@ -210,15 +233,29 @@ export function RecoveryConfirm({ onDone }: { onDone: () => void }) {
           <h1 className="mt-0.5 text-2xl font-extrabold tracking-tight">동문수첩</h1>
         </div>
         <div className="space-y-4 rounded-3xl bg-white p-5 shadow-xl">
-          <h2 className="text-lg font-bold text-navy-900">비밀번호 찾기</h2>
-          <p className="text-sm leading-relaxed text-slate-600">아래 버튼을 누르면 로그인되고 <b>내 정보 › 비밀번호 변경</b> 화면이 열려요.</p>
-          {error ? (
+          <h2 className="text-lg font-bold text-navy-900">새 비밀번호 정하기</h2>
+          {done ? (
+            <>
+              <p className="rounded-xl bg-emerald-50 p-3 text-sm font-semibold text-emerald-700">비밀번호가 바뀌었어요. 다음부터 새 비밀번호로 로그인하세요.</p>
+              <Button className="w-full" onClick={finish}>동문수첩 시작하기</Button>
+            </>
+          ) : linkDead ? (
             <>
               <ErrorText>{error}</ErrorText>
               <Button className="w-full" onClick={onDone}>로그인 화면으로</Button>
             </>
           ) : (
-            <Button className="w-full" onClick={go} disabled={busy}>{busy ? '확인 중…' : '로그인하고 새 비밀번호 정하기'}</Button>
+            <form onSubmit={submit} className="space-y-4">
+              <p className="text-sm leading-relaxed text-slate-600">앞으로 쓸 새 비밀번호를 두 번 넣어 주세요.</p>
+              <Field label="새 비밀번호 (6자 이상)">
+                <Input type="password" autoComplete="new-password" value={pw1} onChange={(e) => setPw1(e.target.value)} />
+              </Field>
+              <Field label="새 비밀번호 한 번 더">
+                <Input type="password" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} />
+              </Field>
+              <ErrorText>{error}</ErrorText>
+              <Button type="submit" className="w-full" disabled={busy}>{busy ? '저장 중…' : '새 비밀번호 저장'}</Button>
+            </form>
           )}
         </div>
       </div>
