@@ -42,10 +42,20 @@ export function createSupabaseApi(url: string, key: string): Api {
     history.replaceState(null, '', window.location.pathname + window.location.hash)
   }
 
+  // 로그인 정보는 휴대폰에 저장된 세션에서 바로 읽음 (매번 서버에 묻지 않아 빠름.
+  //  실제 권한은 서버의 RLS 가 토큰으로 다시 확인)
+  async function sessionUser() {
+    const { data } = await sb.auth.getSession()
+    return data.session?.user ?? null
+  }
+
+  // 방금 비밀번호를 바꿨으면 저장된 세션 정보가 늦게 바뀌어도 '바꿔야 함' 안내를 바로 끔
+  let pwChangedNow = false
+
   async function uid(): Promise<string> {
-    const { data } = await sb.auth.getUser()
-    if (!data.user) throw new Error('로그인이 필요합니다.')
-    return data.user.id
+    const user = await sessionUser()
+    if (!user) throw new Error('로그인이 필요합니다.')
+    return user.id
   }
 
   async function myName(): Promise<string> {
@@ -58,9 +68,9 @@ export function createSupabaseApi(url: string, key: string): Api {
     mode: 'supabase',
 
     async getMyProfile() {
-      const { data } = await sb.auth.getUser()
-      if (!data.user) return null
-      const res = await sb.from('profiles').select('*').eq('id', data.user.id).maybeSingle()
+      const user = await sessionUser()
+      if (!user) return null
+      const res = await sb.from('profiles').select('*').eq('id', user.id).maybeSingle()
       return check(res) as Profile | null
     },
     onAuthChange(cb) {
@@ -112,8 +122,9 @@ export function createSupabaseApi(url: string, key: string): Api {
     },
     async mustSetPassword() {
       if (sessionStorage.getItem(RECOVERY_KEY)) return true
-      const { data } = await sb.auth.getUser()
-      return data.user?.user_metadata?.must_change_password === true
+      if (pwChangedNow) return false
+      const user = await sessionUser()
+      return user?.user_metadata?.must_change_password === true
     },
     async changePassword(next, current) {
       if (current !== undefined) {
@@ -124,6 +135,7 @@ export function createSupabaseApi(url: string, key: string): Api {
         if (r.error) throw new Error('지금 비밀번호가 맞지 않아요.')
       }
       check(await sb.auth.updateUser({ password: next, data: { must_change_password: false } }))
+      pwChangedNow = true
       sessionStorage.removeItem(RECOVERY_KEY)
     },
     async adminResetPassword(memberId) {

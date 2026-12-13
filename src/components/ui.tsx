@@ -146,6 +146,7 @@ const loadCache = new Map<string, unknown>()
 /** 로그아웃 때 기억해 둔 목록을 지움 */
 export function clearLoadCache() {
   loadCache.clear()
+  localStorage.removeItem('ocs-home-letter')
 }
 
 /** 불러오기. cacheKey 를 주면 마지막 결과를 기억해 두었다가 다시 열 때 바로 보여 주고 뒤에서 새로 불러옴 */

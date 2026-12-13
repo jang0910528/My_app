@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react'
+import type { Newsletter } from '../lib/types'
 import { Link, useNavigate } from 'react-router-dom'
 import { Badge, Card, Icon, Input, useLoad } from '../components/ui'
 import { NewsletterThumb } from './Newsletters'
@@ -26,7 +28,9 @@ export default function Home() {
       api.listNewsletters().catch(() => []),
     ])
     return { notices, family, events, chats, members, letters }
-  })
+  }, [], 'home')
+
+  const letter = useLatestLetter(data?.letters)
 
   const allEvents = data?.events ?? []
   const upcoming = upcomingDated(allEvents).slice(0, 3)
@@ -98,12 +102,12 @@ export default function Home() {
           </a>
         )}
 
-        {data && data.letters.length > 0 && (
+        {letter && (
           <Link to="/newsletters" className="flex items-center gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
-            <NewsletterThumb n={data.letters[0]} className="h-16 w-12 shrink-0 rounded-lg ring-1 ring-slate-200" />
+            <NewsletterThumb n={letter} className="h-16 w-12 shrink-0 rounded-lg ring-1 ring-slate-200" />
             <span className="min-w-0 flex-1">
               <span className="block text-xs font-bold text-gold-500">최신 소식지</span>
-              <span className="block truncate font-semibold">{data.letters[0].title}</span>
+              <span className="block truncate font-semibold">{letter.title}</span>
             </span>
             <Icon name="chevron" size={18} />
           </Link>
@@ -161,4 +165,72 @@ function Section({ title, to, count, children }: { title: string; to: string; co
       <div className="divide-y divide-slate-100">{children}</div>
     </Card>
   )
+}
+
+const LETTER_KEY = 'ocs-home-letter'
+
+/** 홈의 '최신 소식지' 카드: 지난번 내용(작은 표지 포함)을 휴대폰에 기억해 두었다가
+ *  앱을 열자마자 보여 주고, 새 목록이 오면 바뀐 경우에만 갱신 */
+function useLatestLetter(letters: Newsletter[] | undefined): Newsletter | null {
+  const [saved, setSaved] = useState<Newsletter | null>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(LETTER_KEY) || 'null')
+    } catch {
+      return null
+    }
+  })
+  const latest = letters?.[0]
+  useEffect(() => {
+    if (!letters) return
+    if (!latest) {
+      localStorage.removeItem(LETTER_KEY)
+      setSaved(null)
+      return
+    }
+    // 같은 소식지·같은 표지면 그대로 (작은 표지 다시 만들지 않음)
+    if (saved && saved.id === latest.id && saved.thumb === latest.thumb && saved.title === latest.title) return
+    let alive = true
+    ;(async () => {
+      let thumb_url = ''
+      if (latest.thumb_url) {
+        try {
+          thumb_url = await smallThumb(latest.thumb_url)
+        } catch {
+          thumb_url = ''
+        }
+      }
+      const next = { ...latest, thumb_url: thumb_url || latest.thumb_url }
+      if (!alive) return
+      setSaved(next)
+      // 작은 표지를 만들었을 때만 저장 (바로가기 주소는 1시간 뒤 만료되므로)
+      if (thumb_url) {
+        try {
+          localStorage.setItem(LETTER_KEY, JSON.stringify(next))
+        } catch {
+          /* 저장 공간 부족 등은 무시 */
+        }
+      }
+    })()
+    return () => {
+      alive = false
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [letters])
+  if (letters && !latest) return null
+  if (latest && (!saved || saved.id !== latest.id)) return latest
+  return saved
+}
+
+/** 표지 사진을 홈 카드 크기(작은 JPEG)로 줄여 data 주소로 만듦 */
+async function smallThumb(url: string): Promise<string> {
+  const blob = await (await fetch(url)).blob()
+  const bmp = await createImageBitmap(blob)
+  const w = 144
+  const h = Math.round((bmp.height / bmp.width) * w)
+  const c = document.createElement('canvas')
+  c.width = w
+  c.height = Math.min(h, 240)
+  c.getContext('2d')!.drawImage(bmp, 0, 0, w, h)
+  bmp.close()
+  return c.toDataURL('image/jpeg', 0.8)
 }
