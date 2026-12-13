@@ -7,6 +7,7 @@ import { resetDemo } from '../lib/demoApi'
 import { resizeImage } from '../lib/image'
 import { EXEC_TITLES, RANKS, type ProfileUpdate } from '../lib/types'
 import { serviceLabel } from '../lib/format'
+import { hasOptionalData } from '../components/Privacy'
 
 const BRANCHES = ['함정', '항공', '정보', '정보통신', '보급', '조함', '병기', '재정', '공병', '헌병', '정훈', '법무', '의무', '군종', '해병', '기타']
 const REGIONS = ['서울', '경기', '인천', '강원', '대전', '세종', '충북', '충남', '부산', '대구', '울산', '광주', '경북', '경남', '전북', '전남', '제주', '해외']
@@ -38,9 +39,18 @@ export default function Me() {
   const [error, setError] = useState('')
   const [photoBusy, setPhotoBusy] = useState(false)
 
+  /** 선택 항목을 넣으려는데 선택 동의가 없으면 먼저 동의를 받음 */
+  async function ensureOptionalConsent(): Promise<boolean> {
+    if (me.privacy_optional) return true
+    if (!confirm('사진·병과·지역·직장·소개 등은 [선택] 개인정보 수집·이용 동의가 필요합니다.\n(사)해군OCS장교중앙회가 동문 찾기·교류 목적으로 탈퇴 또는 철회 시까지 보관합니다.\n동의하시겠어요?')) return false
+    await api.updateMyProfile({ privacy_optional: true })
+    return true
+  }
+
   async function changePhoto(file: File | undefined) {
     if (!file) return
     setError('')
+    if (!(await ensureOptionalConsent())) return
     setPhotoBusy(true)
     try {
       const avatar = await resizeImage(file)
@@ -60,6 +70,7 @@ export default function Me() {
     try {
       if (isExec && !form.exec_title?.trim()) throw new Error('집행부 직책을 입력해 주세요.')
       const patch = { ...form, exec_title: isExec ? form.exec_title!.trim() : '', exec_duty: isExec ? (form.exec_duty ?? '').trim() : '' }
+      if (hasOptionalData(patch) && !(await ensureOptionalConsent())) throw new Error('선택 항목(병과·지역·직장·소개 등)을 비우거나 선택 동의 후 저장해 주세요.')
       await api.updateMyProfile(patch.service_status === 'active' ? { ...patch, company: '', job_title: '', discharge_year: null } : patch)
       await refresh()
       setMsg('저장했습니다.')
@@ -108,6 +119,7 @@ export default function Me() {
         <MenuLink to="/chats" icon="chat" label="기수별 단톡방" />
         <MenuLink to="/dues" icon="won" label="회비 납부 참여·현황" />
         <MenuLink to="/newsletters" icon="book" label="OCS 월 소식지" />
+        <MenuLink to="/privacy" icon="shield" label="개인정보 처리방침 · 동의 관리 · 탈퇴" />
       </Card>
 
       <Card className="space-y-3">

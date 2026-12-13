@@ -47,13 +47,13 @@ export function createSupabaseApi(url: string, key: string): Api {
     async signIn(email, password) {
       check(await sb.auth.signInWithPassword({ email, password }))
     },
-    async signUp({ email, password, name, cohort, phone }) {
+    async signUp({ email, password, name, cohort, phone, privacy_optional }) {
       check(
         await sb.auth.signUp({
           email,
           password,
           options: {
-            data: { name, cohort: cohort ?? '', phone },
+            data: { name, cohort: cohort ?? '', phone, privacy_agreed: 'true', privacy_optional: privacy_optional ? 'true' : 'false' },
             emailRedirectTo: window.location.origin + window.location.pathname,
           },
         }),
@@ -79,6 +79,10 @@ export function createSupabaseApi(url: string, key: string): Api {
     },
     async updateMyProfile(patch) {
       check(await sb.from('profiles').update(patch).eq('id', await uid()))
+    },
+    async deleteMyAccount() {
+      check(await sb.rpc('delete_my_account'))
+      await sb.auth.signOut()
     },
 
     async listDirectory() {
@@ -244,7 +248,7 @@ export function createSupabaseApi(url: string, key: string): Api {
     async getSettings() {
       const rows = check(await sb.from('settings').select('*')) ?? []
       const map = Object.fromEntries(rows.map((r: { key: string; value: string }) => [r.key, r.value]))
-      return { annual_dues: Number(map.annual_dues ?? 0), dues_account: map.dues_account ?? '', dues_holder: map.dues_holder ?? '' } as Settings
+      return { annual_dues: Number(map.annual_dues ?? 0), dues_account: map.dues_account ?? '', dues_holder: map.dues_holder ?? '', privacy_officer: map.privacy_officer ?? '' } as Settings
     },
     async updateSettings(s) {
       check(
@@ -252,6 +256,7 @@ export function createSupabaseApi(url: string, key: string): Api {
           { key: 'annual_dues', value: String(s.annual_dues) },
           { key: 'dues_account', value: s.dues_account },
           { key: 'dues_holder', value: s.dues_holder },
+          { key: 'privacy_officer', value: s.privacy_officer ?? '' },
         ]),
       )
     },

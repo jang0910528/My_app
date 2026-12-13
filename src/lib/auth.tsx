@@ -55,7 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // 로그아웃 상태면 기록을 지워서, 다음 로그인 때 바로 끊기지 않게 합니다
       if (p) markActive()
       else clearActive()
-      setProfile(p)
+      setProfile(p ? { ...p } : null)
     } catch {
       setProfile(null)
     } finally {

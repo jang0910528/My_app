@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Avatar, Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Page, Select, useLoad } from '../components/ui'
+import { Avatar, Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Page, Select, Textarea, useLoad } from '../components/ui'
 import { api } from '../lib/api'
 import { useMe } from '../lib/auth'
 import { downloadCsv } from '../lib/csv'
@@ -312,6 +312,10 @@ export function SettingsAdmin() {
       </Field>
       <Field label="예금주">
         <Input value={data.dues_holder ?? ''} onChange={(e) => setData({ ...data, dues_holder: e.target.value })} />
+      </Field>
+      <h3 className="pt-2 font-bold">개인정보 보호책임자</h3>
+      <Field label="이름·직책·연락처" hint="개인정보 처리방침에 표시됩니다. 예) 사무총장 홍길동 / 010-0000-0000 / ocs@example.com">
+        <Textarea value={data.privacy_officer ?? ''} onChange={(e) => setData({ ...data, privacy_officer: e.target.value })} rows={2} className="min-h-16" />
       </Field>
       {msg && <p className="text-sm font-semibold text-emerald-700">{msg}</p>}
       <Button className="w-full" onClick={async () => { await api.updateSettings(data); setMsg('저장했습니다.') }}>저장</Button>

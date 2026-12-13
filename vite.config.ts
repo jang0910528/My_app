@@ -25,9 +25,9 @@ export default defineConfig({
       workbox: { navigateFallbackDenylist: [/\/admin/], importScripts: ['push-sw.js'] },
       includeAssets: ['favicon.png', 'logo.png', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'push-sw.js'],
       manifest: {
-        name: '해군OCS장교중앙회(사) 동문수첩',
+        name: '(사)해군OCS장교중앙회 동문수첩',
         short_name: 'OCS동문수첩',
-        description: '해군OCS장교중앙회(사) 동문을 찾고 연결하는 동문수첩',
+        description: '(사)해군OCS장교중앙회 동문을 찾고 연결하는 동문수첩',
         lang: 'ko',
         start_url: './',
         scope: './',

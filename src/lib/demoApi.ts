@@ -16,7 +16,7 @@ interface Store {
   currentUserId: string | null
 }
 
-const KEY = 'ocs-alumni-demo-v9'
+const KEY = 'ocs-alumni-demo-v10'
 const memory: { data: string | null } = { data: null }
 
 function load(): string | null {
@@ -85,6 +85,8 @@ function person(
     status: 'approved',
     role: 'member',
     created_at: daysFromNow(-60),
+    privacy_agreed_at: daysFromNow(-60),
+    privacy_optional: true,
     ...extra,
   }
 }
@@ -259,7 +261,7 @@ function seed(): Store {
       { id: uuid(), user_id: 'admin', type: 'admin', title: '비즈니스 등록 심사 요청', body: '바다횟집 · 오갈매', link: '/admin', read_at: null, created_at: daysFromNow(-1) },
     ],
     dues,
-    settings: { annual_dues: 50000, dues_account: '하나은행 779-910016-13104', dues_holder: '해군사관후보생장교중앙회' },
+    settings: { annual_dues: 50000, dues_account: '하나은행 779-910016-13104', dues_holder: '해군사관후보생장교중앙회', privacy_officer: '(사)해군OCS장교중앙회 사무국' },
     currentUserId: null,
   }
 }
@@ -368,7 +370,7 @@ export function createDemoApi(): Api {
       commit()
       notify()
     },
-    async signUp({ email, password, name, cohort, phone }) {
+    async signUp({ email, password, name, cohort, phone, privacy_optional }) {
       if (s.profiles.some((x) => x.email.toLowerCase() === email.toLowerCase()))
         throw new Error('이미 가입된 이메일입니다.')
       if (password.length < 6) throw new Error('비밀번호는 6자 이상이어야 합니다.')
@@ -380,6 +382,8 @@ export function createDemoApi(): Api {
         email,
         status: 'pending',
         created_at: new Date().toISOString(),
+        privacy_agreed_at: new Date().toISOString(),
+        privacy_optional,
       })
       s.passwords[email] = password
       pushNote(admins(), 'admin', '새 가입 신청', `${name} (${cohort ?? '?'}기)`, '/admin')
@@ -400,10 +404,20 @@ export function createDemoApi(): Api {
     },
     async updateMyProfile(patch) {
       const m = requireMe()
-      const { exec_order, ...safe } = patch
-      Object.assign(m, m.role === 'admin' ? patch : safe)
+      const { exec_order, privacy_agreed_at, ...safe } = patch
+      Object.assign(m, m.role === 'admin' ? { ...patch, privacy_agreed_at: m.privacy_agreed_at } : safe)
+      if (!m.privacy_agreed_at && privacy_agreed_at) m.privacy_agreed_at = new Date().toISOString()
       void exec_order
       if (m.service_status === 'active') Object.assign(m, { company: '', job_title: '', discharge_year: null })
+      commit()
+      notify()
+    },
+    async deleteMyAccount() {
+      const m = requireMe()
+      if (m.role === 'admin') throw new Error('관리자는 탈퇴 전에 다른 관리자에게 권한을 넘겨 주세요.')
+      s.profiles = s.profiles.filter((x) => x.id !== m.id)
+      delete s.passwords[m.email]
+      s.currentUserId = null
       commit()
       notify()
     },
@@ -679,7 +693,7 @@ export function createDemoApi(): Api {
       if (m.role !== 'admin' && p?.status !== 'pending') throw new Error('운영자는 가입 신청만 승인·반려할 수 있습니다.')
       if (p && p.status === 'pending' && status !== 'pending')
         pushNote([p.id], 'signup', status === 'approved' ? '가입이 승인되었습니다' : '가입이 반려되었습니다',
-          status === 'approved' ? '해군OCS장교중앙회(사) 동문수첩에 오신 것을 환영합니다.' : '동문회 사무국에 문의해 주세요.', '/')
+          status === 'approved' ? '(사)해군OCS장교중앙회 동문수첩에 오신 것을 환영합니다.' : '동문회 사무국에 문의해 주세요.', '/')
       if (p) p.status = status
       commit()
     },

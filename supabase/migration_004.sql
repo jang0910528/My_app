@@ -44,7 +44,7 @@ language plpgsql security definer set search_path = public as $$
 begin
   if new.status is distinct from old.status then
     if new.status = 'approved' and old.status = 'pending' then
-      perform public.notify_user(new.id, 'signup', '가입이 승인되었습니다', '해군OCS장교중앙회(사) 동문수첩에 오신 것을 환영합니다.', '/');
+      perform public.notify_user(new.id, 'signup', '가입이 승인되었습니다', '(사)해군OCS장교중앙회 동문수첩에 오신 것을 환영합니다.', '/');
     elsif new.status = 'rejected' and old.status = 'pending' then
       perform public.notify_user(new.id, 'signup', '가입이 반려되었습니다', '중앙회 사무국에 문의해 주세요.', '/');
     end if;

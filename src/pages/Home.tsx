@@ -39,7 +39,7 @@ export default function Home() {
         <div className="flex h-14 items-center justify-between pr-3 pl-5">
           <p className="flex min-w-0 items-center gap-2 text-sm font-semibold text-sea-50">
             <img src="./logo.png" alt="" className="h-8 w-8 shrink-0 rounded-full bg-white p-0.5" />
-            <span className="truncate">해군OCS장교중앙회(사) 동문수첩</span>
+            <span className="truncate">(사)해군OCS장교중앙회 동문수첩</span>
           </p>
           <BellButton count={unread} />
         </div>

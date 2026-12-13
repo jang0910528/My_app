@@ -49,7 +49,7 @@ function Shell() {
         <div className="flex items-center gap-2.5 px-5 py-5">
           <img src="../logo.png" alt="" className="h-10 w-10 rounded-full bg-white p-0.5" />
           <div>
-            <p className="text-sm font-extrabold leading-tight">해군OCS장교중앙회(사)<br />동문수첩</p>
+            <p className="text-sm font-extrabold leading-tight">(사)해군OCS장교중앙회<br />동문수첩</p>
             <p className="text-xs text-navy-100">관리자</p>
           </div>
         </div>
@@ -159,7 +159,7 @@ function AdminLogin() {
         <div className="text-center">
           <img src="../logo.png" alt="" className="mx-auto mb-3 h-16 w-16 rounded-full" />
           <h1 className="text-xl font-extrabold">관리자 로그인</h1>
-          <p className="mt-1 text-sm text-slate-500">해군OCS장교중앙회(사) 동문수첩 운영진 전용</p>
+          <p className="mt-1 text-sm text-slate-500">(사)해군OCS장교중앙회 동문수첩 운영진 전용</p>
         </div>
         <form onSubmit={submit} className="space-y-3">
           <Field label="이메일"><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required /></Field>

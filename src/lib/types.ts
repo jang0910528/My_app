@@ -34,6 +34,10 @@ export interface Profile {
   status: Status
   role: Role
   created_at: string
+  /** 필수 개인정보 수집·이용 동의 시각 (없으면 동의 화면 표시) */
+  privacy_agreed_at?: string | null
+  /** 선택 항목 수집·이용 동의 */
+  privacy_optional?: boolean
 }
 
 /** 명부에 보이는 동문 정보 (비공개 항목은 빈 문자열) */
@@ -174,6 +178,7 @@ export interface Settings {
   annual_dues: number
   dues_account: string
   dues_holder: string
+  privacy_officer: string
 }
 
 export interface SignUpInput {
@@ -182,6 +187,7 @@ export interface SignUpInput {
   name: string
   cohort: number | null
   phone: string
+  privacy_optional: boolean
 }
 
 export type ProfileUpdate = Partial<Omit<Profile, 'id' | 'created_at' | 'status' | 'role'>>
@@ -200,6 +206,8 @@ export interface Api {
   resetPassword(email: string): Promise<void>
   signOut(): Promise<void>
   updateMyProfile(patch: ProfileUpdate): Promise<void>
+  /** 회원 탈퇴: 계정과 개인정보 삭제 */
+  deleteMyAccount(): Promise<void>
   // 명부
   listDirectory(): Promise<DirectoryEntry[]>
   getMember(id: string): Promise<DirectoryEntry | null>

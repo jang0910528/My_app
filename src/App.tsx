@@ -9,6 +9,7 @@ import Chats from './pages/Chats'
 import Directory from './pages/Directory'
 import DuesPage from './pages/Dues'
 import Events, { EventRoom } from './pages/Events'
+import Privacy, { ConsentGate } from './pages/Privacy'
 import Home from './pages/Home'
 import Login from './pages/Login'
 import Me from './pages/Me'
@@ -80,6 +81,13 @@ export default function App() {
         <Login />
       </>
     )
+  if (!profile.privacy_agreed_at)
+    return (
+      <>
+        <DemoBanner />
+        <ConsentGate />
+      </>
+    )
   if (profile.status !== 'approved')
     return (
       <>
@@ -103,6 +111,7 @@ export default function App() {
         <Route path="/board/:id" element={<PostDetail />} />
         <Route path="/events" element={<Events />} />
         <Route path="/events/:id" element={<EventRoom />} />
+        <Route path="/privacy" element={<Privacy />} />
         <Route path="/news" element={<News />} />
         <Route path="/news/:id" element={<NewsDetail />} />
         <Route path="/business" element={<BusinessList />} />
