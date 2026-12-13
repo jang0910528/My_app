@@ -18,10 +18,12 @@
 | 관리자 | 가입 승인·거절, 회원 관리(관리자 지정·이용 정지), 회비 관리, 단톡방 링크, 회비 설정 |
 | 자동 로그인 | 마지막 사용 후 1시간 동안 다시 로그인 없이 이용 (`src/lib/auth.tsx` 의 `SESSION_HOURS`) |
 | 프로필 사진 | 내 정보에서 사진 등록 (자동으로 작게 줄여 저장) |
-| 단톡방 방장 승인 | 회원이 입장 신청 → 그 기수 방장(관리자가 지정)이 승인하면 링크 공개 |
+| 기수 단톡방 | 승인된 회원에게 입장 링크 공개. 입장 승인은 카카오톡 오픈채팅 설정(참여 코드·방장 승인)에서 관리 |
 | 회비 자율 참여 | 회원이 참여 여부와 금액을 직접 선택, 관리자는 참여/미참여 회원을 나눠서 관리 |
 | 모임 | 공식 행사(관리자) + 지부모임·별도모임(회원 누구나 만들고 참여 신청) |
-| 해군 뉴스 | 최근 30일 해군 관련 기사 모음 (`supabase/functions/navy-news`) |
+| 군 뉴스 | 군 소식 / OCS 동문 소식 탭. 30분마다 자동 수집, 비슷한 기사 중복 제거, 썸네일·언론사 표시, 앱 안 기사 화면 → 원문 보기 (`supabase/functions/collect-news`) |
+| 동문 비즈니스 | 회사·사업장 등록 신청(업체명·대표·업종·소개·상품·혜택·위치·연락처·홈페이지·로고·사진) → 관리자 승인 후 게시, 업종 필터·검색, 홈 하단 노출 |
+| 알림 | 경조사·공지·가입 승인/반려·비즈니스 승인/반려·관리자 알림 자동 발송, 앱 안 알림함(읽음/안읽음), 휴대폰 푸시 켜기/끄기 (`supabase/functions/send-push`) |
 | 월 소식지 | 관리자가 PDF·사진 업로드, 승인 회원만 열람 |
 
 ## 체험 모드
@@ -40,8 +42,10 @@ Supabase 설정(`.env`)이 없으면 **체험 모드**로 실행됩니다. 예�
 
 ### 1. Supabase (회원·데이터 저장, 무료)
 1. https://supabase.com 에서 새 프로젝트를 만듭니다. (Region: Northeast Asia (Seoul))
-2. 왼쪽 메뉴 **SQL Editor** → `supabase/schema.sql`, 이어서 `supabase/migration_002.sql` 내용을 붙여넣고 **Run**.
-   뉴스 기능은 `supabase/functions/navy-news` 를 Edge Function(이름 `navy-news`, JWT 검증 끔)으로 배포합니다.
+2. 왼쪽 메뉴 **SQL Editor** → `supabase/schema.sql`, 이어서 `supabase/migration_002.sql`, `supabase/migration_003.sql` 내용을 붙여넣고 **Run**.
+   `supabase/functions/collect-news`, `send-push` 를 Edge Function(JWT 검증 끔)으로 배포하고, 함수 비밀값 `CRON_SECRET`·`VAPID_PUBLIC_KEY`·`VAPID_PRIVATE_KEY`·`VAPID_SUBJECT` 를 등록합니다.
+   같은 `CRON_SECRET` 을 `select vault.create_secret('<값>', 'cron_secret');` 으로 DB 에도 저장합니다. 앱 환경변수에는 `VITE_VAPID_PUBLIC_KEY` 를 넣습니다.
+   아이폰 푸시 알림은 Safari에서 **홈 화면에 추가**한 앱(iOS 16.4 이상)에서만 받을 수 있습니다.
 3. **Project Settings → API** 에서 `Project URL` 과 `anon public` 키를 복사합니다.
 4. **Authentication → URL Configuration** 의 Site URL 에 배포 주소(아래 2번)를 넣습니다.
 

@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { Api, ChatRequest, ChatRoom, Dues, Newsletter, Profile, Settings } from './types'
+import type { Api, AppNotification, Business, ChatRoom, Dues, Newsletter, NewsItem, Profile, Settings } from './types'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function check<R extends { data: any; error: { message: string } | null }>(res: R): R['data'] {
@@ -18,7 +18,6 @@ function translateError(msg: string): string {
 
 export function createSupabaseApi(url: string, key: string): Api {
   const sb: SupabaseClient = createClient(url, key)
-  const newsUrl = `${url}/functions/v1/navy-news`
 
   async function uid(): Promise<string> {
     const { data } = await sb.auth.getUser()
@@ -134,24 +133,7 @@ export function createSupabaseApi(url: string, key: string): Api {
     },
 
     async listChatRooms() {
-      return (check(await sb.from('chat_rooms').select('*').order('cohort')) ?? []) as ChatRoom[]
-    },
-    async requestChat(cohort) {
-      const me = await uid()
-      const prof = check(await sb.from('profiles').select('name,cohort').eq('id', me).single())
-      // 거절된 신청이 있으면 지우고 다시 신청
-      await sb.from('chat_requests').delete().eq('cohort', cohort).eq('member_id', me)
-      check(await sb.from('chat_requests').insert({ cohort, member_id: me, member_name: prof?.name ?? '', member_cohort: prof?.cohort ?? null }))
-    },
-    async cancelChatRequest(cohort) {
-      check(await sb.from('chat_requests').delete().eq('cohort', cohort).eq('member_id', await uid()))
-    },
-    async listChatRequests(cohort) {
-      const res = await sb.from('chat_requests').select('*').eq('cohort', cohort).order('created_at', { ascending: false })
-      return (check(res) ?? []) as ChatRequest[]
-    },
-    async decideChatRequest(cohort, memberId, status) {
-      check(await sb.from('chat_requests').update({ status }).eq('cohort', cohort).eq('member_id', memberId))
+      return (check(await sb.from('chat_rooms').select('cohort,owner_id,owner_name,url').order('cohort')) ?? []) as ChatRoom[]
     },
     async upsertCohortChat(c) {
       check(await sb.from('cohort_chats').upsert({ ...c, updated_at: new Date().toISOString() }))
@@ -178,10 +160,81 @@ export function createSupabaseApi(url: string, key: string): Api {
       const res = check(await sb.storage.from('newsletters').createSignedUrl(n.file_path, 3600))
       return res?.signedUrl as string
     },
-    async listNews() {
-      const r = await fetch(newsUrl)
-      if (!r.ok) throw new Error('뉴스를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.')
-      return (await r.json()).items ?? []
+    async listNews(category, limit = 60) {
+      const res = await sb.from('news_articles').select('id,category,title,link,source,published,summary,image')
+        .eq('category', category).order('published', { ascending: false }).limit(limit)
+      return (check(res) ?? []) as NewsItem[]
+    },
+    async getNews(id) {
+      return check(await sb.from('news_articles').select('*').eq('id', id).maybeSingle()) as NewsItem | null
+    },
+
+    async listBusinesses() {
+      const res = await sb.from('businesses').select('*').order('updated_at', { ascending: false })
+      return (check(res) ?? []) as Business[]
+    },
+    async getBusiness(id) {
+      return check(await sb.from('businesses').select('*').eq('id', id).maybeSingle()) as Business | null
+    },
+    async saveBusiness(b, id) {
+      if (id) {
+        check(await sb.from('businesses').update(b).eq('id', id))
+        return id
+      }
+      const me = await uid()
+      const prof = check(await sb.from('profiles').select('name,cohort').eq('id', me).single())
+      const row = check(
+        await sb.from('businesses').insert({ ...b, owner_id: me, owner_name: prof?.name ?? '', owner_cohort: prof?.cohort ?? null }).select('id').single(),
+      )
+      return row?.id as string
+    },
+    async deleteBusiness(id) {
+      check(await sb.from('businesses').delete().eq('id', id))
+    },
+    async uploadBusinessImage(file) {
+      const path = `${await uid()}/${crypto.randomUUID()}.jpg`
+      check(await sb.storage.from('business').upload(path, file, { contentType: file.type || 'image/jpeg' }))
+      return sb.storage.from('business').getPublicUrl(path).data.publicUrl
+    },
+    async listAllBusinesses() {
+      const res = await sb.from('businesses').select('*').order('created_at', { ascending: false })
+      return (check(res) ?? []) as Business[]
+    },
+    async decideBusiness(id, status, reason = '') {
+      check(await sb.from('businesses').update({ status, reject_reason: status === 'rejected' ? reason : '' }).eq('id', id))
+    },
+
+    async listNotifications() {
+      const res = await sb.from('notifications').select('*').eq('user_id', await uid()).order('created_at', { ascending: false }).limit(100)
+      return (check(res) ?? []) as AppNotification[]
+    },
+    async unreadCount() {
+      const { data } = await sb.auth.getSession()
+      if (!data.session) return 0
+      const res = await sb.from('notifications').select('id', { count: 'exact', head: true }).eq('user_id', data.session.user.id).is('read_at', null)
+      return res.count ?? 0
+    },
+    async markRead(id) {
+      check(await sb.from('notifications').update({ read_at: new Date().toISOString() }).eq('id', id).is('read_at', null))
+    },
+    async markAllRead() {
+      check(await sb.from('notifications').update({ read_at: new Date().toISOString() }).eq('user_id', await uid()).is('read_at', null))
+    },
+    async deleteNotification(id) {
+      check(await sb.from('notifications').delete().eq('id', id))
+    },
+    async broadcast(title, body, link = '') {
+      return check(await sb.rpc('admin_broadcast', { p_title: title, p_body: body, p_link: link })) as number
+    },
+    async savePushSubscription(sub) {
+      check(
+        await sb.from('push_subscriptions').upsert({
+          endpoint: sub.endpoint, user_id: await uid(), p256dh: sub.keys?.p256dh ?? '', auth: sub.keys?.auth ?? '',
+        }),
+      )
+    },
+    async deletePushSubscription(endpoint) {
+      check(await sb.from('push_subscriptions').delete().eq('endpoint', endpoint))
     },
 
     async getSettings() {

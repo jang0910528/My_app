@@ -3,7 +3,8 @@ import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'reac
 import { Button, Card, ErrorText, Field, Icon, Input, Loading, useLoad } from '../components/ui'
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
-import { Approve, ChatsAdmin, DuesAdmin, SettingsAdmin } from '../pages/Admin'
+import { Approve, BusinessApprove, ChatsAdmin, DuesAdmin, SettingsAdmin } from '../pages/Admin'
+import { BroadcastForm } from '../pages/Notifications'
 import Dashboard from './Dashboard'
 import EventsAdmin from './EventsAdmin'
 import MembersAdmin from './MembersAdmin'
@@ -14,6 +15,8 @@ const MENU = [
   { to: '/', label: '대시보드', icon: 'home' as const },
   { to: '/approve', label: '가입 승인', icon: 'shield' as const },
   { to: '/members', label: '회원 관리', icon: 'users' as const },
+  { to: '/business', label: '비즈니스 승인', icon: 'store' as const },
+  { to: '/notify', label: '알림 보내기', icon: 'bell' as const },
   { to: '/posts', label: '게시판 관리', icon: 'board' as const },
   { to: '/events', label: '모임·행사 관리', icon: 'calendar' as const },
   { to: '/newsletters', label: '소식지 관리', icon: 'book' as const },
@@ -108,6 +111,8 @@ function Shell() {
               <Route path="/" element={<Dashboard profiles={profiles} />} />
               <Route path="/approve" element={<Narrow><Approve pending={pending} onChange={reload} /></Narrow>} />
               <Route path="/members" element={<MembersAdmin profiles={profiles} onChange={reload} />} />
+              <Route path="/business" element={<Narrow><BusinessApprove linkBase="../#/business/" /></Narrow>} />
+              <Route path="/notify" element={<Narrow><BroadcastForm /><p className="px-1 text-xs text-slate-500">경조사·공지 글을 올리거나 가입·비즈니스를 승인/반려하면 알림은 자동으로 나갑니다.</p></Narrow>} />
               <Route path="/posts" element={<PostsAdmin />} />
               <Route path="/events" element={<EventsAdmin />} />
               <Route path="/newsletters" element={<NewslettersAdmin />} />

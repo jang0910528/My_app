@@ -22,8 +22,8 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       // 관리자 사이트 주소는 회원 앱으로 바꿔치기하지 않습니다.
-      workbox: { navigateFallbackDenylist: [/\/admin/] },
-      includeAssets: ['icon.svg'],
+      workbox: { navigateFallbackDenylist: [/\/admin/], importScripts: ['push-sw.js'] },
+      includeAssets: ['icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'push-sw.js'],
       manifest: {
         name: '해군 OCS 동문수첩',
         short_name: 'OCS동문수첩',
@@ -36,6 +36,8 @@ export default defineConfig({
         theme_color: '#0b2545',
         icons: [
           { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' },
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
         ],
       },
     }),

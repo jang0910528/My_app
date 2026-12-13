@@ -4,12 +4,17 @@ import { api } from '../lib/api'
 import { useMe } from '../lib/auth'
 import { downloadCsv } from '../lib/csv'
 import { formatDate, won } from '../lib/format'
-import type { Dues, Profile } from '../lib/types'
+import type { Business, Dues, Profile } from '../lib/types'
+import { Logo, STATUS_LABEL } from './Business'
+import { BroadcastForm } from './Notifications'
+import { Link } from 'react-router-dom'
 
-type Tab = 'approve' | 'members' | 'dues' | 'chats' | 'settings'
+type Tab = 'approve' | 'members' | 'business' | 'notify' | 'dues' | 'chats' | 'settings'
 const TABS: { value: Tab; label: string }[] = [
   { value: 'approve', label: '가입 승인' },
   { value: 'members', label: '회원 관리' },
+  { value: 'business', label: '비즈니스 승인' },
+  { value: 'notify', label: '알림 보내기' },
   { value: 'dues', label: '회비 관리' },
   { value: 'chats', label: '단톡방' },
   { value: 'settings', label: '설정' },
@@ -40,6 +45,8 @@ export default function Admin() {
       {profiles && tab === 'members' && <Members profiles={profiles} onChange={reload} />}
       {profiles && tab === 'dues' && <DuesAdmin profiles={profiles.filter((p) => p.status === 'approved')} />}
       {profiles && tab === 'chats' && <ChatsAdmin profiles={profiles} />}
+      {tab === 'business' && <BusinessApprove />}
+      {tab === 'notify' && <BroadcastForm />}
       {tab === 'settings' && <SettingsAdmin />}
     </Page>
   )
@@ -253,9 +260,9 @@ export function ChatsAdmin({ profiles }: { profiles: Profile[] }) {
           <Field label="기수"><Input value={cohort} inputMode="numeric" onChange={(e) => setCohort(e.target.value.replace(/\D/g, ''))} /></Field>
           <div className="col-span-3"><Field label="오픈채팅 링크"><Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://open.kakao.com/o/..." /></Field></div>
         </div>
-        <Field label="방장 (입장 승인 담당)">
+        <Field label="방장" hint="입장 승인은 카카오톡 오픈채팅 설정(참여 코드·방장 승인)에서 관리합니다.">
           <Select value={owner} onChange={setOwner}>
-            <option value="">지정 안 함 (관리자가 승인)</option>
+            <option value="">지정 안 함</option>
             {approved.map((p) => <option key={p.id} value={p.id}>{p.cohort}기 {p.name}</option>)}
           </Select>
         </Field>
@@ -268,7 +275,6 @@ export function ChatsAdmin({ profiles }: { profiles: Profile[] }) {
             <span className="w-14 font-bold">{c.cohort}기</span>
             <span className="min-w-0 flex-1 text-sm">
               방장 <b>{c.owner_name || '없음'}</b>
-              {c.pending_count > 0 && <span className="ml-2 text-xs font-bold text-red-600">신청 {c.pending_count}</span>}
             </span>
             <button onClick={() => edit(c.cohort)} className="text-xs font-semibold text-navy-600">수정</button>
             {confirming === c.cohort ? (
@@ -298,5 +304,67 @@ export function SettingsAdmin() {
       {msg && <p className="text-sm font-semibold text-emerald-700">{msg}</p>}
       <Button className="w-full" onClick={async () => { await api.updateSettings(data); setMsg('저장했습니다.') }}>저장</Button>
     </Card>
+  )
+}
+
+/** 동문 비즈니스 등록 승인/반려 (앱 관리자 화면·관리자 사이트 공용) */
+export function BusinessApprove({ linkBase = '#/business/' }: { linkBase?: string }) {
+  const { data, error, reload } = useLoad(() => api.listAllBusinesses())
+  const [filter, setFilter] = useState<Business['status']>('pending')
+  const list = (data ?? []).filter((b) => b.status === filter)
+  const count = (s: Business['status']) => (data ?? []).filter((b) => b.status === s).length
+
+  async function decide(b: Business, status: 'approved' | 'rejected') {
+    let reason = ''
+    if (status === 'rejected') {
+      const r = prompt(`'${b.name}' 반려 사유를 입력해 주세요 (회원에게 알림으로 전달돼요)`, '')
+      if (r === null) return
+      reason = r.trim()
+    }
+    await api.decideBusiness(b.id, status, reason)
+    reload()
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="flex gap-2">
+        {(['pending', 'approved', 'rejected'] as const).map((s) => (
+          <button key={s} onClick={() => setFilter(s)} className={`rounded-full px-3.5 py-1.5 text-sm font-semibold ${filter === s ? 'bg-navy-900 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200'}`}>
+            {STATUS_LABEL[s]} {count(s)}
+          </button>
+        ))}
+      </div>
+      <ErrorText>{error}</ErrorText>
+      {!data && !error && <Loading />}
+      {data && list.length === 0 && <Empty>{filter === 'pending' ? '심사할 업체가 없습니다.' : '해당하는 업체가 없습니다.'}</Empty>}
+      {list.map((b) => (
+        <Card key={b.id} className="space-y-3">
+          <div className="flex items-start gap-3">
+            <Logo b={b} size={52} />
+            <div className="min-w-0 flex-1">
+              <p className="font-bold">{b.name} <span className="text-sm font-normal text-slate-500">· {b.category}</span></p>
+              <p className="text-sm text-slate-500">신청 {b.owner_cohort ?? '?'}기 {b.owner_name} · 대표 {b.ceo || '-'} · {formatDate(b.updated_at)}</p>
+              <p className="mt-1 line-clamp-3 text-sm whitespace-pre-wrap text-slate-700">{b.intro}</p>
+              {b.benefit && <p className="mt-1 text-sm font-semibold text-amber-700">🎁 {b.benefit}</p>}
+              <p className="mt-1 text-xs text-slate-500">{[b.address, b.phone, b.website].filter(Boolean).join(' · ')}</p>
+              {b.reject_reason && <p className="mt-1 text-xs text-red-600">반려 사유: {b.reject_reason}</p>}
+            </div>
+          </div>
+          {b.images.length > 0 && (
+            <div className="flex gap-2 overflow-x-auto">{b.images.map((src) => <img key={src} src={src} alt="" className="h-20 w-20 shrink-0 rounded-lg object-cover" />)}</div>
+          )}
+          <div className="flex gap-2">
+            {linkBase.startsWith('#') ? (
+              <Link to={`/business/${b.id}`} className="rounded-xl bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-700">자세히</Link>
+            ) : (
+              <a href={linkBase + b.id} target="_blank" rel="noreferrer" className="rounded-xl bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-700">앱에서 보기</a>
+            )}
+            <span className="flex-1" />
+            {b.status !== 'approved' && <Button className="px-4 py-2 text-sm" onClick={() => decide(b, 'approved')}>승인</Button>}
+            {b.status !== 'rejected' && <Button variant="danger" className="px-4 py-2 text-sm" onClick={() => decide(b, 'rejected')}>반려</Button>}
+          </div>
+        </Card>
+      ))}
+    </div>
   )
 }

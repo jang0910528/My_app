@@ -11,7 +11,9 @@ import Events from './pages/Events'
 import Home from './pages/Home'
 import Login from './pages/Login'
 import Me from './pages/Me'
-import News from './pages/News'
+import News, { NewsDetail } from './pages/News'
+import BusinessList, { BusinessDetail, BusinessForm } from './pages/Business'
+import Notifications from './pages/Notifications'
 import Newsletters from './pages/Newsletters'
 import MemberDetail from './pages/MemberDetail'
 import Pending from './pages/Pending'
@@ -22,7 +24,7 @@ const tabs = [
   { to: '/', label: '홈', icon: 'home' as const, end: true },
   { to: '/members', label: '동문찾기', icon: 'users' as const },
   { to: '/board', label: '게시판', icon: 'board' as const },
-  { to: '/news', label: '해군뉴스', icon: 'news' as const },
+  { to: '/news', label: '군 뉴스', icon: 'news' as const },
   { to: '/events', label: '모임', icon: 'calendar' as const },
   { to: '/me', label: '내 정보', icon: 'user' as const },
 ]
@@ -68,6 +70,12 @@ export default function App() {
         <Route path="/board/:id" element={<PostDetail />} />
         <Route path="/events" element={<Events />} />
         <Route path="/news" element={<News />} />
+        <Route path="/news/:id" element={<NewsDetail />} />
+        <Route path="/business" element={<BusinessList />} />
+        <Route path="/business/new" element={<BusinessForm />} />
+        <Route path="/business/:id" element={<BusinessDetail />} />
+        <Route path="/business/:id/edit" element={<BusinessForm />} />
+        <Route path="/notifications" element={<Notifications />} />
         <Route path="/newsletters" element={<Newsletters />} />
         <Route path="/chats" element={<Chats />} />
         <Route path="/dues" element={<DuesPage />} />

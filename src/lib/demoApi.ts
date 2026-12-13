@@ -1,5 +1,5 @@
 // 체험 모드: Supabase 설정 없이 앱을 둘러볼 수 있도록, 예시 데이터를 이 기기에만 저장합니다.
-import type { Api, ChatRequest, CohortChat, Dues, EventItem, Newsletter, NewsItem, Post, Profile, Rsvp, Settings } from './types'
+import type { Api, AppNotification, Business, CohortChat, Dues, EventItem, Newsletter, NewsItem, NotificationType, Post, Profile, Rsvp, Settings } from './types'
 
 interface Store {
   profiles: Profile[]
@@ -8,14 +8,15 @@ interface Store {
   events: EventItem[]
   rsvps: Rsvp[]
   chats: CohortChat[]
-  chatRequests: ChatRequest[]
   newsletters: Newsletter[]
+  businesses: Business[]
+  notifications: (AppNotification & { user_id: string })[]
   dues: Dues[]
   settings: Settings
   currentUserId: string | null
 }
 
-const KEY = 'ocs-alumni-demo-v2'
+const KEY = 'ocs-alumni-demo-v3'
 const memory: { data: string | null } = { data: null }
 
 function load(): string | null {
@@ -74,6 +75,7 @@ function person(
     avatar: '',
     dues_opt_in: false,
     dues_amount: 0,
+    push_enabled: true,
     status: 'approved',
     role: 'member',
     created_at: daysFromNow(-60),
@@ -197,10 +199,6 @@ function seed(): Store {
     { cohort: 112, url: 'https://open.kakao.com/o/example112', owner_id: 'admin' },
     { cohort: 118, url: 'https://open.kakao.com/o/example118', owner_id: 'member' },
   ]
-  const chatRequests: ChatRequest[] = [
-    { cohort: 118, member_id: 'p4', member_name: '최항해', member_cohort: 118, status: 'pending', created_at: daysFromNow(-1) },
-    { cohort: 112, member_id: 'p8', member_name: '한물결', member_cohort: 112, status: 'pending', created_at: daysFromNow(-2) },
-  ]
   const year = new Date().getFullYear()
   const dues: Dues[] = [
     { member_id: 'admin', year, amount: 50000, paid_at: daysFromNow(-40).slice(0, 10), note: '' },
@@ -215,22 +213,50 @@ function seed(): Store {
     events,
     rsvps,
     chats,
-    chatRequests,
     newsletters: [],
+    businesses: sampleBusinesses(),
+    notifications: [
+      { id: uuid(), user_id: 'member', type: 'family', title: '[부고] 109기 강등대 동문 부친상', body: '빈소: 서울아산병원 장례식장 3호실', link: '/board/', read_at: null, created_at: daysFromNow(-1) },
+      { id: uuid(), user_id: 'member', type: 'notice', title: '[공지] 2027년 정기총회 및 송년회 안내', body: '행사 일정 메뉴에서 참석 여부를 표시해 주세요.', link: '/board', read_at: daysFromNow(-2), created_at: daysFromNow(-3) },
+      { id: uuid(), user_id: 'admin', type: 'admin', title: '새 가입 신청', body: '신입회 (131기)', link: '/admin', read_at: null, created_at: daysFromNow(-1) },
+      { id: uuid(), user_id: 'admin', type: 'admin', title: '비즈니스 등록 심사 요청', body: '바다횟집 · 오갈매', link: '/admin', read_at: null, created_at: daysFromNow(-1) },
+    ],
     dues,
     settings: { annual_dues: 50000, dues_account: '예시은행 000-0000-0000 (동문회)' },
     currentUserId: null,
   }
 }
 
+function sampleBusinesses(): Business[] {
+  const base = { images: [], reject_reason: '', logo: '', created_at: daysFromNow(-20), updated_at: daysFromNow(-20) }
+  return [
+    { ...base, id: 'b1', owner_id: 'p3', owner_name: '박바다', owner_cohort: 105, name: '서해물산', ceo: '박바다', category: '유통·무역',
+      intro: '서해안 수산물 산지 직송 전문 기업입니다.', products: '굴비 선물세트\n냉동 수산물 도매', benefit: '동문 15% 할인 (주문 시 기수·이름 기재)',
+      address: '서울 송파구 가락동', phone: '02-000-0003', website: 'https://example.com', status: 'approved' },
+    { ...base, id: 'b2', owner_id: 'p6', owner_name: '강등대', owner_cohort: 109, name: '등대법률사무소', ceo: '강등대', category: '법률·세무·회계',
+      intro: '민사·형사·기업 자문 전문 법률사무소', products: '법률 상담, 계약서 검토, 소송 대리', benefit: '동문 첫 상담 무료',
+      address: '서울 서초구 서초동', phone: '02-000-0006', website: '', status: 'approved' },
+    { ...base, id: 'b3', owner_id: 'p8', owner_name: '한물결', owner_cohort: 112, name: '물결내과', ceo: '한물결', category: '의료·건강',
+      intro: '내과 · 건강검진', products: '종합검진, 위·대장 내시경', benefit: '동문 및 가족 검진 10% 할인',
+      address: '광주 서구 치평동', phone: '062-000-0008', website: '', status: 'approved' },
+    { ...base, id: 'b4', owner_id: 'p9', owner_name: '오갈매', owner_cohort: 130, name: '바다횟집', ceo: '오갈매', category: '음식·카페',
+      intro: '진해 앞바다 자연산 활어', products: '모듬회, 매운탕', benefit: '동문 음료 서비스', address: '경남 창원시 진해구', phone: '055-000-0009', website: '', status: 'pending' },
+  ]
+}
+
 const demoFiles = new Map<string, string>()
 
 function sampleNews(): NewsItem[] {
   const t = (h: number) => new Date(Date.now() - h * 3600e3).toISOString()
+  const n = (id: string, category: NewsItem['category'], title: string, source: string, h: number, summary = '') =>
+    ({ id, category, title, link: 'https://www.mnd.go.kr', source, published: t(h), summary, image: '' })
   return [
-    { title: '해군, 동해서 연합 해상훈련 실시', link: 'https://www.navy.mil.kr', source: '예시뉴스', published: t(2), summary: '체험 모드에서는 예시 기사가 표시됩니다.' },
-    { title: '해군 순항훈련전단, 남미 기항 마치고 귀국길', link: 'https://www.navy.mil.kr', source: '예시일보', published: t(9), summary: '' },
-    { title: '차기 구축함 진수식 열려', link: 'https://www.navy.mil.kr', source: '예시방송', published: t(26), summary: '' },
+    n('n1', 'military', '해군, 동해서 연합 해상훈련 실시', '예시뉴스', 2, '체험 모드에서는 예시 기사가 표시됩니다. 실제 앱에서는 30분마다 새 기사가 자동으로 올라옵니다.'),
+    n('n2', 'military', '국방부, 장병 복무 여건 개선안 발표', '예시일보', 5),
+    n('n3', 'military', '공군, 차세대 전투기 전력화 행사', '예시방송', 9),
+    n('n4', 'military', '육군 신병교육 과정 개편', '예시신문', 26),
+    n('n5', 'ocs', '해군 OCS 동문회, 모교 후배 장학금 전달', '예시뉴스', 30, 'OCS 동문 관련 예시 기사입니다.'),
+    n('n6', 'ocs', '해군 사관후보생 임관식 열려', '예시일보', 72),
   ]
 }
 
@@ -271,6 +297,11 @@ export function createDemoApi(): Api {
     }
   }
   const delay = <T,>(v: T) => new Promise<T>((r) => setTimeout(() => r(v), 80))
+  const admins = () => s.profiles.filter((p) => p.role === 'admin' && p.status === 'approved').map((p) => p.id)
+  const pushNote = (ids: string[], type: NotificationType, title: string, body: string, link: string) => {
+    const created_at = new Date().toISOString()
+    for (const user_id of ids) s.notifications.push({ id: uuid(), user_id, type, title, body, link, read_at: null, created_at })
+  }
 
   return {
     mode: 'demo',
@@ -303,6 +334,7 @@ export function createDemoApi(): Api {
         created_at: new Date().toISOString(),
       })
       s.passwords[email] = password
+      pushNote(admins(), 'admin', '새 가입 신청', `${name} (${cohort ?? '?'}기)`, '/admin')
       s.currentUserId = id
       commit()
       notify()
@@ -353,7 +385,10 @@ export function createDemoApi(): Api {
     async createPost(p) {
       const m = requireMe()
       if (p.category === 'notice' && m.role !== 'admin') throw new Error('공지는 관리자만 작성할 수 있습니다.')
-      s.posts.push({ ...p, id: uuid(), author_id: m.id, author_name: m.name, created_at: new Date().toISOString() })
+      const id = uuid()
+      s.posts.push({ ...p, id, author_id: m.id, author_name: m.name, created_at: new Date().toISOString() })
+      const others = s.profiles.filter((x) => x.status === 'approved' && x.id !== m.id).map((x) => x.id)
+      pushNote(others, p.category, `[${p.category === 'notice' ? '공지' : '경조사'}] ${p.title}`, p.body.slice(0, 80), `/board/${id}`)
       commit()
     },
     async deletePost(id) {
@@ -393,8 +428,6 @@ export function createDemoApi(): Api {
 
     async listChatRooms() {
       const m = requireMe()
-      const can = (c: CohortChat) =>
-        m.role === 'admin' || c.owner_id === m.id || s.chatRequests.some((r) => r.cohort === c.cohort && r.member_id === m.id && r.status === 'approved')
       return delay(
         [...s.chats]
           .sort((a, b) => a.cohort - b.cohort)
@@ -402,36 +435,9 @@ export function createDemoApi(): Api {
             cohort: c.cohort,
             owner_id: c.owner_id,
             owner_name: s.profiles.find((p) => p.id === c.owner_id)?.name ?? '',
-            url: can(c) ? c.url : '',
-            my_status: s.chatRequests.find((r) => r.cohort === c.cohort && r.member_id === m.id)?.status ?? '',
-            pending_count: s.chatRequests.filter((r) => r.cohort === c.cohort && r.status === 'pending').length,
+            url: m.status === 'approved' ? c.url : '',
           })),
       )
-    },
-    async requestChat(cohort) {
-      const m = requireMe()
-      s.chatRequests = s.chatRequests.filter((r) => !(r.cohort === cohort && r.member_id === m.id))
-      s.chatRequests.push({ cohort, member_id: m.id, member_name: m.name, member_cohort: m.cohort, status: 'pending', created_at: new Date().toISOString() })
-      commit()
-    },
-    async cancelChatRequest(cohort) {
-      const m = requireMe()
-      s.chatRequests = s.chatRequests.filter((r) => !(r.cohort === cohort && r.member_id === m.id))
-      commit()
-    },
-    async listChatRequests(cohort) {
-      const m = requireMe()
-      const room = s.chats.find((c) => c.cohort === cohort)
-      if (m.role !== 'admin' && room?.owner_id !== m.id) return []
-      return delay(s.chatRequests.filter((r) => r.cohort === cohort).sort((a, b) => b.created_at.localeCompare(a.created_at)))
-    },
-    async decideChatRequest(cohort, memberId, status) {
-      const m = requireMe()
-      const room = s.chats.find((c) => c.cohort === cohort)
-      if (m.role !== 'admin' && room?.owner_id !== m.id) throw new Error('방장만 승인할 수 있습니다.')
-      const r = s.chatRequests.find((x) => x.cohort === cohort && x.member_id === memberId)
-      if (r) r.status = status
-      commit()
     },
     async upsertCohortChat(c) {
       requireAdmin()
@@ -465,9 +471,102 @@ export function createDemoApi(): Api {
       if (!u) throw new Error('체험 모드에서는 올린 파일이 새로고침하면 사라집니다.')
       return u
     },
-    async listNews() {
-      return delay(sampleNews())
+    async listNews(category, limit = 60) {
+      return delay(sampleNews().filter((n) => n.category === category).slice(0, limit))
     },
+    async getNews(id) {
+      return delay(sampleNews().find((n) => n.id === id) ?? null)
+    },
+
+    async listBusinesses() {
+      const m = requireMe()
+      return delay(
+        s.businesses
+          .filter((b) => b.status === 'approved' || b.owner_id === m.id || m.role === 'admin')
+          .sort((a, b) => b.updated_at.localeCompare(a.updated_at)),
+      )
+    },
+    async getBusiness(id) {
+      const m = requireMe()
+      const b = s.businesses.find((x) => x.id === id)
+      return delay(b && (b.status === 'approved' || b.owner_id === m.id || m.role === 'admin') ? b : null)
+    },
+    async saveBusiness(input, id) {
+      const m = requireMe()
+      const now = new Date().toISOString()
+      const status = m.role === 'admin' && id ? undefined : ('pending' as const)
+      if (id) {
+        const b = s.businesses.find((x) => x.id === id)
+        if (!b || (b.owner_id !== m.id && m.role !== 'admin')) throw new Error('권한이 없습니다.')
+        Object.assign(b, input, { updated_at: now }, status ? { status, reject_reason: '' } : {})
+      } else {
+        id = uuid()
+        s.businesses.push({ ...input, id, owner_id: m.id, owner_name: m.name, owner_cohort: m.cohort, status: 'pending', reject_reason: '', created_at: now, updated_at: now })
+      }
+      if (status) pushNote(admins(), 'admin', '비즈니스 등록 심사 요청', `${input.name} · ${m.name}`, '/admin')
+      commit()
+      return id
+    },
+    async deleteBusiness(id) {
+      const m = requireMe()
+      s.businesses = s.businesses.filter((b) => !(b.id === id && (b.owner_id === m.id || m.role === 'admin')))
+      commit()
+    },
+    async uploadBusinessImage(file) {
+      requireMe()
+      return new Promise<string>((res, rej) => {
+        const r = new FileReader()
+        r.onload = () => res(r.result as string)
+        r.onerror = () => rej(new Error('이미지를 읽지 못했습니다.'))
+        r.readAsDataURL(file)
+      })
+    },
+    async listAllBusinesses() {
+      requireAdmin()
+      return delay([...s.businesses].sort((a, b) => b.created_at.localeCompare(a.created_at)))
+    },
+    async decideBusiness(id, status, reason = '') {
+      requireAdmin()
+      const b = s.businesses.find((x) => x.id === id)
+      if (!b) return
+      b.status = status
+      b.reject_reason = status === 'rejected' ? reason : ''
+      pushNote([b.owner_id], 'business', status === 'approved' ? '비즈니스 등록이 승인되었습니다' : '비즈니스 등록이 반려되었습니다',
+        b.name + (status === 'rejected' && reason ? ` · 사유: ${reason}` : ''), `/business/${b.id}`)
+      commit()
+    },
+
+    async listNotifications() {
+      const m = requireMe()
+      return delay(s.notifications.filter((n) => n.user_id === m.id).sort((a, b) => b.created_at.localeCompare(a.created_at)))
+    },
+    async unreadCount() {
+      const m = me()
+      return m ? s.notifications.filter((n) => n.user_id === m.id && !n.read_at).length : 0
+    },
+    async markRead(id) {
+      const n = s.notifications.find((x) => x.id === id && x.user_id === s.currentUserId)
+      if (n && !n.read_at) n.read_at = new Date().toISOString()
+      commit()
+    },
+    async markAllRead() {
+      const now = new Date().toISOString()
+      s.notifications.forEach((n) => { if (n.user_id === s.currentUserId && !n.read_at) n.read_at = now })
+      commit()
+    },
+    async deleteNotification(id) {
+      s.notifications = s.notifications.filter((n) => !(n.id === id && n.user_id === s.currentUserId))
+      commit()
+    },
+    async broadcast(title, body, link = '') {
+      requireAdmin()
+      const ids = s.profiles.filter((p) => p.status === 'approved').map((p) => p.id)
+      pushNote(ids, 'admin', title, body, link)
+      commit()
+      return ids.length
+    },
+    async savePushSubscription() {},
+    async deletePushSubscription() {},
 
     async getSettings() {
       return delay({ ...s.settings })
@@ -498,6 +597,9 @@ export function createDemoApi(): Api {
     async setMemberStatus(id, status) {
       requireAdmin()
       const p = s.profiles.find((x) => x.id === id)
+      if (p && p.status === 'pending' && status !== 'pending')
+        pushNote([p.id], 'signup', status === 'approved' ? '가입이 승인되었습니다' : '가입이 반려되었습니다',
+          status === 'approved' ? '해군 OCS 동문수첩에 오신 것을 환영합니다.' : '동문회 사무국에 문의해 주세요.', '/')
       if (p) p.status = status
       commit()
     },

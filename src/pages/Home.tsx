@@ -3,11 +3,15 @@ import { Badge, Card, Icon, Input, useLoad } from '../components/ui'
 import { api } from '../lib/api'
 import { useMe } from '../lib/auth'
 import { dday, formatDate, formatDateTime } from '../lib/format'
+import { useUnread } from '../lib/notify'
+import { HomeBusiness } from './Business'
 import { KIND_LABEL } from './Events'
+import { BellButton } from './Notifications'
 
 export default function Home() {
   const me = useMe()
   const nav = useNavigate()
+  const unread = useUnread()
   const { data } = useLoad(async () => {
     const [notices, family, events, chats, members, letters] = await Promise.all([
       api.listPosts('notice'),
@@ -27,8 +31,11 @@ export default function Home() {
   return (
     <div className="mx-auto max-w-2xl">
       <header className="pt-safe bg-navy-900 text-white">
-        <div className="px-5 pt-6 pb-16">
-        <p className="text-sm text-navy-100">해군 OCS 동문수첩</p>
+        <div className="px-5 pt-4 pb-16">
+        <div className="-mr-2 flex items-center justify-between">
+          <p className="text-sm text-navy-100">해군 OCS 동문수첩</p>
+          <BellButton count={unread} />
+        </div>
         <h1 className="mt-1 text-2xl font-extrabold">
           {me.name} 동문님, 안녕하세요
         </h1>
@@ -65,20 +72,12 @@ export default function Home() {
           ))}
         </div>
 
-        {myChat && (
-          myChat.url ? (
-            <a href={myChat.url} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-2xl bg-[#FEE500] p-4 font-semibold text-[#191919] shadow-sm">
-              <Icon name="chat" />
-              <span className="flex-1">{me.cohort}기 동기 단톡방 입장하기</span>
-              <Icon name="chevron" size={18} />
-            </a>
-          ) : (
-            <Link to="/chats" className="flex items-center gap-3 rounded-2xl bg-[#FEE500] p-4 font-semibold text-[#191919] shadow-sm">
-              <Icon name="chat" />
-              <span className="flex-1">{me.cohort}기 동기 단톡방 {myChat.my_status === 'pending' ? '· 방장 승인 대기 중' : '입장 신청하기'}</span>
-              <Icon name="chevron" size={18} />
-            </Link>
-          )
+        {myChat?.url && (
+          <a href={myChat.url} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-2xl bg-[#FEE500] p-4 font-semibold text-[#191919] shadow-sm">
+            <Icon name="chat" />
+            <span className="flex-1">{me.cohort}기 동기 단톡방 입장하기</span>
+            <Icon name="chevron" size={18} />
+          </a>
         )}
 
         {data && data.letters.length > 0 && (
@@ -125,6 +124,8 @@ export default function Home() {
           ))}
           {data && data.family.length === 0 && <p className="py-3 text-sm text-slate-500">등록된 경조사가 없습니다.</p>}
         </Section>
+
+        <HomeBusiness />
       </main>
     </div>
   )

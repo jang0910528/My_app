@@ -22,7 +22,8 @@ export function Page({ title, back, action, children }: { title: string; back?: 
 }
 
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={`rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70 ${className}`}>{children}</div>
+  const pad = /(^|\s)p-0(\s|$)/.test(className) ? "" : "p-4 "
+  return <div className={`rounded-2xl bg-white ${pad}shadow-sm ring-1 ring-slate-200/70 ${className}`}>{children}</div>
 }
 
 type BtnVariant = 'primary' | 'secondary' | 'danger' | 'ghost' | 'gold'
@@ -159,7 +160,7 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
   return { data, error, reload: () => setTick((t) => t + 1), setData }
 }
 
-export function Icon({ name, size = 22 }: { name: 'home' | 'users' | 'board' | 'calendar' | 'user' | 'news' | 'book' | 'camera' | 'phone' | 'sms' | 'mail' | 'chat' | 'won' | 'shield' | 'plus' | 'search' | 'pin' | 'save' | 'chevron' | 'logout'; size?: number }) {
+export function Icon({ name, size = 22 }: { name: 'home' | 'users' | 'board' | 'calendar' | 'user' | 'news' | 'book' | 'camera' | 'phone' | 'sms' | 'mail' | 'chat' | 'won' | 'shield' | 'plus' | 'search' | 'pin' | 'save' | 'chevron' | 'logout' | 'bell' | 'store' | 'gift' | 'globe' | 'external' | 'image'; size?: number }) {
   const paths: Record<string, ReactNode> = {
     home: <path d="M3 10.5L12 3l9 7.5V20a1 1 0 01-1 1h-5v-6H9v6H4a1 1 0 01-1-1z" />,
     users: <><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5" /><circle cx="17" cy="9" r="2.5" /><path d="M17 14.5c2.4 0 4 1.5 4.5 4" /></>,
@@ -180,6 +181,12 @@ export function Icon({ name, size = 22 }: { name: 'home' | 'users' | 'board' | '
     news: <><rect x="3" y="4" width="15" height="16" rx="2" /><path d="M18 8h2a1 1 0 011 1v9a2 2 0 01-2 2M7 8h7M7 12h7M7 16h4" /></>,
     book: <><path d="M4 5a2 2 0 012-2h13v16H6a2 2 0 00-2 2z" /><path d="M4 19V5M8 7h7" /></>,
     camera: <><path d="M4 8h3l2-3h6l2 3h3a1 1 0 011 1v10a1 1 0 01-1 1H4a1 1 0 01-1-1V9a1 1 0 011-1z" /><circle cx="12" cy="13" r="3.5" /></>,
+    bell: <><path d="M6 16V11a6 6 0 1112 0v5l2 2H4z" /><path d="M10 20a2 2 0 004 0" /></>,
+    store: <><path d="M4 9l1.5-5h13L20 9" /><path d="M4 9a2.7 2.7 0 005.3 0 2.7 2.7 0 005.4 0 2.7 2.7 0 005.3 0" /><path d="M5 11v9h14v-9M10 20v-5h4v5" /></>,
+    gift: <><rect x="3" y="8" width="18" height="4" rx="1" /><path d="M5 12v8h14v-8M12 8v12M12 8c-1.5-3-5-3.5-5-1.2C7 8 9.5 8 12 8zM12 8c1.5-3 5-3.5 5-1.2C17 8 14.5 8 12 8z" /></>,
+    globe: <><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.7 3.5 5.7 3.5 9s-1 6.3-3.5 9c-2.5-2.7-3.5-5.7-3.5-9s1-6.3 3.5-9z" /></>,
+    external: <><path d="M14 4h6v6M20 4l-9 9" /><path d="M18 14v5a1 1 0 01-1 1H5a1 1 0 01-1-1V7a1 1 0 011-1h5" /></>,
+    image: <><rect x="3" y="4" width="18" height="16" rx="2" /><circle cx="9" cy="10" r="2" /><path d="M21 16l-5-5-9 9" /></>,
     logout: <><path d="M15 4h4a1 1 0 011 1v14a1 1 0 01-1 1h-4" /><path d="M10 8l-4 4 4 4M6 12h10" /></>,
   }
   return (

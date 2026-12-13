@@ -18,6 +18,7 @@ export interface Profile {
   avatar: string
   dues_opt_in: boolean
   dues_amount: number
+  push_enabled: boolean
   status: Status
   role: Role
   created_at: string
@@ -68,25 +69,12 @@ export interface CohortChat {
   owner_id: string | null
 }
 
-export type ChatStatus = '' | 'pending' | 'approved' | 'rejected'
-
-/** 단톡방 목록 (링크는 입장 승인된 경우에만 채워짐) */
+/** 단톡방 목록 (승인된 회원에게 링크 공개, 입장 승인은 카카오톡 오픈채팅 설정에서) */
 export interface ChatRoom {
   cohort: number
   owner_id: string | null
   owner_name: string
   url: string
-  my_status: ChatStatus
-  pending_count: number
-}
-
-export interface ChatRequest {
-  cohort: number
-  member_id: string
-  member_name: string
-  member_cohort: number | null
-  status: Exclude<ChatStatus, ''>
-  created_at: string
 }
 
 export interface Newsletter {
@@ -100,12 +88,58 @@ export interface Newsletter {
   created_at: string
 }
 
+export type NewsCategory = 'military' | 'ocs'
+
 export interface NewsItem {
+  id: string
+  category: NewsCategory
   title: string
   link: string
   source: string
   published: string
   summary: string
+  image: string
+}
+
+export type BusinessStatus = 'pending' | 'approved' | 'rejected'
+
+export interface Business {
+  id: string
+  owner_id: string
+  owner_name: string
+  owner_cohort: number | null
+  name: string
+  ceo: string
+  category: string
+  intro: string
+  products: string
+  benefit: string
+  address: string
+  phone: string
+  website: string
+  logo: string
+  images: string[]
+  status: BusinessStatus
+  reject_reason: string
+  created_at: string
+  updated_at: string
+}
+
+export type BusinessInput = Pick<
+  Business,
+  'name' | 'ceo' | 'category' | 'intro' | 'products' | 'benefit' | 'address' | 'phone' | 'website' | 'logo' | 'images'
+>
+
+export type NotificationType = 'family' | 'notice' | 'signup' | 'business' | 'admin'
+
+export interface AppNotification {
+  id: string
+  type: NotificationType
+  title: string
+  body: string
+  link: string
+  read_at: string | null
+  created_at: string
 }
 
 export interface Dues {
@@ -129,9 +163,9 @@ export interface SignUpInput {
   phone: string
 }
 
-export type ProfileUpdate = Partial<
-  Omit<Profile, 'id' | 'created_at' | 'status' | 'role'>
->
+export type ProfileUpdate = Partial<Omit<Profile, 'id' | 'created_at' | 'status' | 'role'>>
+
+export const BUSINESS_CATEGORIES = ['음식·카페', '제조·산업', 'IT·통신', '건설·부동산', '법률·세무·회계', '의료·건강', '금융·보험', '교육', '유통·무역', '해운·물류', '서비스', '기타']
 
 /** 앱이 사용하는 모든 데이터 기능. Supabase 와 체험 모드가 같은 모양을 구현합니다. */
 export interface Api {
@@ -161,10 +195,6 @@ export interface Api {
   setRsvp(eventId: string, attending: boolean): Promise<void>
   // 단톡방
   listChatRooms(): Promise<ChatRoom[]>
-  requestChat(cohort: number): Promise<void>
-  cancelChatRequest(cohort: number): Promise<void>
-  listChatRequests(cohort: number): Promise<ChatRequest[]>
-  decideChatRequest(cohort: number, memberId: string, status: 'approved' | 'rejected'): Promise<void>
   upsertCohortChat(c: CohortChat): Promise<void>
   deleteCohortChat(cohort: number): Promise<void>
   // 소식지 · 뉴스
@@ -172,7 +202,25 @@ export interface Api {
   uploadNewsletter(file: File, title: string, issue: string): Promise<void>
   deleteNewsletter(n: Newsletter): Promise<void>
   newsletterUrl(n: Newsletter): Promise<string>
-  listNews(): Promise<NewsItem[]>
+  listNews(category: NewsCategory, limit?: number): Promise<NewsItem[]>
+  getNews(id: string): Promise<NewsItem | null>
+  // 동문 비즈니스
+  listBusinesses(): Promise<Business[]>
+  getBusiness(id: string): Promise<Business | null>
+  saveBusiness(b: BusinessInput, id?: string): Promise<string>
+  deleteBusiness(id: string): Promise<void>
+  uploadBusinessImage(file: Blob): Promise<string>
+  listAllBusinesses(): Promise<Business[]>
+  decideBusiness(id: string, status: 'approved' | 'rejected', reason?: string): Promise<void>
+  // 알림
+  listNotifications(): Promise<AppNotification[]>
+  unreadCount(): Promise<number>
+  markRead(id: string): Promise<void>
+  markAllRead(): Promise<void>
+  deleteNotification(id: string): Promise<void>
+  broadcast(title: string, body: string, link?: string): Promise<number>
+  savePushSubscription(sub: PushSubscriptionJSON): Promise<void>
+  deletePushSubscription(endpoint: string): Promise<void>
   // 회비
   getSettings(): Promise<Settings>
   updateSettings(s: Settings): Promise<void>
