@@ -104,7 +104,7 @@ function seed(): Store {
     person('member', '이해군', 118, '정보통신', '부산', '한빛해운', '운항관리팀장', '0002', {
       email: 'member@demo',
       exec_title: '지부장',
-      exec_duty: '부산·경남 지부 모임 운영',
+      exec_duty: '부산·경남 지역모임 운영',
       exec_order: 20,
       bio: '부산 지역 동문 모임 총무입니다.',
     }),
@@ -184,7 +184,7 @@ function seed(): Store {
       kind: 'branch',
       created_by: 'member',
       creator_name: '이해군',
-      title: '부산 지부 송년 모임',
+      title: '부산 지역 송년 모임',
       description: '부산·경남 동문 친목 모임',
       location: '부산 해운대',
       starts_at: daysFromNow(5, 19),

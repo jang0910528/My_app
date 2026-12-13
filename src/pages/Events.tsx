@@ -5,7 +5,7 @@ import { useMe } from '../lib/auth'
 import { dday, formatDateTime } from '../lib/format'
 import type { EventItem, EventKind } from '../lib/types'
 
-export const KIND_LABEL: Record<EventKind, string> = { official: '공식 행사', branch: '지부모임', group: '별도모임' }
+export const KIND_LABEL: Record<EventKind, string> = { official: '공식 행사', branch: '지역모임', group: '별도모임' }
 type Filter = 'all' | EventKind
 
 export default function Events() {
@@ -40,7 +40,7 @@ export default function Events() {
           </button>
         ))}
       </div>
-      <p className="px-1 text-xs text-slate-500">지부모임·별도모임은 누구나 만들고 자유롭게 참여 신청할 수 있어요.</p>
+      <p className="px-1 text-xs text-slate-500">지역모임·별도모임은 누구나 만들고 자유롭게 참여 신청할 수 있어요.</p>
       <ErrorText>{error}</ErrorText>
       {!data && !error && <Loading />}
       {data && upcoming.length === 0 && <Empty>예정된 모임이 없습니다. 첫 모임을 만들어 보세요!</Empty>}
@@ -157,7 +157,7 @@ function EventForm({ onDone }: { onDone: () => void }) {
           </button>
         ))}
       </div>
-      <Field label="모임 이름"><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={kind === 'branch' ? '부산 지부 정기모임' : kind === 'group' ? '골프 모임 / 등산 모임' : '정기총회'} /></Field>
+      <Field label="모임 이름"><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={kind === 'branch' ? '부산 지역 정기모임' : kind === 'group' ? '골프 모임 / 등산 모임' : '정기총회'} /></Field>
       <div className="grid grid-cols-2 gap-2">
         <Field label="날짜"><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
         <Field label="시간"><Input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></Field>
