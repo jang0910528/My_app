@@ -49,12 +49,13 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-full bg-navy-900">
+    <div className="min-h-full bg-gradient-to-b from-sea-700 to-sea-600">
       <div className="mx-auto max-w-md px-5 pt-14 pb-10">
         <div className="mb-8 text-center text-white">
-          <img src="./icon.svg" alt="" className="mx-auto mb-4 h-20 w-20 rounded-3xl shadow-lg" />
-          <h1 className="text-2xl font-extrabold tracking-tight">해군 OCS 동문수첩</h1>
-          <p className="mt-1 text-sm text-navy-100">동문을 찾고, 소식을 나누고, 함께 모입니다</p>
+          <img src="./logo.png" alt="ROK NAVY OCS" className="mx-auto mb-4 h-24 w-24 rounded-full bg-white p-1 shadow-lg" />
+          <p className="text-sm font-semibold text-sea-50">해군OCS장교중앙회(사)</p>
+          <h1 className="mt-0.5 text-2xl font-extrabold tracking-tight">동문수첩</h1>
+          <p className="mt-1 text-sm text-sea-50">동문을 찾고, 소식을 나누고, 함께 모입니다</p>
         </div>
 
         <div className="space-y-4 rounded-3xl bg-white p-5 shadow-xl">

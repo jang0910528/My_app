@@ -16,7 +16,7 @@ interface Store {
   currentUserId: string | null
 }
 
-const KEY = 'ocs-alumni-demo-v3'
+const KEY = 'ocs-alumni-demo-v4'
 const memory: { data: string | null } = { data: null }
 
 function load(): string | null {
@@ -76,6 +76,9 @@ function person(
     dues_opt_in: false,
     dues_amount: 0,
     push_enabled: true,
+    service_status: 'reserve',
+    rank: '대위',
+    discharge_year: 2000 + (cohort - 90),
     status: 'approved',
     role: 'member',
     created_at: daysFromNow(-60),
@@ -100,9 +103,9 @@ function seed(): Store {
     person('p4', '최항해', 118, '함정', '경기', '파랑엔지니어링', '수석연구원', '0004', { show_phone: false }),
     person('p5', '정파도', 121, '항공', '대전', '하늘항공정비', '정비본부장', '0005', { dues_opt_in: true, dues_amount: 30000 }),
     person('p6', '강등대', 109, '법무', '서울', '등대법률사무소', '변호사', '0006', { show_email: false }),
-    person('p7', '윤닻별', 125, '정보', '인천', '인천항만공사', '과장', '0007'),
+    person('p7', '윤닻별', 125, '정보', '인천', '인천항만공사', '과장', '0007', { rank: '소령' }),
     person('p8', '한물결', 112, '의무', '광주', '물결내과', '원장', '0008', { show_company: false }),
-    person('p9', '오갈매', 130, '함정', '경남', '진해조선', '설계팀', '0009'),
+    person('p9', '오갈매', 130, '함정', '경남', '', '', '0009', { service_status: 'active', rank: '대위', discharge_year: null }),
     person('p10', '서수평', 105, '재정', '서울', '수평회계법인', '파트너', '0010', { dues_opt_in: true, dues_amount: 50000 }),
     person('pend1', '신입회', 131, '함정', '부산', '', '', '0011', {
       status: 'pending',
@@ -287,13 +290,16 @@ export function createDemoApi(): Api {
       cohort: p.cohort,
       branch: p.branch,
       region: p.region,
-      job_title: p.job_title,
+      job_title: p.service_status === 'active' ? '' : p.job_title,
       bio: p.bio,
       role: p.role,
-      company: full || p.show_company ? p.company : '',
+      company: p.service_status === 'active' ? '' : full || p.show_company ? p.company : '',
       phone: full || p.show_phone ? p.phone : '',
       email: full || p.show_email ? p.email : '',
       avatar: p.avatar,
+      service_status: p.service_status,
+      rank: p.rank,
+      discharge_year: p.discharge_year,
     }
   }
   const delay = <T,>(v: T) => new Promise<T>((r) => setTimeout(() => r(v), 80))
@@ -353,6 +359,7 @@ export function createDemoApi(): Api {
     async updateMyProfile(patch) {
       const m = requireMe()
       Object.assign(m, patch)
+      if (m.service_status === 'active') Object.assign(m, { company: '', job_title: '', discharge_year: null })
       commit()
       notify()
     },
@@ -599,7 +606,7 @@ export function createDemoApi(): Api {
       const p = s.profiles.find((x) => x.id === id)
       if (p && p.status === 'pending' && status !== 'pending')
         pushNote([p.id], 'signup', status === 'approved' ? '가입이 승인되었습니다' : '가입이 반려되었습니다',
-          status === 'approved' ? '해군 OCS 동문수첩에 오신 것을 환영합니다.' : '동문회 사무국에 문의해 주세요.', '/')
+          status === 'approved' ? '해군OCS장교중앙회(사) 동문수첩에 오신 것을 환영합니다.' : '동문회 사무국에 문의해 주세요.', '/')
       if (p) p.status = status
       commit()
     },

@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Avatar, Badge, Button, Card, ErrorText, Field, Icon, Input, Page, Textarea, Toggle } from '../components/ui'
+import { Avatar, Badge, Button, Card, ErrorText, Field, Icon, Input, Page, Select, Textarea, Toggle } from '../components/ui'
 import { api } from '../lib/api'
 import { useAuth, useMe } from '../lib/auth'
 import { resetDemo } from '../lib/demoApi'
 import { resizeImage } from '../lib/image'
-import type { ProfileUpdate } from '../lib/types'
+import { RANKS, type ProfileUpdate } from '../lib/types'
+import { serviceLabel } from '../lib/format'
 
 const BRANCHES = ['함정', '항공', '정보', '정보통신', '보급', '조함', '병기', '재정', '공병', '헌병', '정훈', '법무', '의무', '군종', '해병', '기타']
 const REGIONS = ['서울', '경기', '인천', '강원', '대전', '세종', '충북', '충남', '부산', '대구', '울산', '광주', '경북', '경남', '전북', '전남', '제주', '해외']
@@ -26,6 +27,9 @@ export default function Me() {
     show_phone: me.show_phone,
     show_email: me.show_email,
     show_company: me.show_company,
+    service_status: me.service_status ?? 'reserve',
+    rank: me.rank ?? '',
+    discharge_year: me.discharge_year ?? null,
   })
   const [msg, setMsg] = useState('')
   const [error, setError] = useState('')
@@ -51,7 +55,7 @@ export default function Me() {
     setError('')
     setMsg('')
     try {
-      await api.updateMyProfile(form)
+      await api.updateMyProfile(form.service_status === 'active' ? { ...form, company: '', job_title: '', discharge_year: null } : form)
       await refresh()
       setMsg('저장했습니다.')
     } catch (e) {
@@ -73,7 +77,7 @@ export default function Me() {
           <p className="flex items-center gap-1.5 text-lg font-bold">
             {me.name} {me.role === 'admin' && <Badge tone="gold">관리자</Badge>}
           </p>
-          <p className="text-sm text-slate-500">해군 OCS {me.cohort}기</p>
+          <p className="text-sm text-slate-500">해군 OCS {me.cohort}기{(me.rank || me.service_status === 'active') && ` · ${serviceLabel(me)}`}</p>
           <p className="text-xs text-slate-400">
             {photoBusy ? '사진 올리는 중…' : '사진을 눌러 프로필 사진 등록'}
             {me.avatar && !photoBusy && (
@@ -110,20 +114,53 @@ export default function Me() {
             <Input value={form.cohort ?? ''} inputMode="numeric" onChange={(e) => set('cohort', e.target.value ? Number(e.target.value.replace(/\D/g, '')) : null)} />
           </Field>
         </div>
+        <Field label="복무 구분">
+          <div className="grid grid-cols-2 gap-2">
+            {(['active', 'reserve'] as const).map((v) => (
+              <button
+                key={v}
+                type="button"
+                onClick={() => set('service_status', v)}
+                className={`rounded-xl py-2.5 text-[15px] font-bold ring-1 ${form.service_status === v ? 'bg-sea-600 text-white ring-sea-600' : 'bg-white text-slate-600 ring-slate-200'}`}
+              >
+                {v === 'active' ? '현역' : '예비역'}
+              </button>
+            ))}
+          </div>
+        </Field>
+        <div className="grid grid-cols-2 gap-2">
+          <Field label={form.service_status === 'active' ? '현재 계급' : '전역 시 계급'}>
+            <Select value={form.rank ?? ''} onChange={(v) => set('rank', v)}>
+              <option value="">선택</option>
+              {RANKS.map((r) => <option key={r}>{r}</option>)}
+            </Select>
+          </Field>
+          {form.service_status === 'reserve' && (
+            <Field label="전역 연도">
+              <Input value={form.discharge_year ?? ''} inputMode="numeric" placeholder="예) 2015" maxLength={4}
+                onChange={(e) => { const v = e.target.value.replace(/\D/g, '').slice(0, 4); set('discharge_year', v ? Number(v) : null) }} />
+            </Field>
+          )}
+        </div>
+        {form.service_status === 'active' && (
+          <p className="rounded-xl bg-sky-50 px-3 py-2 text-xs text-sky-800">현역은 보안상 근무부대·직책을 입력받지 않고, 동문에게는 <b>근무 지역</b>만 보여요.</p>
+        )}
         <div className="grid grid-cols-2 gap-2">
           <Field label="병과">
             <Input list="branches" value={form.branch ?? ''} onChange={(e) => set('branch', e.target.value)} />
             <datalist id="branches">{BRANCHES.map((b) => <option key={b} value={b} />)}</datalist>
           </Field>
-          <Field label="지역">
+          <Field label={form.service_status === 'active' ? '근무 지역' : '지역'}>
             <Input list="regions" value={form.region ?? ''} onChange={(e) => set('region', e.target.value)} />
             <datalist id="regions">{REGIONS.map((r) => <option key={r} value={r} />)}</datalist>
           </Field>
         </div>
-        <div className="grid grid-cols-2 gap-2">
-          <Field label="직장"><Input value={form.company ?? ''} onChange={(e) => set('company', e.target.value)} /></Field>
-          <Field label="직책"><Input value={form.job_title ?? ''} onChange={(e) => set('job_title', e.target.value)} /></Field>
-        </div>
+        {form.service_status !== 'active' && (
+          <div className="grid grid-cols-2 gap-2">
+            <Field label="직장"><Input value={form.company ?? ''} onChange={(e) => set('company', e.target.value)} /></Field>
+            <Field label="직책"><Input value={form.job_title ?? ''} onChange={(e) => set('job_title', e.target.value)} /></Field>
+          </div>
+        )}
         <Field label="휴대폰"><Input value={form.phone ?? ''} inputMode="tel" onChange={(e) => set('phone', e.target.value)} /></Field>
         <Field label="연락용 이메일"><Input type="email" value={form.email ?? ''} onChange={(e) => set('email', e.target.value)} /></Field>
         <Field label="한 줄 소개"><Textarea value={form.bio ?? ''} onChange={(e) => set('bio', e.target.value)} rows={3} className="min-h-20" /></Field>
@@ -132,7 +169,7 @@ export default function Me() {
           <p className="pt-2 text-xs font-semibold text-slate-500">동문에게 공개 (운영진은 항상 볼 수 있어요)</p>
           <Toggle checked={!!form.show_phone} onChange={(v) => set('show_phone', v)} label="휴대폰 번호 공개" />
           <Toggle checked={!!form.show_email} onChange={(v) => set('show_email', v)} label="이메일 공개" />
-          <Toggle checked={!!form.show_company} onChange={(v) => set('show_company', v)} label="직장 공개" />
+          {form.service_status !== 'active' && <Toggle checked={!!form.show_company} onChange={(v) => set('show_company', v)} label="직장 공개" />}
         </div>
 
         <ErrorText>{error}</ErrorText>

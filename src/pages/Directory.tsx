@@ -29,7 +29,7 @@ export default function Directory() {
       if (cohort && String(m.cohort) !== cohort) return false
       if (region && m.region !== region) return false
       if (branch && m.branch !== branch) return false
-      const hay = `${m.name} ${m.cohort ?? ''} ${m.company} ${m.job_title} ${m.region} ${m.branch}`.toLowerCase()
+      const hay = `${m.name} ${m.cohort ?? ''} ${m.company} ${m.job_title} ${m.region} ${m.branch} ${m.rank} ${m.service_status === 'active' ? '현역' : '예비역'}`.toLowerCase()
       return words.every((w) => hay.includes(w))
     })
   }, [data, q, cohort, region, branch])
@@ -98,7 +98,7 @@ export default function Directory() {
                     {m.id === me.id && <Badge tone="gray">나</Badge>}
                   </p>
                   <p className="truncate text-sm text-slate-500">
-                    {[m.branch, m.company && `${m.company}${m.job_title ? ' ' + m.job_title : ''}`, m.region].filter(Boolean).join(' · ')}
+                    {[m.service_status === 'active' ? `현역${m.rank ? ' ' + m.rank : ''}` : m.rank && `예비역 ${m.rank}`, m.branch, m.company && `${m.company}${m.job_title ? ' ' + m.job_title : ''}`, m.region].filter(Boolean).join(' · ')}
                   </p>
                 </div>
                 <span className="text-slate-300"><Icon name="chevron" size={18} /></span>

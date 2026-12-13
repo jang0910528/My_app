@@ -30,16 +30,19 @@ export default function Home() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <header className="pt-safe bg-navy-900 text-white">
+      <header className="pt-safe bg-gradient-to-b from-sea-700 to-sea-600 text-white">
         <div className="px-5 pt-4 pb-16">
         <div className="-mr-2 flex items-center justify-between">
-          <p className="text-sm text-navy-100">해군 OCS 동문수첩</p>
+          <p className="flex min-w-0 items-center gap-2 text-sm font-semibold text-sea-50">
+            <img src="./logo.png" alt="" className="h-8 w-8 shrink-0 rounded-full bg-white p-0.5" />
+            <span className="truncate">해군OCS장교중앙회(사) 동문수첩</span>
+          </p>
           <BellButton count={unread} />
         </div>
         <h1 className="mt-1 text-2xl font-extrabold">
           {me.name} 동문님, 안녕하세요
         </h1>
-        <p className="mt-1 text-sm text-navy-100">
+        <p className="mt-1 text-sm text-sea-50">
           {me.cohort}기 · 등록 동문 {data?.members.length ?? '–'}명 · 동기 {sameCohort}명
         </p>
         </div>

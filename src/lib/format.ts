@@ -48,3 +48,10 @@ export function downloadVCard(p: { name: string; phone: string; email: string; c
   a.remove()
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
 }
+
+/** "현역 · 대위" / "예비역 · 소령 (2015년 전역)" */
+export function serviceLabel(p: { service_status?: string; rank?: string; discharge_year?: number | null }) {
+  if (p.service_status === 'active') return ['현역', p.rank].filter(Boolean).join(' · ')
+  const base = ['예비역', p.rank].filter(Boolean).join(' · ')
+  return p.discharge_year ? `${base} (${p.discharge_year}년 전역)` : base
+}

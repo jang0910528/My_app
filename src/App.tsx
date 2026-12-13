@@ -1,4 +1,5 @@
-import { NavLink, Navigate, Route, Routes } from 'react-router-dom'
+import { useEffect } from 'react'
+import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Icon, Loading } from './components/ui'
 import { api } from './lib/api'
 import { useAuth } from './lib/auth'
@@ -38,6 +39,13 @@ function DemoBanner() {
   )
 }
 
+/** 화면이 바뀌면 맨 위부터 보이게 */
+function ScrollToTop() {
+  const { pathname } = useLocation()
+  useEffect(() => { window.scrollTo(0, 0) }, [pathname])
+  return null
+}
+
 export default function App() {
   const { profile, loading } = useAuth()
 
@@ -61,6 +69,7 @@ export default function App() {
   return (
     <div className="min-h-full">
       <DemoBanner />
+      <ScrollToTop />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/members" element={<Directory />} />
@@ -83,7 +92,7 @@ export default function App() {
         <Route path="/admin" element={isAdmin ? <Admin /> : <Navigate to="/" replace />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
-      <nav className="pb-safe fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 backdrop-blur">
+      <nav className="bottom-nav pb-safe fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-2xl">
           {tabs.map((t) => (
             <NavLink

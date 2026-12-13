@@ -1,5 +1,7 @@
 export type Status = 'pending' | 'approved' | 'rejected'
 export type Role = 'member' | 'admin'
+export type ServiceStatus = 'active' | 'reserve'
+export const RANKS = ['소위', '중위', '대위', '소령', '중령', '대령', '준장', '소장', '중장', '대장']
 
 export interface Profile {
   id: string
@@ -19,6 +21,9 @@ export interface Profile {
   dues_opt_in: boolean
   dues_amount: number
   push_enabled: boolean
+  service_status: ServiceStatus
+  rank: string
+  discharge_year: number | null
   status: Status
   role: Role
   created_at: string
@@ -27,7 +32,7 @@ export interface Profile {
 /** 명부에 보이는 동문 정보 (비공개 항목은 빈 문자열) */
 export type DirectoryEntry = Pick<
   Profile,
-  'id' | 'name' | 'cohort' | 'branch' | 'region' | 'job_title' | 'bio' | 'role' | 'company' | 'phone' | 'email' | 'avatar'
+  'id' | 'name' | 'cohort' | 'branch' | 'region' | 'job_title' | 'bio' | 'role' | 'company' | 'phone' | 'email' | 'avatar' | 'service_status' | 'rank' | 'discharge_year'
 >
 
 export type PostCategory = 'notice' | 'family'

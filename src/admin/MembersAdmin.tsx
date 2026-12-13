@@ -3,8 +3,8 @@ import { Badge, Button, Card, Empty, ErrorText, Field, Input, Select, Textarea, 
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { downloadCsv } from '../lib/csv'
-import { formatDate } from '../lib/format'
-import type { Profile, Role, Status } from '../lib/types'
+import { formatDate, serviceLabel } from '../lib/format'
+import { RANKS, type Profile, type Role, type ServiceStatus, type Status } from '../lib/types'
 
 const STATUS_LABEL: Record<Status, string> = { approved: '승인', pending: '대기', rejected: '정지/거절' }
 
@@ -31,8 +31,8 @@ export default function MembersAdmin({ profiles, onChange }: { profiles: Profile
   function exportCsv() {
     downloadCsv(
       `동문명부_${new Date().toISOString().slice(0, 10)}.csv`,
-      ['이름', '기수', '병과', '지역', '직장', '직책', '휴대폰', '이메일', '상태', '권한', '가입일'],
-      list.map((p) => [p.name, p.cohort, p.branch, p.region, p.company, p.job_title, p.phone, p.email, STATUS_LABEL[p.status], p.role === 'admin' ? '관리자' : '회원', formatDate(p.created_at)]),
+      ['이름', '기수', '복무', '계급', '전역연도', '병과', '지역', '직장', '직책', '휴대폰', '이메일', '상태', '권한', '가입일'],
+      list.map((p) => [p.name, p.cohort, p.service_status === 'active' ? '현역' : '예비역', p.rank, p.discharge_year ?? '', p.branch, p.region, p.company, p.job_title, p.phone, p.email, STATUS_LABEL[p.status], p.role === 'admin' ? '관리자' : '회원', formatDate(p.created_at)]),
     )
   }
 
@@ -72,7 +72,7 @@ export default function MembersAdmin({ profiles, onChange }: { profiles: Profile
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs text-slate-500">
               <tr>
-                {['이름', '기수', '병과', '지역', '직장 / 직책', '휴대폰', '이메일', '상태', '가입일'].map((h) => (
+                {['이름', '기수', '복무', '병과', '지역', '직장 / 직책', '휴대폰', '이메일', '상태', '가입일'].map((h) => (
                   <th key={h} className="px-3 py-2.5 font-semibold whitespace-nowrap">{h}</th>
                 ))}
               </tr>
@@ -84,6 +84,7 @@ export default function MembersAdmin({ profiles, onChange }: { profiles: Profile
                     {p.name} {p.role === 'admin' && <Badge tone="gold">관리자</Badge>}
                   </td>
                   <td className="px-3 py-2.5">{p.cohort}</td>
+                  <td className="px-3 py-2.5 whitespace-nowrap">{serviceLabel(p)}</td>
                   <td className="px-3 py-2.5">{p.branch}</td>
                   <td className="px-3 py-2.5">{p.region}</td>
                   <td className="px-3 py-2.5">{[p.company, p.job_title].filter(Boolean).join(' / ')}</td>
@@ -169,14 +170,35 @@ function EditMember({ member, onClose, onSaved }: { member: Profile; onClose: ()
             <div className="col-span-2"><Field label="이름"><Input value={f.name} onChange={(e) => set('name', e.target.value)} /></Field></div>
             <Field label="기수"><Input value={f.cohort ?? ''} inputMode="numeric" onChange={(e) => set('cohort', e.target.value ? Number(e.target.value.replace(/\D/g, '')) : null)} /></Field>
           </div>
+          <div className="grid grid-cols-3 gap-2">
+            <Field label="복무">
+              <Select value={f.service_status ?? 'reserve'} onChange={(v) => set('service_status', v as ServiceStatus)}>
+                <option value="reserve">예비역</option>
+                <option value="active">현역</option>
+              </Select>
+            </Field>
+            <Field label="계급">
+              <Select value={f.rank ?? ''} onChange={(v) => set('rank', v)}>
+                <option value="">-</option>
+                {RANKS.map((r) => <option key={r}>{r}</option>)}
+              </Select>
+            </Field>
+            {f.service_status !== 'active' && (
+              <Field label="전역 연도"><Input value={f.discharge_year ?? ''} inputMode="numeric" onChange={(e) => { const v = e.target.value.replace(/\D/g, '').slice(0, 4); set('discharge_year', v ? Number(v) : null) }} /></Field>
+            )}
+          </div>
           <div className="grid grid-cols-2 gap-2">
             <Field label="병과"><Input value={f.branch} onChange={(e) => set('branch', e.target.value)} /></Field>
             <Field label="지역"><Input value={f.region} onChange={(e) => set('region', e.target.value)} /></Field>
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            <Field label="직장"><Input value={f.company} onChange={(e) => set('company', e.target.value)} /></Field>
-            <Field label="직책"><Input value={f.job_title} onChange={(e) => set('job_title', e.target.value)} /></Field>
-          </div>
+          {f.service_status === 'active' ? (
+            <p className="rounded-xl bg-sky-50 px-3 py-2 text-xs text-sky-800">현역은 보안상 근무부대·직책을 저장하지 않아요 (근무 지역만).</p>
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              <Field label="직장"><Input value={f.company} onChange={(e) => set('company', e.target.value)} /></Field>
+              <Field label="직책"><Input value={f.job_title} onChange={(e) => set('job_title', e.target.value)} /></Field>
+            </div>
+          )}
           <Field label="휴대폰"><Input value={f.phone} onChange={(e) => set('phone', e.target.value)} /></Field>
           <Field label="연락용 이메일"><Input value={f.email} onChange={(e) => set('email', e.target.value)} /></Field>
           <Field label="소개"><Textarea value={f.bio} onChange={(e) => set('bio', e.target.value)} rows={2} className="min-h-16" /></Field>

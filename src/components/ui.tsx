@@ -5,7 +5,7 @@ export function Page({ title, back, action, children }: { title: string; back?: 
   const nav = useNavigate()
   return (
     <div className="mx-auto max-w-2xl">
-      <header className="pt-safe sticky top-0 z-10 bg-navy-900 text-white">
+      <header className="pt-safe sticky top-0 z-10 bg-sea-600 text-white shadow-sm">
         <div className="flex h-14 items-center gap-2 px-4">
           {back && (
             <button onClick={() => nav(-1)} className="-ml-2 rounded-full p-2 hover:bg-white/10" aria-label="뒤로">

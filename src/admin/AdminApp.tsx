@@ -44,11 +44,11 @@ function Shell() {
   return (
     <div className="flex min-h-full bg-slate-100">
       {/* PC: 왼쪽 메뉴 */}
-      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col bg-navy-900 text-white lg:flex">
+      <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col bg-sea-700 text-white lg:flex">
         <div className="flex items-center gap-2.5 px-5 py-5">
-          <img src="../icon.svg" alt="" className="h-9 w-9 rounded-xl" />
+          <img src="../logo.png" alt="" className="h-10 w-10 rounded-full bg-white p-0.5" />
           <div>
-            <p className="text-sm font-extrabold leading-tight">OCS 동문수첩</p>
+            <p className="text-sm font-extrabold leading-tight">해군OCS장교중앙회(사)<br />동문수첩</p>
             <p className="text-xs text-navy-100">관리자</p>
           </div>
         </div>
@@ -79,9 +79,9 @@ function Shell() {
 
       <div className="min-w-0 flex-1">
         {/* 휴대폰: 위쪽 메뉴 */}
-        <header className="sticky top-0 z-10 bg-navy-900 text-white lg:hidden">
+        <header className="sticky top-0 z-10 bg-sea-600 text-white lg:hidden">
           <div className="flex items-center gap-2 px-4 py-3">
-            <p className="flex-1 font-extrabold">OCS 동문수첩 관리자</p>
+            <p className="min-w-0 flex-1 truncate font-extrabold">동문수첩 관리자</p>
             <a href="../" className="text-xs text-navy-100">회원 앱</a>
           </div>
           <div className="flex gap-1.5 overflow-x-auto px-3 pb-3">
@@ -152,12 +152,12 @@ function AdminLogin() {
   }
 
   return (
-    <div className="flex min-h-full items-center justify-center bg-navy-900 p-5">
+    <div className="flex min-h-full items-center justify-center bg-sea-600 p-5">
       <Card className="w-full max-w-sm space-y-4 p-6">
         <div className="text-center">
-          <img src="../icon.svg" alt="" className="mx-auto mb-3 h-14 w-14 rounded-2xl" />
+          <img src="../logo.png" alt="" className="mx-auto mb-3 h-16 w-16 rounded-full" />
           <h1 className="text-xl font-extrabold">관리자 로그인</h1>
-          <p className="mt-1 text-sm text-slate-500">OCS 동문수첩 운영진 전용</p>
+          <p className="mt-1 text-sm text-slate-500">해군OCS장교중앙회(사) 동문수첩 운영진 전용</p>
         </div>
         <form onSubmit={submit} className="space-y-3">
           <Field label="이메일"><Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" required /></Field>
