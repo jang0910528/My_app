@@ -269,6 +269,8 @@ export interface Api {
   // 소식지 · 뉴스
   listNewsletters(): Promise<Newsletter[]>
   addNewsletter(n: NewsletterInput): Promise<void>
+  /** 관리자·운영자: 수정. file/cover 를 주면 교체, coverUrl 을 주면 그 주소로 교체, 둘 다 없으면 썸네일 유지 */
+  updateNewsletter(old: Newsletter, n: NewsletterInput): Promise<void>
   /** 관리자·운영자: 링크의 제목·대표 이미지 가져오기 */
   linkPreview(url: string): Promise<LinkPreview>
   deleteNewsletter(n: Newsletter): Promise<void>

@@ -558,6 +558,19 @@ export function createDemoApi(): Api {
       s.newsletters.push({ id, title, issue, file_path: file ? id : '', file_name: file?.name ?? '', mime: file?.type ?? 'link', size: file?.size ?? 0, link_url: link ?? '', thumb: thumb_url, thumb_url, created_at: new Date().toISOString() })
       commit()
     },
+    async updateNewsletter(old, { title, issue, file, link, cover, coverUrl }) {
+      requireApprover()
+      const n = s.newsletters.find((x) => x.id === old.id)
+      if (!n) throw new Error('소식지를 찾을 수 없어요.')
+      Object.assign(n, { title, issue, link_url: link ?? '' })
+      if (file) {
+        demoFiles.set(n.id, URL.createObjectURL(file))
+        Object.assign(n, { file_path: n.id, file_name: file.name, mime: file.type, size: file.size })
+      } else if (link) Object.assign(n, { file_path: '', file_name: '', mime: 'link', size: 0 })
+      if (cover) n.thumb = n.thumb_url = URL.createObjectURL(cover)
+      else if (coverUrl !== undefined) n.thumb = n.thumb_url = coverUrl
+      commit()
+    },
     async linkPreview(url) {
       requireApprover()
       return delay({ title: `체험용 미리보기 (${new URL(url).hostname})`, image: '' })

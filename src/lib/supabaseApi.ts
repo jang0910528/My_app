@@ -183,6 +183,31 @@ export function createSupabaseApi(url: string, key: string): Api {
         title, issue, file_path: path, file_name: file?.name ?? '', mime: file?.type ?? 'link', size: file?.size ?? 0, link_url: link ?? '', thumb,
       }))
     },
+    async updateNewsletter(old, { title, issue, file, link, cover, coverUrl }) {
+      let path = link ? '' : old.file_path
+      if (file) {
+        const ext = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '')
+        path = `${issue || 'etc'}/${crypto.randomUUID()}.${ext}`
+        check(await sb.storage.from('newsletters').upload(path, file, { contentType: file.type || undefined }))
+      }
+      let thumb = old.thumb
+      if (cover) {
+        const tp = `thumbs/${crypto.randomUUID()}.jpg`
+        const r = await sb.storage.from('newsletters').upload(tp, cover, { contentType: cover.type || 'image/jpeg' })
+        if (!r.error) thumb = tp
+      } else if (coverUrl !== undefined) thumb = coverUrl
+      const fileFields = file
+        ? { file_name: file.name, mime: file.type, size: file.size }
+        : link
+          ? { file_name: '', mime: 'link', size: 0 }
+          : {}
+      check(await sb.from('newsletters').update({ title, issue, file_path: path, link_url: link ?? '', thumb, ...fileFields }).eq('id', old.id))
+      const stale = [
+        old.file_path && old.file_path !== path ? old.file_path : '',
+        old.thumb && old.thumb !== thumb && !/^https?:/.test(old.thumb) ? old.thumb : '',
+      ].filter(Boolean)
+      if (stale.length) await sb.storage.from('newsletters').remove(stale)
+    },
     async linkPreview(url) {
       const { data, error } = await sb.functions.invoke('link-preview', { body: { url } })
       if (error) {
