@@ -1,6 +1,8 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { CarImage } from '../../components/CarImage'
 import { Icon } from '../../components/ui'
+import type { Banner } from '../../lib/types'
 import { listings, makers, useSession, useStore } from '../../lib/store'
 import { BrokerNotice, ListingCard, Page, SectionTitle } from '../shared'
 import { ConsultSheet } from './Detail'
@@ -14,21 +16,14 @@ export default function Home() {
   const banners = useStore((d) => d.banners.filter((b) => b.active))
   const all = useStore(() => listings())
   const unread = useStore((d) => (user ? d.notifications.filter((n) => n.userId === user.id && !n.read).length : 0))
-  const [bi, setBi] = useState(0)
   const [consult, setConsult] = useState(false)
   const [q, setQ] = useState('')
   const makerList = useStore(() => makers())
-  useEffect(() => {
-    if (banners.length < 2) return
-    const t = setInterval(() => setBi((i) => (i + 1) % banners.length), 4000)
-    return () => clearInterval(t)
-  }, [banners.length])
 
   const recommended = all.filter((l) => l.offer.tags.includes('추천'))
   const deals = all.filter((l) => l.offer.tags.includes('특가'))
   const instant = all.filter((l) => l.offer.tags.includes('즉시출고'))
   const recent = all.slice(0, 6)
-  const b = banners[bi % Math.max(1, banners.length)]
 
   return (
     <>
@@ -50,15 +45,7 @@ export default function Home() {
           <a href={`tel:${CS_PHONE}`} className="flex h-12 flex-1 items-center justify-center rounded-full bg-brand-900 text-base font-semibold text-white sm:max-w-[160px]">즉시연락</a>
         </div>
 
-        {b && (
-          <Link to={b.link} className="mt-4 block rounded-2xl bg-gradient-to-br from-brand-900 via-brand-700 to-brand-600 p-5 text-white shadow-sm">
-            <p className="text-xl font-bold">{b.title}</p>
-            <p className="mt-1 text-sm text-white/80">{b.subtitle}</p>
-            <div className="mt-4 flex gap-1">
-              {banners.map((x, i) => <span key={x.id} className={`h-1.5 rounded-full ${i === bi % banners.length ? 'w-5 bg-white' : 'w-1.5 bg-white/40'}`} />)}
-            </div>
-          </Link>
-        )}
+        <div className="mt-4"><HomeBanner banners={banners} /></div>
 
         <form onSubmit={(e) => { e.preventDefault(); nav(`/search${q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''}`) }} className="mt-5 flex items-center rounded-2xl border-[1.5px] border-brand-900/80 bg-white px-4">
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="원하는 모델명을 검색하세요 (ex. 싼타페)" className="h-14 min-w-0 flex-1 bg-transparent outline-none placeholder:text-slate-400" />
@@ -114,5 +101,60 @@ export default function Home() {
       </Page>
       <ConsultSheet open={consult} onClose={() => setConsult(false)} />
     </>
+  )
+}
+
+/** 홈 상단 배너: 옆으로 넘기는 슬라이드, 4초마다 자동으로 넘어감 */
+function HomeBanner({ banners }: { banners: Banner[] }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const [idx, setIdx] = useState(0)
+  const go = (i: number) => {
+    const el = ref.current
+    if (el) el.scrollTo({ left: i * el.clientWidth, behavior: 'smooth' })
+  }
+  useEffect(() => {
+    if (banners.length < 2) return
+    const t = setInterval(() => {
+      const el = ref.current
+      if (!el) return
+      const cur = Math.round(el.scrollLeft / el.clientWidth)
+      go((cur + 1) % banners.length)
+    }, 4000)
+    return () => clearInterval(t)
+  }, [banners.length])
+  if (!banners.length) return null
+
+  return (
+    <div>
+      <div
+        ref={ref}
+        onScroll={(e) => setIdx(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
+        className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto rounded-2xl"
+      >
+        {banners.map((b) => (
+          <Link key={b.id} to={b.link} className="relative block aspect-[1166/332] w-full shrink-0 snap-center overflow-hidden rounded-2xl bg-brand-900" aria-label={b.title}>
+            {b.image ? (
+              <img src={b.image} alt={`${b.title} — ${b.subtitle}`} className="h-full w-full object-cover" draggable={false} />
+            ) : (
+              <div className="flex h-full w-full items-center bg-gradient-to-r from-[#050b24] via-brand-900 to-brand-700 text-white">
+                <CarImage body="SUV" color="#e2e8f0" label={false} className="h-full w-[36%] shrink-0 !bg-none" />
+                <div className="min-w-0 flex-1 pl-1 pr-[17%]">
+                  <p className="line-clamp-2 text-[clamp(13px,4vw,22px)] font-black leading-tight">{b.title}</p>
+                  <p className="mt-1 line-clamp-1 text-[clamp(10px,2.8vw,14px)] text-white/75">{b.subtitle}</p>
+                </div>
+              </div>
+            )}
+            {!b.image && <span className="absolute right-[1.5%] top-[13%] flex h-[29%] w-[15%] items-center justify-center rounded-full bg-white text-[clamp(10px,3vw,16px)] text-slate-700 underline underline-offset-2">MORE</span>}
+          </Link>
+        ))}
+      </div>
+      {banners.length > 1 && (
+        <div className="mt-3 flex justify-center gap-1.5">
+          {banners.map((b, i) => (
+            <button key={b.id} onClick={() => go(i)} aria-label={`${i + 1}번째 배너`} className={`h-2 rounded-full transition-all ${i === idx ? 'w-8 bg-brand-600' : 'w-2 bg-slate-300'}`} />
+          ))}
+        </div>
+      )}
+    </div>
   )
 }

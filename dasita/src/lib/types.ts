@@ -264,6 +264,8 @@ export interface Banner {
   subtitle: string
   link: string
   active: boolean
+  /** 배너 이미지 (주소 또는 올린 파일). 없으면 기본 디자인으로 그립니다 */
+  image?: string
 }
 
 export interface AppNotification {

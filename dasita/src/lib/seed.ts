@@ -7,7 +7,7 @@
 import type { Application, ApplicationStatus, BodyType, DB, Fuel, HistoryItem, Offer, PriceCell, StatEvent, Supplier, Vehicle } from './types'
 import { calcQuote, defaultInputFor, policyOf } from './pricing'
 
-export const DB_VERSION = 5
+export const DB_VERSION = 6
 
 /** 리본카 예시 조건 */
 export const REBORN_EXAMPLE: Supplier = {
@@ -342,6 +342,7 @@ export function buildSeed(now = new Date()): DB {
       { id: 'n2', title: '리본카 연말 특가', body: '리본카 특가 표시 차량은 리본카가 월 렌트료에서 2만 원을 할인합니다.', createdAt: addDays(now, -10).toISOString() },
     ],
     banners: [
+      { id: 'b0', title: '전기차, 타이밍은 지금', subtitle: '테슬라 모델3 · 아이오닉 5 · EV4 · EV6 · EV9 · 니로 EV', link: '/search?fuel=전기', active: true, image: './banners/ev.jpg' },
       { id: 'b1', title: '렌터카사 조건 한눈에 비교', subtitle: '심사 방식·보증금·정비 포함 여부까지 한 화면에서', link: '/search', active: true },
       { id: 'b2', title: '리본카 연말 특가', subtitle: '특가 차량 월 2만 원 할인 (리본카 제공)', link: '/search?tag=특가', active: true },
       { id: 'b3', title: '내일 바로 출고', subtitle: '즉시출고 차량만 모아보기', link: '/search?tag=즉시출고', active: true },

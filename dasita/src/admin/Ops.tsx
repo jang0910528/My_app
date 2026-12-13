@@ -108,6 +108,15 @@ export function Content() {
                 <Input value={b.title} onChange={(e) => saveBanner({ ...b, title: e.target.value })} />
                 <Input value={b.subtitle} onChange={(e) => saveBanner({ ...b, subtitle: e.target.value })} />
                 <div className="flex items-center gap-2">
+                  {b.image ? <img src={b.image.startsWith('./') ? `.${b.image}` : b.image} alt="" className="h-10 w-32 shrink-0 rounded-md object-cover" /> : <span className="flex h-10 w-32 shrink-0 items-center justify-center rounded-md bg-slate-100 text-xs text-slate-400">기본 디자인</span>}
+                  <label className="cursor-pointer whitespace-nowrap text-sm text-brand-700 underline">
+                    이미지 올리기
+                    <input type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (!f) return; const r = new FileReader(); r.onload = () => saveBanner({ ...b, image: String(r.result) }); r.readAsDataURL(f) }} />
+                  </label>
+                  {b.image && <button onClick={() => saveBanner({ ...b, image: undefined })} className="whitespace-nowrap text-sm text-slate-500 underline">이미지 빼기</button>}
+                  <span className="hidden text-xs text-slate-400 xl:inline">권장 비율 3.5 : 1 (예: 1170×330)</span>
+                </div>
+                <div className="flex items-center gap-2">
                   <Input value={b.link} onChange={(e) => saveBanner({ ...b, link: e.target.value })} className="flex-1" />
                   <label className="flex shrink-0 items-center gap-1 text-sm"><input type="checkbox" checked={b.active} onChange={(e) => saveBanner({ ...b, active: e.target.checked })} className="accent-brand-600" />노출</label>
                   <Button size="sm" variant="danger" onClick={() => deleteBanner(b.id)}>삭제</Button>
