@@ -66,7 +66,7 @@ export function HomeBusiness() {
 
 export default function BusinessList() {
   const me = useMe()
-  const { data, error } = useLoad(() => api.listBusinesses())
+  const { data, error } = useLoad(() => api.listBusinesses(), [], 'business')
   useScrollRestore('business', !!data)
   const [q, setQ] = useState('')
   const [cat, setCat] = useState('')

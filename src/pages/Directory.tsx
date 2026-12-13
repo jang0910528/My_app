@@ -23,7 +23,7 @@ export default function Directory() {
   const setCohort = (v: string) => setParam('cohort', v)
   const setRegion = (v: string) => setParam('region', v)
   const setBranch = (v: string) => setParam('branch', v)
-  const { data, error } = useLoad(() => api.listDirectory())
+  const { data, error } = useLoad(() => api.listDirectory(), [], 'members')
 
   useScrollRestore('members', !!data)
 

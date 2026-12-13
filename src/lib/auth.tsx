@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { api } from './api'
+import { clearLoadCache } from '../components/ui'
 import type { Profile } from './types'
 
 interface AuthState {
@@ -60,7 +61,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       // 로그아웃 상태면 기록을 지워서, 다음 로그인 때 바로 끊기지 않게 합니다
       if (p) markActive()
-      else clearActive()
+      else {
+        clearActive()
+        clearLoadCache()
+      }
       setProfile(p ? { ...p } : null)
     } catch {
       setProfile(null)

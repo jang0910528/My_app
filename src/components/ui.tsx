@@ -142,8 +142,21 @@ export function Tabs<T extends string>({ value, onChange, items }: { value: T; o
 }
 
 /** 비동기 데이터를 불러오는 간단한 훅. reload() 로 다시 불러올 수 있습니다. */
-export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = []) {
-  const [data, setData] = useState<T | null>(null)
+const loadCache = new Map<string, unknown>()
+/** 로그아웃 때 기억해 둔 목록을 지움 */
+export function clearLoadCache() {
+  loadCache.clear()
+}
+
+/** 불러오기. cacheKey 를 주면 마지막 결과를 기억해 두었다가 다시 열 때 바로 보여 주고 뒤에서 새로 불러옴 */
+export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = [], cacheKey?: string) {
+  const [data, setDataState] = useState<T | null>(() => (cacheKey ? ((loadCache.get(cacheKey) as T) ?? null) : null))
+  const setData = (d: T | null | ((prev: T | null) => T | null)) =>
+    setDataState((prev) => {
+      const v = typeof d === 'function' ? (d as (p: T | null) => T | null)(prev) : d
+      if (cacheKey) loadCache.set(cacheKey, v)
+      return v
+    })
   const [error, setError] = useState('')
   const [tick, setTick] = useState(0)
   useEffect(() => {

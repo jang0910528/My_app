@@ -10,7 +10,7 @@ export default function Board() {
   const me = useMe()
   const [params, setParams] = useSearchParams()
   const tab = (params.get('tab') as PostCategory) || 'notice'
-  const { data, error } = useLoad(() => api.listPosts(tab), [tab])
+  const { data, error } = useLoad(() => api.listPosts(tab), [tab], `board-${tab}`)
   useScrollRestore(`board-${tab}`, !!data)
   const canWrite = tab === 'family' || me.role === 'admin'
 

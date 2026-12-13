@@ -51,7 +51,7 @@ export default function News() {
   const [params, setParams] = useSearchParams()
   const p = params.get('tab')
   const tab: NewsCategory = p === 'ocs' || p === 'org' ? p : 'military'
-  const { data, error, reload } = useLoad(() => api.listNews(tab), [tab])
+  const { data, error, reload } = useLoad(() => api.listNews(tab), [tab], `news-${tab}`)
   useScrollRestore(`news-${tab}`, !!data)
   const [adding, setAdding] = useState(false)
 
