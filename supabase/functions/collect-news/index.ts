@@ -11,11 +11,20 @@ const QUERIES: Record<Cat, string[]> = {
   ocs: ['해군 OCS', '해군 학사장교', '사관후보생', '학사사관', 'OCS 동문', '해군 사관후보생 임관'],
 }
 // 구글 뉴스는 본문에 단체명이 있는 기사도 찾아 줌 (따옴표 = 정확히 그 단어)
+const COMMISSION_GOOGLE = ['해군 사관후보생 임관식', '해군 해병대 OCS 임관']
 const ORG_GOOGLE = ['"해군OCS장교중앙회"', '"OCS장교중앙회"', '"OCS 장교중앙회"', '"해군 OCS장교중앙회"', '"사관후보생장교중앙회"']
 const YNA_FEEDS = ['https://www.yna.co.kr/rss/northkorea.xml', 'https://www.yna.co.kr/rss/politics.xml']
 const MILITARY_RE = /국방|군사|육군|해군|공군|해병|합참|장병|함정|잠수함|전투기|미사일|훈련|부대|병역|방산|국군/
 const OCS_RE = /OCS|학사장교|사관후보생|학사사관/i
 const ORG_RE = /OCS\s*장교\s*중앙회|사관후보생\s*장교\s*중앙회|OCS\s*중앙회/i
+// 해군·해병대 사관후보생(OCS) 임관식 기사도 중앙회 소식으로 (최근 1년 것만)
+const COMMISSION_RE = /임관/
+/** 기수 번호가 너무 옛날이면(날짜만 새로 붙은 옛 기사) 제외. 2026년 11월 = 141기, 1년에 2기씩 */
+const oldClass = (t: string) => {
+  const m = t.match(/(\d{2,3})\s*기/)
+  return !!m && Number(m[1]) < 137 + 2 * (new Date().getFullYear() - 2026)
+}
+const isCommission = (t: string) => COMMISSION_RE.test(t) && OCS_RE.test(t) && /해군|해병/.test(t) && !oldClass(t)
 const STOP = new Set(['대법', '정부', '한국', '오늘', '속보', '단독', '종합', '이유', '위해', '관련', '포토', '영상'])
 
 interface Item { category: Cat; title: string; link: string; source: string; published: string; summary: string; image: string }
@@ -141,6 +150,9 @@ Deno.serve(async (req) => {
     title: x.source && x.title.endsWith(` - ${x.source}`) ? x.title.slice(0, -(x.source.length + 3)) : x.title,
     summary: '',
   }))).catch(() => []))
+  for (const q of COMMISSION_GOOGLE) jobs.push(rss(google(q), 'org').then((xs) => xs
+    .map((x) => ({ ...x, title: x.source && x.title.endsWith(` - ${x.source}`) ? x.title.slice(0, -(x.source.length + 3)) : x.title, summary: '' }))
+    .filter((x) => isCommission(x.title))).catch(() => []))
   for (const q of QUERIES.military) jobs.push(rss(bing(q), 'military').catch(() => []))
   for (const q of QUERIES.org) jobs.push(rss(bing(q), 'org').then((xs) => xs.filter((x) => ORG_RE.test(x.title + x.summary))).catch(() => []))
   for (const q of QUERIES.ocs) jobs.push(rss(bing(q), 'ocs').then((xs) => xs.filter((x) => OCS_RE.test(x.title + x.summary) && /해군|OCS/i.test(x.title + x.summary))).catch(() => []))
@@ -160,6 +172,11 @@ Deno.serve(async (req) => {
   const fresh: (Item & { title_key: string })[] = []
   for (const it of fetched) {
     if (ORG_RE.test(it.title + it.summary)) it.category = 'org'
+    else if (COMMISSION_RE.test(it.title) && oldClass(it.title)) continue
+    else if (isCommission(it.title + it.summary)) {
+      if (new Date(it.published).getTime() < Date.now() - 365 * 864e5) continue
+      it.category = 'org'
+    }
     if (!it.title || !it.link || links.has(it.link) || (it.category !== 'org' && new Date(it.published).getTime() < weekAgo)) continue // 중앙회 기사는 드물어서 기간 제한 없음
     else if (it.category === 'military' && OCS_RE.test(it.title)) it.category = 'ocs'
     const key = titleKey(it.title)
