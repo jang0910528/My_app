@@ -41,13 +41,14 @@ export function HomeBusiness() {
   const me = useMe()
   const { data } = useLoad(() => api.listBusinesses())
   const list = (data ?? []).filter((b) => b.status === 'approved')
-  const pick = useMemo(() => [...list].sort(() => Math.random() - 0.5).slice(0, 4), [data]) // eslint-disable-line react-hooks/exhaustive-deps
+  // 홈에는 최근 등록 3곳만, 나머지는 전체보기에서
+  const pick = useMemo(() => [...list].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 3), [data]) // eslint-disable-line react-hooks/exhaustive-deps
   const mine = (data ?? []).filter((b) => b.owner_id === me.id)
   return (
     <div className="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
       <div className="flex items-center justify-between px-4 pt-4 pb-1">
         <h2 className="flex items-center gap-1.5 font-bold"><span className="text-navy-600"><Icon name="store" size={20} /></span>동문 비즈니스</h2>
-        <Link to="/business" className="text-xs font-semibold text-slate-500">전체보기</Link>
+        <Link to="/business" className="text-xs font-semibold text-slate-500">전체보기{list.length > 3 ? ` (${list.length})` : ''}</Link>
       </div>
       <div className="divide-y divide-slate-100">
         {pick.map((b) => <BusinessCard key={b.id} b={b} />)}

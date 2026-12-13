@@ -126,7 +126,7 @@ export default function Home() {
           {data && upcoming.length === 0 && <p className="py-3 text-sm text-slate-500">예정된 모임이 없습니다.</p>}
         </Section>
 
-        <Section title="경조사" to="/board?tab=family">
+        <Section title="경조사" to="/board?tab=family" count={data?.family.length}>
           {(data?.family ?? []).slice(0, 3).map((p) => (
             <Link key={p.id} to={`/board/${p.id}`} className="flex items-center gap-2 py-2.5">
               <span className="flex-1 truncate text-[15px]">{p.title}</span>
@@ -142,12 +142,12 @@ export default function Home() {
   )
 }
 
-function Section({ title, to, children }: { title: string; to: string; children: React.ReactNode }) {
+function Section({ title, to, count, children }: { title: string; to: string; count?: number; children: React.ReactNode }) {
   return (
     <Card>
       <div className="mb-1 flex items-center justify-between">
         <h2 className="font-bold">{title}</h2>
-        <Link to={to} className="text-xs font-semibold text-slate-500">전체보기</Link>
+        <Link to={to} className="text-xs font-semibold text-slate-500">전체보기{count && count > 3 ? ` (${count})` : ''}</Link>
       </div>
       <div className="divide-y divide-slate-100">{children}</div>
     </Card>
