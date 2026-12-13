@@ -10,6 +10,8 @@ const QUERIES: Record<Cat, string[]> = {
   military: ['국방부', '합동참모본부', '육군', '해군', '공군', '해병대', '군 장병', '방위사업청', '국군'],
   ocs: ['해군 OCS', '해군 학사장교', '사관후보생', '학사사관', 'OCS 동문', '해군 사관후보생 임관'],
 }
+// 구글 뉴스는 본문에 단체명이 있는 기사도 찾아 줌 (따옴표 = 정확히 그 단어)
+const ORG_GOOGLE = ['"해군OCS장교중앙회"', '"OCS장교중앙회"', '"OCS 장교중앙회"', '"해군 OCS장교중앙회"', '"사관후보생장교중앙회"']
 const YNA_FEEDS = ['https://www.yna.co.kr/rss/northkorea.xml', 'https://www.yna.co.kr/rss/politics.xml']
 const MILITARY_RE = /국방|군사|육군|해군|공군|해병|합참|장병|함정|잠수함|전투기|미사일|훈련|부대|병역|방산|국군/
 const OCS_RE = /OCS|학사장교|사관후보생|학사사관/i
@@ -98,7 +100,7 @@ async function rss(url: string, category: Item['category']): Promise<Item[]> {
       category,
       title: tag(it, 'title'),
       link: realLink(tag(it, 'link')),
-      source: (tag(it, 'News:Source') || '').replace(/\s+on MSN$/i, '') || (url.includes('yna.co.kr') ? '연합뉴스' : ''),
+      source: (tag(it, 'News:Source') || tag(it, 'source') || '').replace(/\s+on MSN$/i, '') || (url.includes('yna.co.kr') ? '연합뉴스' : ''),
       published: isNaN(d.getTime()) ? new Date().toISOString() : d.toISOString(),
       summary: tag(it, 'description').slice(0, 140),
       image: decode(image),
@@ -131,7 +133,14 @@ async function db(path: string, init: RequestInit = {}) {
 Deno.serve(async (req) => {
   if (req.headers.get('x-cron-secret') !== CRON_SECRET) return new Response('forbidden', { status: 403 })
   const bing = (q: string) => `https://www.bing.com/news/search?q=${encodeURIComponent(q)}&format=rss&setlang=ko-KR&cc=KR`
+  const google = (q: string) => `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=ko&gl=KR&ceid=KR:ko`
   const jobs: Promise<Item[]>[] = []
+  // 구글 뉴스: 제목 끝 " - 언론사" 떼고, 요약은 제목 반복이라 비움
+  for (const q of ORG_GOOGLE) jobs.push(rss(google(q), 'org').then((xs) => xs.map((x) => ({
+    ...x,
+    title: x.source && x.title.endsWith(` - ${x.source}`) ? x.title.slice(0, -(x.source.length + 3)) : x.title,
+    summary: '',
+  }))).catch(() => []))
   for (const q of QUERIES.military) jobs.push(rss(bing(q), 'military').catch(() => []))
   for (const q of QUERIES.org) jobs.push(rss(bing(q), 'org').then((xs) => xs.filter((x) => ORG_RE.test(x.title + x.summary))).catch(() => []))
   for (const q of QUERIES.ocs) jobs.push(rss(bing(q), 'ocs').then((xs) => xs.filter((x) => OCS_RE.test(x.title + x.summary) && /해군|OCS/i.test(x.title + x.summary))).catch(() => []))
