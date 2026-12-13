@@ -30,4 +30,4 @@ while True:
     if state in ('READY', 'ERROR', 'CANCELED'):
         break
     time.sleep(4)
-print('결과:', state, f'https://{PROJECT}.vercel.app')
+print('결과:', state, 'https://navyocs.co.kr')

@@ -33,8 +33,8 @@ Supabase 설정(`.env`)이 없으면 **체험 모드**로 실행됩니다. 예�
 
 ## 주소
 
-- 회원 앱: https://navy-ocs-dongmun.vercel.app
-- 관리자 사이트 (PC·태블릿용, 관리자만 로그인 가능): https://navy-ocs-dongmun.vercel.app/admin/
+- 회원 앱: https://navyocs.co.kr
+- 관리자 사이트 (PC·태블릿용, 관리자만 로그인 가능): https://navyocs.co.kr/admin/
   - 대시보드(회원·회비 통계), 가입 승인, 회원 정보 수정·엑셀 내려받기, 게시판·행사 관리(참석 명단 내려받기), 회비, 단톡방, 설정
 - 다시 배포: `npm run build && VERCEL_TOKEN=... python3 scripts/deploy-vercel.py`
 
