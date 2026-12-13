@@ -103,7 +103,7 @@ function seed(): Store {
     }),
     person('member', '이해군', 118, '정보통신', '부산', '한빛해운', '운항관리팀장', '0002', {
       email: 'member@demo',
-      exec_title: '지부장',
+      exec_title: '지회장',
       exec_duty: '부산·경남 지역모임 운영',
       exec_order: 20,
       bio: '부산 지역 동문 모임 총무입니다.',
