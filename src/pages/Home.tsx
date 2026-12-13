@@ -9,6 +9,7 @@ import { HomeExecutives } from './Executives'
 import { KIND_LABEL } from './Events'
 import { eventLink, upcomingDated } from '../lib/events'
 import { BellButton } from './Notifications'
+import InstallCard from '../components/InstallCard'
 
 export default function Home() {
   const me = useMe()
@@ -65,6 +66,7 @@ export default function Home() {
           <span className="absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-400"><Icon name="search" size={20} /></span>
           <Input name="q" placeholder="이름, 기수, 직장, 지역으로 동문 찾기" className="py-3.5 pl-11 shadow-md" />
         </form>
+        <InstallCard />
 
         <div className="grid grid-cols-4 gap-2">
           {[
