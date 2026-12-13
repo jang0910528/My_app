@@ -406,6 +406,13 @@ export function createDemoApi(): Api {
       if (p) p.role = role
       commit()
     },
+    async updateMember(id, patch) {
+      requireAdmin()
+      const p = s.profiles.find((x) => x.id === id)
+      if (p) Object.assign(p, patch)
+      commit()
+      notify()
+    },
   }
 }
 

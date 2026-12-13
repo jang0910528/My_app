@@ -44,7 +44,7 @@ export default function Admin() {
   )
 }
 
-function Approve({ pending, onChange }: { pending: Profile[]; onChange: () => void }) {
+export function Approve({ pending, onChange }: { pending: Profile[]; onChange: () => void }) {
   if (pending.length === 0) return <Empty>대기 중인 가입 신청이 없습니다.</Empty>
   return (
     <>
@@ -69,7 +69,7 @@ function Approve({ pending, onChange }: { pending: Profile[]; onChange: () => vo
   )
 }
 
-function Members({ profiles, onChange }: { profiles: Profile[]; onChange: () => void }) {
+export function Members({ profiles, onChange }: { profiles: Profile[]; onChange: () => void }) {
   const me = useMe()
   const [q, setQ] = useState('')
   const list = profiles
@@ -116,7 +116,7 @@ function Members({ profiles, onChange }: { profiles: Profile[]; onChange: () => 
   )
 }
 
-function DuesAdmin({ profiles }: { profiles: Profile[] }) {
+export function DuesAdmin({ profiles }: { profiles: Profile[] }) {
   const [year, setYear] = useState(new Date().getFullYear())
   const [filter, setFilter] = useState<'all' | 'paid' | 'unpaid'>('all')
   const { data: settings } = useLoad(() => api.getSettings())
@@ -178,7 +178,7 @@ function DuesAdmin({ profiles }: { profiles: Profile[] }) {
   )
 }
 
-function ChatsAdmin() {
+export function ChatsAdmin() {
   const { data, reload } = useLoad(() => api.listCohortChats())
   const [cohort, setCohort] = useState('')
   const [url, setUrl] = useState('')
@@ -218,7 +218,7 @@ function ChatsAdmin() {
   )
 }
 
-function SettingsAdmin() {
+export function SettingsAdmin() {
   const { data, setData } = useLoad(() => api.getSettings())
   const [msg, setMsg] = useState('')
   if (!data) return <Loading />

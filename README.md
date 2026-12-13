@@ -22,6 +22,13 @@
 Supabase 설정(`.env`)이 없으면 **체험 모드**로 실행됩니다. 예시 데이터가 들어 있고, 데이터는 그 기기에만 저장됩니다.
 로그인 화면의 "관리자로 둘러보기 / 일반 회원으로" 버튼으로 바로 써 볼 수 있습니다. (계정: `admin@demo`, `member@demo` / 비밀번호 `demo1234`)
 
+## 주소
+
+- 회원 앱: https://navy-ocs-dongmun.vercel.app
+- 관리자 사이트 (PC·태블릿용, 관리자만 로그인 가능): https://navy-ocs-dongmun.vercel.app/admin/
+  - 대시보드(회원·회비 통계), 가입 승인, 회원 정보 수정·엑셀 내려받기, 게시판·행사 관리(참석 명단 내려받기), 회비, 단톡방, 설정
+- 다시 배포: `npm run build && VERCEL_TOKEN=... python3 scripts/deploy-vercel.py`
+
 ## 실제 서비스로 운영하기
 
 ### 1. Supabase (회원·데이터 저장, 무료)

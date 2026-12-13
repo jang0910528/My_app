@@ -57,6 +57,13 @@ export default function Me() {
 
       <Card className="divide-y divide-slate-100 p-0">
         {me.role === 'admin' && <MenuLink to="/admin" icon="shield" label="관리자 메뉴" highlight />}
+        {me.role === 'admin' && (
+          <a href="./admin/" className="flex items-center gap-3 px-4 py-3.5 text-slate-700">
+            <span className="text-navy-600"><Icon name="shield" /></span>
+            <span className="flex-1">관리자 사이트 <span className="text-xs text-slate-400">(PC·태블릿용)</span></span>
+            <span className="text-slate-300"><Icon name="chevron" size={18} /></span>
+          </a>
+        )}
         <MenuLink to="/chats" icon="chat" label="기수별 단톡방" />
         <MenuLink to="/dues" icon="won" label="회비 납부 현황" />
       </Card>

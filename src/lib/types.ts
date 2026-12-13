@@ -124,4 +124,5 @@ export interface Api {
   listAllProfiles(): Promise<Profile[]>
   setMemberStatus(id: string, status: Status): Promise<void>
   setMemberRole(id: string, role: Role): Promise<void>
+  updateMember(id: string, patch: ProfileUpdate): Promise<void>
 }

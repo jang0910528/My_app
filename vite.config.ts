@@ -2,15 +2,27 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
+import { resolve } from 'node:path'
 
 // base: './' 로 두면 어느 주소(하위 경로 포함)에 올려도 동작합니다.
 export default defineConfig({
   base: './',
+  build: {
+    rollupOptions: {
+      // 회원 앱(/)과 관리자 사이트(/admin/) 두 페이지를 함께 만듭니다.
+      input: {
+        main: resolve(import.meta.dirname, 'index.html'),
+        admin: resolve(import.meta.dirname, 'admin/index.html'),
+      },
+    },
+  },
   plugins: [
     react(),
     tailwindcss(),
     VitePWA({
       registerType: 'autoUpdate',
+      // 관리자 사이트 주소는 회원 앱으로 바꿔치기하지 않습니다.
+      workbox: { navigateFallbackDenylist: [/\/admin/] },
       includeAssets: ['icon.svg'],
       manifest: {
         name: '해군 OCS 동문수첩',

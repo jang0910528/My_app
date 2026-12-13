@@ -43,6 +43,8 @@ export function downloadVCard(p: { name: string; phone: string; email: string; c
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
   a.download = `${p.name}.vcf`
+  document.body.appendChild(a)
   a.click()
+  a.remove()
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
 }

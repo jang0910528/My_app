@@ -176,5 +176,8 @@ export function createSupabaseApi(url: string, key: string): Api {
     async setMemberRole(id, role) {
       check(await sb.from('profiles').update({ role }).eq('id', id))
     },
+    async updateMember(id, patch) {
+      check(await sb.from('profiles').update(patch).eq('id', id))
+    },
   }
 }
