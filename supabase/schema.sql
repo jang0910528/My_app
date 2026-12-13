@@ -60,7 +60,8 @@ create trigger on_auth_user_created
 create or replace function public.protect_profile_fields() returns trigger
 language plpgsql security definer set search_path = public as $$
 begin
-  if not public.is_admin() then
+  -- 앱(로그인 사용자)에서 온 요청만 검사합니다. SQL Editor 등 관리 도구에서는 auth.uid() 가 비어 있어 통과합니다.
+  if auth.uid() is not null and not public.is_admin() then
     new.status := old.status;
     new.role := old.role;
   end if;
