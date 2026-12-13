@@ -42,8 +42,15 @@ export function HomeBusiness() {
   const me = useMe()
   const { data } = useLoad(() => api.listBusinesses())
   const list = (data ?? []).filter((b) => b.status === 'approved')
-  // 홈에는 최근 등록 3곳만, 나머지는 전체보기에서
-  const pick = useMemo(() => [...list].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 3), [data]) // eslint-disable-line react-hooks/exhaustive-deps
+  // 홈에는 무작위로 3곳만(홈을 열 때마다 바뀜), 나머지는 전체보기에서
+  const pick = useMemo(() => {
+    const a = [...list]
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1))
+      ;[a[i], a[j]] = [a[j], a[i]]
+    }
+    return a.slice(0, 3)
+  }, [data]) // eslint-disable-line react-hooks/exhaustive-deps
   const mine = (data ?? []).filter((b) => b.owner_id === me.id)
   return (
     <div className="rounded-2xl bg-white shadow-sm ring-1 ring-slate-200/70">
