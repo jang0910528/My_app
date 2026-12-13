@@ -16,7 +16,7 @@ interface Store {
   currentUserId: string | null
 }
 
-const KEY = 'ocs-alumni-demo-v5'
+const KEY = 'ocs-alumni-demo-v6'
 const memory: { data: string | null } = { data: null }
 
 function load(): string | null {
@@ -110,7 +110,7 @@ function seed(): Store {
     }),
     person('p3', '박바다', 105, '보급', '서울', '서해물산', '대표이사', '0003', { dues_opt_in: true, dues_amount: 100000, exec_title: '회장', exec_duty: '중앙회 대표 · 총회 주재', exec_order: 1 }),
     person('p4', '최항해', 118, '함정', '경기', '파랑엔지니어링', '수석연구원', '0004', { show_phone: false }),
-    person('p5', '정파도', 121, '항공', '대전', '하늘항공정비', '정비본부장', '0005', { dues_opt_in: true, dues_amount: 30000 }),
+    person('p5', '정파도', 121, '항공', '대전', '하늘항공정비', '정비본부장', '0005', { dues_opt_in: true, dues_amount: 30000, role: 'operator' }),
     person('p6', '강등대', 109, '법무', '서울', '등대법률사무소', '변호사', '0006', { show_email: false }),
     person('p7', '윤닻별', 125, '정보', '인천', '인천항만공사', '과장', '0007', { rank: '소령' }),
     person('p8', '한물결', 112, '의무', '광주', '물결내과', '원장', '0008', { show_company: false }),
@@ -290,6 +290,11 @@ export function createDemoApi(): Api {
     if (m.role !== 'admin') throw new Error('관리자만 할 수 있습니다.')
     return m
   }
+  const requireApprover = () => {
+    const m = requireMe()
+    if (m.role !== 'admin' && m.role !== 'operator') throw new Error('승인 권한이 없습니다.')
+    return m
+  }
   const masked = (p: Profile) => {
     const self = me()
     const full = self && (self.id === p.id || self.role === 'admin')
@@ -315,7 +320,7 @@ export function createDemoApi(): Api {
     }
   }
   const delay = <T,>(v: T) => new Promise<T>((r) => setTimeout(() => r(v), 80))
-  const admins = () => s.profiles.filter((p) => p.role === 'admin' && p.status === 'approved').map((p) => p.id)
+  const admins = () => s.profiles.filter((p) => (p.role === 'admin' || p.role === 'operator') && p.status === 'approved').map((p) => p.id)
   const pushNote = (ids: string[], type: NotificationType, title: string, body: string, link: string) => {
     const created_at = new Date().toISOString()
     for (const user_id of ids) s.notifications.push({ id: uuid(), user_id, type, title, body, link, read_at: null, created_at })
@@ -543,11 +548,11 @@ export function createDemoApi(): Api {
       })
     },
     async listAllBusinesses() {
-      requireAdmin()
+      requireApprover()
       return delay([...s.businesses].sort((a, b) => b.created_at.localeCompare(a.created_at)))
     },
     async decideBusiness(id, status, reason = '') {
-      requireAdmin()
+      requireApprover()
       const b = s.businesses.find((x) => x.id === id)
       if (!b) return
       b.status = status
@@ -612,12 +617,13 @@ export function createDemoApi(): Api {
     },
 
     async listAllProfiles() {
-      requireAdmin()
-      return delay([...s.profiles].sort((a, b) => b.created_at.localeCompare(a.created_at)))
+      const m = requireApprover()
+      return delay([...s.profiles].filter((p) => m.role === 'admin' || p.status === 'pending' || p.id === m.id).sort((a, b) => b.created_at.localeCompare(a.created_at)))
     },
     async setMemberStatus(id, status) {
-      requireAdmin()
+      const m = requireApprover()
       const p = s.profiles.find((x) => x.id === id)
+      if (m.role !== 'admin' && p?.status !== 'pending') throw new Error('운영자는 가입 신청만 승인·반려할 수 있습니다.')
       if (p && p.status === 'pending' && status !== 'pending')
         pushNote([p.id], 'signup', status === 'approved' ? '가입이 승인되었습니다' : '가입이 반려되었습니다',
           status === 'approved' ? '해군OCS장교중앙회(사) 동문수첩에 오신 것을 환영합니다.' : '동문회 사무국에 문의해 주세요.', '/')

@@ -66,7 +66,7 @@ export default function App() {
       </>
     )
 
-  const isAdmin = profile.role === 'admin'
+  const isAdmin = profile.role === 'admin' || profile.role === 'operator'
   return (
     <div className="min-h-full">
       <DemoBanner />

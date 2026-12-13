@@ -100,7 +100,7 @@ export default function Directory() {
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-1.5 font-semibold">
                     {m.name}
-                    {m.exec_title ? <Badge>{m.exec_title}</Badge> : m.role === 'admin' && <Badge tone="gold">운영진</Badge>}
+                    {m.exec_title ? <Badge>{m.exec_title}</Badge> : m.role !== 'member' && <Badge tone="gold">운영진</Badge>}
                     {m.id === me.id && <Badge tone="gray">나</Badge>}
                   </p>
                   <p className="truncate text-sm text-slate-500">

@@ -1,5 +1,7 @@
 export type Status = 'pending' | 'approved' | 'rejected'
-export type Role = 'member' | 'admin'
+export type Role = 'member' | 'operator' | 'admin'
+export const ROLE_LABEL: Record<Role, string> = { member: '일반 회원', operator: '운영자', admin: '관리자' }
+export const isApprover = (p: { role: Role } | null | undefined) => p?.role === 'admin' || p?.role === 'operator'
 export type ServiceStatus = 'active' | 'reserve'
 /** 집행부 직책 예시 (목록에 없는 직책도 직접 입력 가능). 순서대로 위에 보여요 */
 export const EXEC_TITLES = ['회장', '수석부회장', '부회장', '사무총장', '사무국장', '감사', '재무국장', '총무국장', '기획국장', '조직국장', '조직1국장', '조직2국장', '홍보국장', '대외협력국장', '이사', '지부장', '기수대표']

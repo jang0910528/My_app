@@ -80,7 +80,7 @@ export default function Me() {
         </label>
         <div className="flex-1">
           <p className="flex items-center gap-1.5 text-lg font-bold">
-            {me.name} {me.exec_title && <Badge>{me.exec_title}</Badge>} {me.role === 'admin' && <Badge tone="gold">관리자</Badge>}
+            {me.name} {me.exec_title && <Badge>{me.exec_title}</Badge>} {me.role !== 'member' && <Badge tone="gold">{me.role === 'admin' ? '관리자' : '운영자'}</Badge>}
           </p>
           <p className="text-sm text-slate-500">해군 OCS {me.cohort}기{(me.rank || me.service_status === 'active') && ` · ${serviceLabel(me)}`}</p>
           <p className="text-xs text-slate-400">
@@ -95,6 +95,7 @@ export default function Me() {
 
       <Card className="divide-y divide-slate-100 p-0">
         {me.role === 'admin' && <MenuLink to="/admin" icon="shield" label="관리자 메뉴" highlight />}
+        {me.role === 'operator' && <MenuLink to="/admin" icon="shield" label="승인 관리 (운영자)" highlight />}
         {me.role === 'admin' && (
           <a href="./admin/" className="flex items-center gap-3 px-4 py-3.5 text-slate-700">
             <span className="text-navy-600"><Icon name="shield" /></span>

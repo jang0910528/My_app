@@ -32,7 +32,7 @@ export default function MembersAdmin({ profiles, onChange }: { profiles: Profile
     downloadCsv(
       `동문명부_${new Date().toISOString().slice(0, 10)}.csv`,
       ['이름', '기수', '집행부 직책', '담당 역할', '복무', '계급', '전역연도', '병과', '지역', '직장', '직책', '휴대폰', '이메일', '상태', '권한', '가입일'],
-      list.map((p) => [p.name, p.cohort, p.exec_title, p.exec_duty, p.service_status === 'active' ? '현역' : '예비역', p.rank, p.discharge_year ?? '', p.branch, p.region, p.company, p.job_title, p.phone, p.email, STATUS_LABEL[p.status], p.role === 'admin' ? '관리자' : '회원', formatDate(p.created_at)]),
+      list.map((p) => [p.name, p.cohort, p.exec_title, p.exec_duty, p.service_status === 'active' ? '현역' : '예비역', p.rank, p.discharge_year ?? '', p.branch, p.region, p.company, p.job_title, p.phone, p.email, STATUS_LABEL[p.status], p.role === 'admin' ? '관리자' : p.role === 'operator' ? '운영자' : '회원', formatDate(p.created_at)]),
     )
   }
 
@@ -81,7 +81,7 @@ export default function MembersAdmin({ profiles, onChange }: { profiles: Profile
               {list.map((p) => (
                 <tr key={p.id} onClick={() => setEditing(p)} className="cursor-pointer hover:bg-navy-50/60">
                   <td className="px-3 py-2.5 font-semibold whitespace-nowrap">
-                    {p.name} {p.role === 'admin' && <Badge tone="gold">관리자</Badge>}
+                    {p.name} {p.role !== 'member' && <Badge tone="gold">{p.role === 'admin' ? '관리자' : '운영자'}</Badge>}
                   </td>
                   <td className="px-3 py-2.5">{p.cohort}</td>
                   <td className="px-3 py-2.5 whitespace-nowrap">{p.exec_title}</td>
@@ -107,7 +107,7 @@ export default function MembersAdmin({ profiles, onChange }: { profiles: Profile
             <button key={p.id} onClick={() => setEditing(p)} className="block w-full px-4 py-3 text-left">
               <p className="flex items-center gap-1.5 font-semibold">
                 {p.name} <span className="text-sm font-normal text-slate-500">{p.cohort}기</span>
-                {p.role === 'admin' && <Badge tone="gold">관리자</Badge>}
+                {p.role !== 'member' && <Badge tone="gold">{p.role === 'admin' ? '관리자' : '운영자'}</Badge>}
                 <span className="ml-auto"><StatusBadge s={p.status} /></span>
               </p>
               <p className="truncate text-xs text-slate-500">{[p.phone, p.company, p.region].filter(Boolean).join(' · ')}</p>
@@ -234,6 +234,7 @@ function EditMember({ member, onClose, onSaved }: { member: Profile; onClose: ()
             <Field label="권한" hint={isMe ? '본인은 바꿀 수 없어요' : undefined}>
               <Select value={f.role} onChange={(v) => set('role', v as Role)} className={isMe ? 'pointer-events-none opacity-60' : ''}>
                 <option value="member">일반 회원</option>
+                <option value="operator">운영자 (가입·비즈니스 승인)</option>
                 <option value="admin">관리자</option>
               </Select>
             </Field>

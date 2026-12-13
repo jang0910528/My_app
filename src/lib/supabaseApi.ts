@@ -267,7 +267,7 @@ export function createSupabaseApi(url: string, key: string): Api {
       return (check(res) ?? []) as Profile[]
     },
     async setMemberStatus(id, status) {
-      check(await sb.from('profiles').update({ status }).eq('id', id))
+      check(await sb.rpc('set_member_status', { p_id: id, p_status: status }))
     },
     async setMemberRole(id, role) {
       check(await sb.from('profiles').update({ role }).eq('id', id))

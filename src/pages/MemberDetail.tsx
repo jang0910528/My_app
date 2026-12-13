@@ -26,15 +26,20 @@ export default function MemberDetail() {
 
   return (
     <Page title="동문 정보" back>
-      <Card className="flex flex-col items-center gap-2 py-6 text-center">
-        <Avatar name={m.name} src={m.avatar} size={96} />
+      <div className="overflow-hidden rounded-2xl bg-white pb-6 text-center shadow-sm ring-1 ring-slate-200/70">
+        <div className="h-24 bg-gradient-to-br from-sea-700 via-sea-600 to-sky-400" />
+        <div className="-mt-16 flex flex-col items-center gap-2 px-4">
+        <div className="rounded-full bg-white p-1 shadow-md">
+          <Avatar name={m.name} src={m.avatar} size={128} />
+        </div>
         <h2 className="mt-1 flex items-center gap-1.5 text-xl font-bold">
-          {m.name} {m.exec_title ? <Badge>{m.exec_title}</Badge> : m.role === 'admin' && <Badge tone="gold">운영진</Badge>}
+          {m.name} {m.exec_title ? <Badge>{m.exec_title}</Badge> : m.role !== 'member' && <Badge tone="gold">운영진</Badge>}
         </h2>
         <p className="text-sm text-slate-500">해군 OCS {m.cohort}기{m.branch && ` · ${m.branch}`}</p>
         <Badge tone={active ? 'navy' : 'gray'}>{serviceLabel(m)}</Badge>
         {m.bio && <p className="mt-2 text-sm whitespace-pre-line text-slate-700">{m.bio}</p>}
-      </Card>
+        </div>
+      </div>
 
       <div className="grid grid-cols-4 gap-2">
         <Action href={m.phone ? telHref(m.phone) : undefined} icon="phone" label="전화" />

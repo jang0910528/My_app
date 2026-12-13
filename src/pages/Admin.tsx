@@ -4,7 +4,7 @@ import { api } from '../lib/api'
 import { useMe } from '../lib/auth'
 import { downloadCsv } from '../lib/csv'
 import { formatDate, won } from '../lib/format'
-import { EXEC_TITLES, type Business, type Dues, type Profile } from '../lib/types'
+import { EXEC_TITLES, ROLE_LABEL, type Business, type Dues, type Profile } from '../lib/types'
 import { Logo, STATUS_LABEL } from './Business'
 import { BroadcastForm } from './Notifications'
 import { Link } from 'react-router-dom'
@@ -22,14 +22,18 @@ const TABS: { value: Tab; label: string }[] = [
 ]
 
 export default function Admin() {
+  const me = useMe()
+  const operator = me.role === 'operator'
+  const tabs = operator ? TABS.filter((t) => t.value === 'approve' || t.value === 'business') : TABS
   const [tab, setTab] = useState<Tab>('approve')
   const { data: profiles, error, reload } = useLoad(() => api.listAllProfiles())
   const pending = (profiles ?? []).filter((p) => p.status === 'pending')
 
   return (
-    <Page title="관리자" back>
+    <Page title={operator ? '승인 관리' : '관리자'} back>
+      {operator && <p className="px-1 text-xs text-slate-500">운영자는 가입 신청과 동문 비즈니스 등록을 승인·반려할 수 있어요.</p>}
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <button
             key={t.value}
             onClick={() => setTab(t.value)}
@@ -90,6 +94,7 @@ export function Members({ profiles, onChange }: { profiles: Profile[]; onChange:
   return (
     <>
       <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="이름, 기수, 이메일 검색" />
+      <p className="px-1 text-xs text-slate-500"><b>운영자</b>는 가입 신청·비즈니스 등록 승인만 할 수 있고, <b>관리자</b>는 모든 관리 기능을 쓸 수 있어요. 오른쪽 "관리 ▾"에서 지정하세요.</p>
       <p className="px-1 text-xs text-slate-500">
         승인 {profiles.filter((p) => p.status === 'approved').length}명 · 거절 {profiles.filter((p) => p.status === 'rejected').length}명
       </p>
@@ -99,7 +104,7 @@ export function Members({ profiles, onChange }: { profiles: Profile[]; onChange:
             <div className="min-w-0 flex-1">
               <p className="flex items-center gap-1.5 font-semibold">
                 {p.name} <span className="text-sm font-normal text-slate-500">{p.cohort}기</span>
-                {p.role === 'admin' && <Badge tone="gold">관리자</Badge>}
+                {p.role !== 'member' && <Badge tone="gold">{ROLE_LABEL[p.role]}</Badge>}
                 {p.status === 'rejected' && <Badge tone="red">거절됨</Badge>}
               </p>
               <p className="truncate text-xs text-slate-500">{p.email}</p>
@@ -109,13 +114,15 @@ export function Members({ profiles, onChange }: { profiles: Profile[]; onChange:
                 value=""
                 className="w-28 py-1.5 text-xs"
                 onChange={async (v) => {
-                  if (v === 'admin' || v === 'member') await api.setMemberRole(p.id, v)
+                  if (v === 'admin' || v === 'member' || v === 'operator') await api.setMemberRole(p.id, v)
                   if (v === 'approved' || v === 'rejected') await api.setMemberStatus(p.id, v)
                   onChange()
                 }}
               >
                 <option value="">관리 ▾</option>
-                {p.role === 'member' ? <option value="admin">관리자 지정</option> : <option value="member">관리자 해제</option>}
+                {p.role !== 'operator' && <option value="operator">운영자(승인권한) 지정</option>}
+                {p.role !== 'admin' && <option value="admin">관리자 지정</option>}
+                {p.role !== 'member' && <option value="member">일반 회원으로</option>}
                 {p.status === 'approved' ? <option value="rejected">이용 정지</option> : <option value="approved">승인으로 변경</option>}
               </Select>
             )}
