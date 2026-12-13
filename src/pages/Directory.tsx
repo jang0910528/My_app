@@ -1,0 +1,112 @@
+import { useMemo, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { Avatar, Badge, Card, Empty, ErrorText, Icon, Input, Loading, Page, Select, useLoad } from '../components/ui'
+import { api } from '../lib/api'
+import { useMe } from '../lib/auth'
+
+export default function Directory() {
+  const me = useMe()
+  const [params, setParams] = useSearchParams()
+  const [q, setQ] = useState(params.get('q') ?? '')
+  const [cohort, setCohort] = useState('')
+  const [region, setRegion] = useState('')
+  const [branch, setBranch] = useState('')
+  const { data, error } = useLoad(() => api.listDirectory())
+
+  const options = useMemo(() => {
+    const list = data ?? []
+    const uniq = (xs: (string | number | null)[]) => [...new Set(xs.filter((x) => x !== null && x !== ''))]
+    return {
+      cohorts: (uniq(list.map((m) => m.cohort)) as number[]).sort((a, b) => a - b),
+      regions: (uniq(list.map((m) => m.region)) as string[]).sort(),
+      branches: (uniq(list.map((m) => m.branch)) as string[]).sort(),
+    }
+  }, [data])
+
+  const filtered = useMemo(() => {
+    const words = q.trim().toLowerCase().replace(/기/g, '').split(/\s+/).filter(Boolean)
+    return (data ?? []).filter((m) => {
+      if (cohort && String(m.cohort) !== cohort) return false
+      if (region && m.region !== region) return false
+      if (branch && m.branch !== branch) return false
+      const hay = `${m.name} ${m.cohort ?? ''} ${m.company} ${m.job_title} ${m.region} ${m.branch}`.toLowerCase()
+      return words.every((w) => hay.includes(w))
+    })
+  }, [data, q, cohort, region, branch])
+
+  const groups = useMemo(() => {
+    const map = new Map<string, typeof filtered>()
+    for (const m of filtered) {
+      const k = m.cohort ? `${m.cohort}기` : '기수 미입력'
+      map.set(k, [...(map.get(k) ?? []), m])
+    }
+    return [...map.entries()]
+  }, [filtered])
+
+  return (
+    <Page title="동문 찾기">
+      <div className="space-y-2">
+        <div className="relative">
+          <span className="absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-400"><Icon name="search" size={20} /></span>
+          <Input
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value)
+              setParams(e.target.value ? { q: e.target.value } : {}, { replace: true })
+            }}
+            placeholder="이름, 기수, 직장, 지역"
+            className="pl-11"
+          />
+        </div>
+        <div className="grid grid-cols-3 gap-2">
+          <Select value={cohort} onChange={setCohort} className="text-sm">
+            <option value="">전체 기수</option>
+            {options.cohorts.map((c) => <option key={c} value={c}>{c}기</option>)}
+          </Select>
+          <Select value={region} onChange={setRegion} className="text-sm">
+            <option value="">전체 지역</option>
+            {options.regions.map((r) => <option key={r}>{r}</option>)}
+          </Select>
+          <Select value={branch} onChange={setBranch} className="text-sm">
+            <option value="">전체 병과</option>
+            {options.branches.map((b) => <option key={b}>{b}</option>)}
+          </Select>
+        </div>
+        {me.cohort && !cohort && (
+          <button onClick={() => setCohort(String(me.cohort))} className="text-xs font-semibold text-navy-600">
+            내 동기({me.cohort}기)만 보기
+          </button>
+        )}
+      </div>
+
+      <ErrorText>{error}</ErrorText>
+      {!data && !error && <Loading />}
+      {data && <p className="text-xs text-slate-500">{filtered.length}명</p>}
+      {data && filtered.length === 0 && <Empty>조건에 맞는 동문이 없습니다.</Empty>}
+
+      {groups.map(([label, members]) => (
+        <section key={label}>
+          <h2 className="mb-2 px-1 text-sm font-bold text-slate-500">{label}</h2>
+          <Card className="divide-y divide-slate-100 p-0">
+            {members.map((m) => (
+              <Link key={m.id} to={`/members/${m.id}`} className="flex items-center gap-3 px-4 py-3">
+                <Avatar name={m.name} />
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-center gap-1.5 font-semibold">
+                    {m.name}
+                    {m.role === 'admin' && <Badge tone="gold">운영진</Badge>}
+                    {m.id === me.id && <Badge tone="gray">나</Badge>}
+                  </p>
+                  <p className="truncate text-sm text-slate-500">
+                    {[m.branch, m.company && `${m.company}${m.job_title ? ' ' + m.job_title : ''}`, m.region].filter(Boolean).join(' · ')}
+                  </p>
+                </div>
+                <span className="text-slate-300"><Icon name="chevron" size={18} /></span>
+              </Link>
+            ))}
+          </Card>
+        </section>
+      ))}
+    </Page>
+  )
+}

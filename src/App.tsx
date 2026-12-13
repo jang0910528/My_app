@@ -1,0 +1,92 @@
+import { NavLink, Navigate, Route, Routes } from 'react-router-dom'
+import { Icon, Loading } from './components/ui'
+import { api } from './lib/api'
+import { useAuth } from './lib/auth'
+import Admin from './pages/Admin'
+import Board from './pages/Board'
+import Chats from './pages/Chats'
+import Directory from './pages/Directory'
+import DuesPage from './pages/Dues'
+import Events from './pages/Events'
+import Home from './pages/Home'
+import Login from './pages/Login'
+import Me from './pages/Me'
+import MemberDetail from './pages/MemberDetail'
+import Pending from './pages/Pending'
+import PostDetail from './pages/PostDetail'
+import PostNew from './pages/PostNew'
+
+const tabs = [
+  { to: '/', label: '홈', icon: 'home' as const, end: true },
+  { to: '/members', label: '동문찾기', icon: 'users' as const },
+  { to: '/board', label: '게시판', icon: 'board' as const },
+  { to: '/events', label: '행사', icon: 'calendar' as const },
+  { to: '/me', label: '내 정보', icon: 'user' as const },
+]
+
+function DemoBanner() {
+  if (api.mode !== 'demo') return null
+  return (
+    <div className="bg-gold-400 px-4 py-1.5 text-center text-xs font-semibold text-navy-900">
+      체험 모드 · 예시 데이터이며 이 기기에만 저장됩니다
+    </div>
+  )
+}
+
+export default function App() {
+  const { profile, loading } = useAuth()
+
+  if (loading) return <Loading />
+  if (!profile)
+    return (
+      <>
+        <DemoBanner />
+        <Login />
+      </>
+    )
+  if (profile.status !== 'approved')
+    return (
+      <>
+        <DemoBanner />
+        <Pending />
+      </>
+    )
+
+  const isAdmin = profile.role === 'admin'
+  return (
+    <div className="min-h-full">
+      <DemoBanner />
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/members" element={<Directory />} />
+        <Route path="/members/:id" element={<MemberDetail />} />
+        <Route path="/board" element={<Board />} />
+        <Route path="/board/new" element={<PostNew />} />
+        <Route path="/board/:id" element={<PostDetail />} />
+        <Route path="/events" element={<Events />} />
+        <Route path="/chats" element={<Chats />} />
+        <Route path="/dues" element={<DuesPage />} />
+        <Route path="/me" element={<Me />} />
+        <Route path="/admin" element={isAdmin ? <Admin /> : <Navigate to="/" replace />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+      <nav className="pb-safe fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-2xl">
+          {tabs.map((t) => (
+            <NavLink
+              key={t.to}
+              to={t.to}
+              end={t.end}
+              className={({ isActive }) =>
+                `flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] font-semibold ${isActive ? 'text-navy-900' : 'text-slate-400'}`
+              }
+            >
+              <Icon name={t.icon} />
+              {t.label}
+            </NavLink>
+          ))}
+        </div>
+      </nav>
+    </div>
+  )
+}

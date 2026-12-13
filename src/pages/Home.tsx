@@ -1,0 +1,122 @@
+import { Link, useNavigate } from 'react-router-dom'
+import { Badge, Card, Icon, Input, useLoad } from '../components/ui'
+import { api } from '../lib/api'
+import { useMe } from '../lib/auth'
+import { dday, formatDate, formatDateTime } from '../lib/format'
+
+export default function Home() {
+  const me = useMe()
+  const nav = useNavigate()
+  const { data } = useLoad(async () => {
+    const [notices, family, events, chats, members] = await Promise.all([
+      api.listPosts('notice'),
+      api.listPosts('family'),
+      api.listEvents(),
+      api.listCohortChats(),
+      api.listDirectory(),
+    ])
+    return { notices, family, events, chats, members }
+  })
+
+  const upcoming = (data?.events ?? []).filter((e) => new Date(e.starts_at) >= new Date(new Date().toDateString())).slice(0, 2)
+  const myChat = data?.chats.find((c) => c.cohort === me.cohort)
+  const sameCohort = (data?.members ?? []).filter((m) => m.cohort === me.cohort).length
+
+  return (
+    <div className="mx-auto max-w-2xl">
+      <header className="pt-safe bg-navy-900 text-white">
+        <div className="px-5 pt-6 pb-16">
+        <p className="text-sm text-navy-100">해군 OCS 동문수첩</p>
+        <h1 className="mt-1 text-2xl font-extrabold">
+          {me.name} 동문님, 안녕하세요
+        </h1>
+        <p className="mt-1 text-sm text-navy-100">
+          {me.cohort}기 · 등록 동문 {data?.members.length ?? '–'}명 · 동기 {sameCohort}명
+        </p>
+        </div>
+      </header>
+
+      <main className="-mt-10 space-y-4 px-4 pb-28">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            const q = new FormData(e.currentTarget).get('q')
+            nav(`/members?q=${encodeURIComponent(String(q ?? ''))}`)
+          }}
+          className="relative"
+        >
+          <span className="absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-400"><Icon name="search" size={20} /></span>
+          <Input name="q" placeholder="이름, 기수, 직장, 지역으로 동문 찾기" className="py-3.5 pl-11 shadow-md" />
+        </form>
+
+        <div className="grid grid-cols-4 gap-2">
+          {[
+            { to: '/members', icon: 'users' as const, label: '동문찾기' },
+            { to: '/chats', icon: 'chat' as const, label: '기수 단톡방' },
+            { to: '/events', icon: 'calendar' as const, label: '행사 일정' },
+            { to: '/dues', icon: 'won' as const, label: '회비' },
+          ].map((q) => (
+            <Link key={q.to} to={q.to} className="flex flex-col items-center gap-1.5 rounded-2xl bg-white py-3 text-xs font-semibold text-slate-700 shadow-sm ring-1 ring-slate-200/70">
+              <span className="text-navy-600"><Icon name={q.icon} size={24} /></span>
+              {q.label}
+            </Link>
+          ))}
+        </div>
+
+        {myChat && (
+          <a href={myChat.url} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-2xl bg-[#FEE500] p-4 font-semibold text-[#191919] shadow-sm">
+            <Icon name="chat" />
+            <span className="flex-1">{me.cohort}기 동기 단톡방 바로가기</span>
+            <Icon name="chevron" size={18} />
+          </a>
+        )}
+
+        <Section title="공지사항" to="/board?tab=notice">
+          {(data?.notices ?? []).slice(0, 3).map((p) => (
+            <Link key={p.id} to={`/board/${p.id}`} className="flex items-center gap-2 py-2.5">
+              {p.pinned && <Badge tone="gold">필독</Badge>}
+              <span className="flex-1 truncate text-[15px]">{p.title}</span>
+              <span className="text-xs text-slate-400">{formatDate(p.created_at)}</span>
+            </Link>
+          ))}
+          {data && data.notices.length === 0 && <p className="py-3 text-sm text-slate-500">등록된 공지가 없습니다.</p>}
+        </Section>
+
+        <Section title="다가오는 행사" to="/events">
+          {upcoming.map((e) => (
+            <Link key={e.id} to="/events" className="flex items-center gap-3 py-2.5">
+              <Badge tone="navy">{dday(e.starts_at)}</Badge>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[15px] font-medium">{e.title}</p>
+                <p className="text-xs text-slate-500">{formatDateTime(e.starts_at)} · {e.location}</p>
+              </div>
+            </Link>
+          ))}
+          {data && upcoming.length === 0 && <p className="py-3 text-sm text-slate-500">예정된 행사가 없습니다.</p>}
+        </Section>
+
+        <Section title="경조사" to="/board?tab=family">
+          {(data?.family ?? []).slice(0, 3).map((p) => (
+            <Link key={p.id} to={`/board/${p.id}`} className="flex items-center gap-2 py-2.5">
+              <span className="flex-1 truncate text-[15px]">{p.title}</span>
+              <span className="text-xs text-slate-400">{formatDate(p.created_at)}</span>
+            </Link>
+          ))}
+          {data && data.family.length === 0 && <p className="py-3 text-sm text-slate-500">등록된 경조사가 없습니다.</p>}
+        </Section>
+      </main>
+    </div>
+  )
+}
+
+function Section({ title, to, children }: { title: string; to: string; children: React.ReactNode }) {
+  return (
+    <Card>
+      <div className="mb-1 flex items-center justify-between">
+        <h2 className="font-bold">{title}</h2>
+        <Link to={to} className="text-xs font-semibold text-slate-500">전체보기</Link>
+      </div>
+      <div className="divide-y divide-slate-100">{children}</div>
+    </Card>
+  )
+}
