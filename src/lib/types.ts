@@ -123,7 +123,31 @@ export interface Newsletter {
   file_name: string
   mime: string
   size: number
+  /** 링크로 등록한 소식지 주소 (파일이면 '') */
+  link_url: string
+  /** 썸네일: 외부 이미지 주소 또는 보관함 경로 */
+  thumb: string
+  /** 화면에 쓸 썸네일 주소 (목록을 불러올 때 채움) */
+  thumb_url?: string
   created_at: string
+}
+
+export interface NewsletterInput {
+  title: string
+  issue: string
+  file?: File | null
+  link?: string
+  /** 썸네일 이미지 (직접 만든 것) */
+  cover?: Blob | null
+  /** cover 가 없을 때 쓸 외부 썸네일 주소 */
+  coverUrl?: string
+}
+
+export interface LinkPreview {
+  title: string
+  image: string
+  imageData?: string
+  imageType?: string
 }
 
 export type NewsCategory = 'military' | 'ocs' | 'org'
@@ -244,7 +268,9 @@ export interface Api {
   deleteChatRoom(id: string): Promise<void>
   // 소식지 · 뉴스
   listNewsletters(): Promise<Newsletter[]>
-  uploadNewsletter(file: File, title: string, issue: string): Promise<void>
+  addNewsletter(n: NewsletterInput): Promise<void>
+  /** 관리자·운영자: 링크의 제목·대표 이미지 가져오기 */
+  linkPreview(url: string): Promise<LinkPreview>
   deleteNewsletter(n: Newsletter): Promise<void>
   newsletterUrl(n: Newsletter): Promise<string>
   listNews(category: NewsCategory, limit?: number): Promise<NewsItem[]>

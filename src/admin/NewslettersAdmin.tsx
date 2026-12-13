@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Card, Empty, useLoad } from '../components/ui'
 import { api } from '../lib/api'
 import { formatDate } from '../lib/format'
-import { fileSize, issueLabel, openNewsletter, UploadNewsletter } from '../pages/Newsletters'
+import { issueLabel, newsletterKind, NewsletterThumb, openNewsletter, UploadNewsletter } from '../pages/Newsletters'
 
 export default function NewslettersAdmin() {
   const { data, reload } = useLoad(() => api.listNewsletters())
@@ -15,9 +15,10 @@ export default function NewslettersAdmin() {
         <Card className="divide-y divide-slate-100 p-0">
           {data.map((n) => (
             <div key={n.id} className="flex items-center gap-3 px-4 py-3">
+              <NewsletterThumb n={n} className="h-14 w-11 shrink-0 rounded-md ring-1 ring-slate-200" />
               <div className="min-w-0 flex-1">
                 <p className="font-semibold">{n.issue ? issueLabel(n.issue) : '-'} · {n.title}</p>
-                <p className="truncate text-xs text-slate-500">{n.file_name} · {fileSize(n.size)} · {formatDate(n.created_at)} 등록</p>
+                <p className="truncate text-xs text-slate-500">{newsletterKind(n)} · {formatDate(n.created_at)} 등록</p>
               </div>
               <button onClick={() => openNewsletter(n)} className="text-xs font-semibold text-navy-600">열기</button>
               {confirming === n.id ? (

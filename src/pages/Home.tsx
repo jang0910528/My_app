@@ -1,5 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { Badge, Card, Icon, Input, useLoad } from '../components/ui'
+import { NewsletterThumb } from './Newsletters'
 import { api } from '../lib/api'
 import { useMe } from '../lib/auth'
 import { dday, formatDate, formatDateTime } from '../lib/format'
@@ -90,7 +91,7 @@ export default function Home() {
 
         {data && data.letters.length > 0 && (
           <Link to="/newsletters" className="flex items-center gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
-            <span className="text-navy-600"><Icon name="book" size={26} /></span>
+            <NewsletterThumb n={data.letters[0]} className="h-16 w-12 shrink-0 rounded-lg ring-1 ring-slate-200" />
             <span className="min-w-0 flex-1">
               <span className="block text-xs font-bold text-gold-500">최신 소식지</span>
               <span className="block truncate font-semibold">{data.letters[0].title}</span>

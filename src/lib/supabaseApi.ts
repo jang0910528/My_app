@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { Api, AppNotification, Business, ChatRoom, Dues, Newsletter, NewsItem, Profile, Settings } from './types'
+import type { Api, AppNotification, Business, ChatRoom, Dues, LinkPreview, Newsletter, NewsItem, Profile, Settings } from './types'
 import { sortChats } from './types'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -156,19 +156,49 @@ export function createSupabaseApi(url: string, key: string): Api {
 
     async listNewsletters() {
       const res = await sb.from('newsletters').select('*').order('issue', { ascending: false }).order('created_at', { ascending: false })
-      return (check(res) ?? []) as Newsletter[]
+      const list = (check(res) ?? []) as Newsletter[]
+      const stored = list.filter((n) => n.thumb && !/^https?:/.test(n.thumb)).map((n) => n.thumb)
+      const signed = new Map<string, string>()
+      if (stored.length) {
+        const r = await sb.storage.from('newsletters').createSignedUrls(stored, 3600)
+        for (const x of r.data ?? []) if (x.path && x.signedUrl) signed.set(x.path, x.signedUrl)
+      }
+      return list.map((n) => ({ ...n, thumb_url: !n.thumb ? '' : /^https?:/.test(n.thumb) ? n.thumb : signed.get(n.thumb) ?? '' }))
     },
-    async uploadNewsletter(file, title, issue) {
-      const ext = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '')
-      const path = `${issue || 'etc'}/${crypto.randomUUID()}.${ext}`
-      check(await sb.storage.from('newsletters').upload(path, file, { contentType: file.type || undefined }))
-      check(await sb.from('newsletters').insert({ title, issue, file_path: path, file_name: file.name, mime: file.type, size: file.size }))
+    async addNewsletter({ title, issue, file, link, cover, coverUrl }) {
+      let path = ''
+      if (file) {
+        const ext = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '')
+        path = `${issue || 'etc'}/${crypto.randomUUID()}.${ext}`
+        check(await sb.storage.from('newsletters').upload(path, file, { contentType: file.type || undefined }))
+      }
+      let thumb = ''
+      if (cover) {
+        const tp = `thumbs/${crypto.randomUUID()}.jpg`
+        const r = await sb.storage.from('newsletters').upload(tp, cover, { contentType: cover.type || 'image/jpeg' })
+        if (!r.error) thumb = tp
+      }
+      if (!thumb && coverUrl) thumb = coverUrl
+      check(await sb.from('newsletters').insert({
+        title, issue, file_path: path, file_name: file?.name ?? '', mime: file?.type ?? 'link', size: file?.size ?? 0, link_url: link ?? '', thumb,
+      }))
+    },
+    async linkPreview(url) {
+      const { data, error } = await sb.functions.invoke('link-preview', { body: { url } })
+      if (error) {
+        let msg = '링크 정보를 가져오지 못했어요.'
+        try { msg = (await (error as { context?: Response }).context?.json())?.error ?? msg } catch { /* 기본 문구 */ }
+        throw new Error(msg)
+      }
+      return data as LinkPreview
     },
     async deleteNewsletter(n) {
-      await sb.storage.from('newsletters').remove([n.file_path])
+      const files = [n.file_path, n.thumb && !/^https?:/.test(n.thumb) ? n.thumb : ''].filter(Boolean)
+      if (files.length) await sb.storage.from('newsletters').remove(files)
       check(await sb.from('newsletters').delete().eq('id', n.id))
     },
     async newsletterUrl(n) {
+      if (n.link_url) return n.link_url
       const res = check(await sb.storage.from('newsletters').createSignedUrl(n.file_path, 3600))
       return res?.signedUrl as string
     },

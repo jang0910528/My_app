@@ -550,12 +550,17 @@ export function createDemoApi(): Api {
       requireMe()
       return delay([...s.newsletters].sort((a, b) => b.issue.localeCompare(a.issue) || b.created_at.localeCompare(a.created_at)))
     },
-    async uploadNewsletter(file, title, issue) {
+    async addNewsletter({ title, issue, file, link, cover, coverUrl }) {
       requireApprover()
       const id = uuid()
-      demoFiles.set(id, URL.createObjectURL(file))
-      s.newsletters.push({ id, title, issue, file_path: id, file_name: file.name, mime: file.type, size: file.size, created_at: new Date().toISOString() })
+      if (file) demoFiles.set(id, URL.createObjectURL(file))
+      const thumb_url = cover ? URL.createObjectURL(cover) : coverUrl ?? ''
+      s.newsletters.push({ id, title, issue, file_path: file ? id : '', file_name: file?.name ?? '', mime: file?.type ?? 'link', size: file?.size ?? 0, link_url: link ?? '', thumb: thumb_url, thumb_url, created_at: new Date().toISOString() })
       commit()
+    },
+    async linkPreview(url) {
+      requireApprover()
+      return delay({ title: `체험용 미리보기 (${new URL(url).hostname})`, image: '' })
     },
     async deleteNewsletter(n) {
       requireApprover()
@@ -563,6 +568,7 @@ export function createDemoApi(): Api {
       commit()
     },
     async newsletterUrl(n) {
+      if (n.link_url) return n.link_url
       const u = demoFiles.get(n.file_path)
       if (!u) throw new Error('체험 모드에서는 올린 파일이 새로고침하면 사라집니다.')
       return u
