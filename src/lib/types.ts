@@ -245,6 +245,12 @@ export interface Api {
   signUp(input: SignUpInput): Promise<void>
   signInWithKakao(): Promise<void>
   resetPassword(email: string): Promise<void>
+  /** 비밀번호 재설정 링크로 들어왔거나 임시 비밀번호로 로그인해서, 새 비밀번호를 정해야 하는지 */
+  mustSetPassword(): Promise<boolean>
+  /** 비밀번호 변경. current 를 주면 지금 비밀번호부터 확인 */
+  changePassword(next: string, current?: string): Promise<void>
+  /** 관리자: 회원에게 임시 비밀번호 발급 (발급한 비밀번호를 돌려줌) */
+  adminResetPassword(memberId: string): Promise<string>
   signOut(): Promise<void>
   updateMyProfile(patch: ProfileUpdate): Promise<void>
   /** 회원 탈퇴: 계정과 개인정보 삭제 */

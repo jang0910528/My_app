@@ -14,7 +14,12 @@ export default function Login() {
   const [phone, setPhone] = useState('')
   const [consent, setConsent] = useState<ConsentState>({ required: false, share: false, optional: false })
   const [showPolicy, setShowPolicy] = useState(false)
-  const [error, setError] = useState('')
+  // 만료된 재설정 링크로 들어온 경우 안내
+  const [error, setError] = useState(() => {
+    const m = sessionStorage.getItem('ocs-auth-error') ?? ''
+    sessionStorage.removeItem('ocs-auth-error')
+    return m
+  })
   const [info, setInfo] = useState('')
   const [busy, setBusy] = useState(false)
 
@@ -32,7 +37,7 @@ export default function Login() {
         if (api.mode === 'supabase') setInfo('가입 신청이 접수되었습니다. 이메일로 받은 인증 링크를 눌러 주세요.')
       } else {
         await api.resetPassword(email.trim())
-        setInfo('비밀번호 재설정 링크를 이메일로 보냈습니다.')
+        setInfo('비밀번호 재설정 링크를 이메일로 보냈어요. 메일의 링크를 누르면 새 비밀번호를 정하는 화면이 열려요. 메일이 안 보이면 스팸함도 확인해 주세요.')
       }
     } catch (err) {
       setError((err as Error).message)
@@ -75,7 +80,15 @@ export default function Login() {
               ]}
             />
           )}
-          {mode === 'reset' && <h2 className="text-lg font-bold">비밀번호 재설정</h2>}
+          {mode === 'reset' && (
+            <>
+              <h2 className="text-lg font-bold">비밀번호 찾기</h2>
+              <p className="text-sm leading-relaxed text-slate-600">가입할 때 쓴 <b>이메일</b>을 넣으면 비밀번호를 다시 정하는 링크를 보내 드려요.</p>
+              <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-600">
+                메일이 오지 않거나 이메일이 기억나지 않으면 <b>중앙회 관리자</b>에게 연락해 <b>임시 비밀번호</b>를 받으세요. 임시 비밀번호로 로그인하면 바로 새 비밀번호를 정할 수 있어요.
+              </p>
+            </>
+          )}
 
           <form onSubmit={submit} className="space-y-3">
             {mode === 'signup' && (

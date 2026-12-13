@@ -404,6 +404,17 @@ export function createDemoApi(): Api {
     async resetPassword() {
       throw new Error('체험 모드에서는 비밀번호 재설정을 쓸 수 없습니다. 비밀번호는 demo1234 입니다.')
     },
+    async mustSetPassword() {
+      return false
+    },
+    async changePassword() {
+      requireMe()
+      await delay(null)
+    },
+    async adminResetPassword() {
+      requireAdmin()
+      return delay('demo' + Math.floor(1000 + Math.random() * 9000))
+    },
     async signOut() {
       s.currentUserId = null
       commit()

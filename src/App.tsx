@@ -23,6 +23,7 @@ import Executives from './pages/Executives'
 import Newsletters from './pages/Newsletters'
 import MemberDetail from './pages/MemberDetail'
 import Pending from './pages/Pending'
+import { SetPasswordScreen } from './pages/Password'
 import PostDetail from './pages/PostDetail'
 import PostNew from './pages/PostNew'
 
@@ -74,7 +75,7 @@ function TypingWatcher() {
 }
 
 export default function App() {
-  const { profile, loading } = useAuth()
+  const { profile, loading, mustSetPassword } = useAuth()
 
   if (loading) return <Loading />
   if (!profile)
@@ -82,6 +83,13 @@ export default function App() {
       <>
         <DemoBanner />
         <Login />
+      </>
+    )
+  if (mustSetPassword)
+    return (
+      <>
+        <DemoBanner />
+        <SetPasswordScreen />
       </>
     )
   if (!profile.privacy_agreed_at)

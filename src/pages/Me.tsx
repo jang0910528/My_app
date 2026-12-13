@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ChangePasswordCard } from './Password'
 import { Link } from 'react-router-dom'
 import { Avatar, Badge, Button, Card, ErrorText, Field, Icon, Input, Page, Select, Textarea, Toggle } from '../components/ui'
 import { api } from '../lib/api'
@@ -218,6 +219,8 @@ export default function Me() {
         {msg && <p className="text-sm font-semibold text-emerald-700">{msg}</p>}
         <Button onClick={save} className="w-full py-3">저장하기</Button>
       </Card>
+
+      {api.mode === 'supabase' && <ChangePasswordCard />}
 
       <Card className="divide-y divide-slate-100 p-0">
         <button onClick={() => api.signOut()} className="flex w-full items-center gap-3 px-4 py-3.5 text-left text-slate-700">

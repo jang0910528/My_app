@@ -6,6 +6,8 @@ interface AuthState {
   profile: Profile | null
   loading: boolean
   refresh: () => Promise<void>
+  /** 새 비밀번호를 정해야 함 (재설정 링크·임시 비밀번호) */
+  mustSetPassword?: boolean
 }
 
 /** 마지막 사용 후 이 시간이 지나면 다시 로그인해야 합니다 */
@@ -40,10 +42,14 @@ const Ctx = createContext<AuthState>({ profile: null, loading: true, refresh: as
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null)
   const [loading, setLoading] = useState(true)
+  const [mustSetPassword, setMustSetPassword] = useState(false)
 
   const refresh = useCallback(async () => {
     try {
       const p = await api.getMyProfile()
+      const must = p ? await api.mustSetPassword() : false
+      setMustSetPassword(must)
+      if (must) markActive() // 재설정 링크로 막 들어온 경우 자동 로그아웃하지 않음
       const last = readActive()
       // 로그인 상태가 남아 있어도 마지막 사용 후 SESSION_HOURS 가 지났으면 자동 로그아웃
       if (p && last && Date.now() - last > SESSION_HOURS * 3600e3) {
@@ -93,7 +99,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [profile, refresh])
 
-  return <Ctx.Provider value={{ profile, loading, refresh }}>{children}</Ctx.Provider>
+  return <Ctx.Provider value={{ profile, loading, refresh, mustSetPassword }}>{children}</Ctx.Provider>
 }
 
 export const useAuth = () => useContext(Ctx)

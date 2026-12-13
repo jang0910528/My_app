@@ -86,6 +86,8 @@ export function Approve({ pending, onChange }: { pending: Profile[]; onChange: (
 export function Members({ profiles, onChange }: { profiles: Profile[]; onChange: () => void }) {
   const me = useMe()
   const [q, setQ] = useState('')
+  const [temp, setTemp] = useState<{ name: string; password: string } | null>(null)
+  const [tempError, setTempError] = useState('')
   const list = profiles
     .filter((p) => p.status !== 'pending')
     .filter((p) => `${p.name} ${p.cohort} ${p.email}`.includes(q.trim()))
@@ -93,6 +95,20 @@ export function Members({ profiles, onChange }: { profiles: Profile[]; onChange:
 
   return (
     <>
+      {temp && (
+        <Card className="space-y-2 ring-2 ring-gold-400">
+          <p className="text-sm"><b>{temp.name}</b> 님 임시 비밀번호</p>
+          <p className="rounded-xl bg-slate-50 py-3 text-center font-mono text-2xl font-bold tracking-widest text-navy-900 select-all">{temp.password}</p>
+          <p className="text-xs leading-relaxed text-slate-500">
+            본인에게 전화나 문자로 직접 알려 주세요. 이 화면을 닫으면 다시 볼 수 없어요. 회원이 이 비밀번호로 로그인하면 바로 새 비밀번호를 정하는 화면이 나와요.
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="secondary" onClick={() => navigator.clipboard?.writeText(temp.password)}>복사</Button>
+            <Button variant="ghost" onClick={() => setTemp(null)}>닫기</Button>
+          </div>
+        </Card>
+      )}
+      <ErrorText>{tempError}</ErrorText>
       <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="이름, 기수, 이메일 검색" />
       <p className="px-1 text-xs text-slate-500"><b>운영자</b>는 가입 신청·비즈니스 등록 승인만 할 수 있고, <b>관리자</b>는 모든 관리 기능을 쓸 수 있어요. 오른쪽 "관리 ▾"에서 지정하세요.</p>
       <p className="px-1 text-xs text-slate-500">
@@ -114,6 +130,17 @@ export function Members({ profiles, onChange }: { profiles: Profile[]; onChange:
                 value=""
                 className="w-28 py-1.5 text-xs"
                 onChange={async (v) => {
+                  if (v === 'temp-password') {
+                    setTempError('')
+                    if (!confirm(`${p.name} 님의 비밀번호를 임시 비밀번호로 바꿀까요?\n지금 비밀번호는 더 이상 쓸 수 없게 돼요.`)) return
+                    try {
+                      setTemp({ name: p.name, password: await api.adminResetPassword(p.id) })
+                      window.scrollTo({ top: 0, behavior: 'smooth' })
+                    } catch (e) {
+                      setTempError((e as Error).message)
+                    }
+                    return
+                  }
                   if (v === 'admin' || v === 'member' || v === 'operator') await api.setMemberRole(p.id, v)
                   if (v === 'approved' || v === 'rejected') await api.setMemberStatus(p.id, v)
                   onChange()
@@ -124,6 +151,7 @@ export function Members({ profiles, onChange }: { profiles: Profile[]; onChange:
                 {p.role !== 'admin' && <option value="admin">관리자 지정</option>}
                 {p.role !== 'member' && <option value="member">일반 회원으로</option>}
                 {p.status === 'approved' ? <option value="rejected">이용 정지</option> : <option value="approved">승인으로 변경</option>}
+                {p.role !== 'admin' && api.mode === 'supabase' && <option value="temp-password">임시 비밀번호 발급</option>}
               </Select>
             )}
           </div>

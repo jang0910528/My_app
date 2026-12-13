@@ -13,12 +13,25 @@ function translateError(msg: string): string {
   if (/already registered/i.test(msg)) return '이미 가입된 이메일입니다.'
   if (/Email not confirmed/i.test(msg)) return '이메일 인증을 먼저 완료해 주세요. 받은편지함을 확인하세요.'
   if (/Password should be at least/i.test(msg)) return '비밀번호는 6자 이상이어야 합니다.'
+  if (/should be different from the old password/i.test(msg)) return '지금 쓰는 비밀번호와 다른 비밀번호를 넣어 주세요.'
+  if (/rate limit/i.test(msg)) return '요청이 너무 많아요. 잠시 후 다시 해 주세요.'
   if (/row-level security/i.test(msg)) return '권한이 없습니다.'
   return msg
 }
 
 export function createSupabaseApi(url: string, key: string): Api {
   const sb: SupabaseClient = createClient(url, key)
+
+  // 비밀번호 재설정 메일의 링크로 들어온 경우 표시 (새 비밀번호 화면을 띄우기 위해)
+  const RECOVERY_KEY = 'ocs-pw-recovery'
+  if (/type=recovery/.test(window.location.hash)) sessionStorage.setItem(RECOVERY_KEY, '1')
+  if (/error_code=otp_expired|error=access_denied/.test(window.location.hash)) {
+    sessionStorage.setItem('ocs-auth-error', '링크가 만료되었거나 이미 사용되었어요. 비밀번호 찾기를 다시 해 주세요.')
+    history.replaceState(null, '', window.location.pathname + window.location.search)
+  }
+  sb.auth.onAuthStateChange((event) => {
+    if (event === 'PASSWORD_RECOVERY') sessionStorage.setItem(RECOVERY_KEY, '1')
+  })
 
   async function uid(): Promise<string> {
     const { data } = await sb.auth.getUser()
@@ -71,11 +84,37 @@ export function createSupabaseApi(url: string, key: string): Api {
     async resetPassword(email) {
       check(
         await sb.auth.resetPasswordForEmail(email, {
-          redirectTo: window.location.origin + window.location.pathname + '#/me',
+          redirectTo: window.location.origin + window.location.pathname,
         }),
       )
     },
+    async mustSetPassword() {
+      if (sessionStorage.getItem(RECOVERY_KEY)) return true
+      const { data } = await sb.auth.getUser()
+      return data.user?.user_metadata?.must_change_password === true
+    },
+    async changePassword(next, current) {
+      if (current !== undefined) {
+        const { data } = await sb.auth.getUser()
+        const email = data.user?.email
+        if (!email) throw new Error('로그인이 필요합니다.')
+        const r = await sb.auth.signInWithPassword({ email, password: current })
+        if (r.error) throw new Error('지금 비밀번호가 맞지 않아요.')
+      }
+      check(await sb.auth.updateUser({ password: next, data: { must_change_password: false } }))
+      sessionStorage.removeItem(RECOVERY_KEY)
+    },
+    async adminResetPassword(memberId) {
+      const { data, error } = await sb.functions.invoke('admin-reset-password', { body: { member_id: memberId } })
+      if (error) {
+        let msg = '임시 비밀번호를 만들지 못했어요.'
+        try { msg = (await (error as { context?: Response }).context?.json())?.error ?? msg } catch { /* 기본 문구 */ }
+        throw new Error(msg)
+      }
+      return (data as { password: string }).password
+    },
     async signOut() {
+      sessionStorage.removeItem(RECOVERY_KEY)
       await sb.auth.signOut()
     },
     async updateMyProfile(patch) {
