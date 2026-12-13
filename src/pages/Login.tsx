@@ -136,11 +136,6 @@ export default function Login() {
             <Button type="submit" disabled={busy} className="w-full py-3 text-base">
               {mode === 'login' ? '로그인' : mode === 'signup' ? '가입 신청하기' : '로그인 링크 받기'}
             </Button>
-            {mode === 'reset' && (
-              <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-600">
-                메일이 오지 않거나(스팸함도 확인해 주세요) 이메일이 기억나지 않으면 <b>중앙회 관리자</b>에게 <b>임시 비밀번호</b>를 요청하세요. 임시 비밀번호로 로그인하면 내 정보에서 새 비밀번호로 바꿀 수 있어요.
-              </p>
-            )}
           </form>
 
           {kakaoEnabled && mode !== 'reset' && (
