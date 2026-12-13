@@ -16,7 +16,7 @@ interface Store {
   currentUserId: string | null
 }
 
-const KEY = 'ocs-alumni-demo-v8'
+const KEY = 'ocs-alumni-demo-v9'
 const memory: { data: string | null } = { data: null }
 
 function load(): string | null {
@@ -184,22 +184,44 @@ function seed(): Store {
       kind: 'branch',
       created_by: 'member',
       creator_name: '이해군',
-      title: '부산 지역 송년 모임',
-      description: '부산·경남 동문 친목 모임',
-      location: '부산 해운대',
-      starts_at: daysFromNow(5, 19),
+      title: '부산·경남 지역모임',
+      description: '부산·경남 지역 동문 친목 모임입니다.',
+      location: '',
+      starts_at: null,
       leader: '이해군 (95기)',
       secretary: '최파도 (110기)',
+    },
+    {
+      id: 'ev2a',
+      parent_id: 'ev2',
+      kind: 'branch',
+      created_by: 'member',
+      creator_name: '이해군',
+      title: '부산 지역 송년 모임',
+      description: '연말 송년회',
+      location: '부산 해운대',
+      starts_at: daysFromNow(5, 19),
     },
     {
       id: 'ev3',
       kind: 'group',
       created_by: 'p3',
       creator_name: '박바다',
+      title: '등산 모임',
+      description: '한 달에 한 번 함께 산에 오릅니다. 가족 동반 환영!',
+      location: '',
+      starts_at: null,
+      leader: '박바다 (102기)',
+    },
+    {
+      id: 'ev3a',
+      parent_id: 'ev3',
+      kind: 'group',
+      created_by: 'p3',
+      creator_name: '박바다',
       title: '신년 산행 (북한산)',
       description: '가족 동반 환영합니다.',
       location: '북한산 우이역 1번 출구',
-      leader: '박바다 (102기)',
       starts_at: daysFromNow(30, 9),
     },
   ]
@@ -207,7 +229,7 @@ function seed(): Store {
     { event_id: 'ev1', member_id: 'p3', member_name: '박바다', attending: true },
     { event_id: 'ev1', member_id: 'p5', member_name: '정파도', attending: true },
     { event_id: 'ev1', member_id: 'p6', member_name: '강등대', attending: false },
-    { event_id: 'ev2', member_id: 'p9', member_name: '오갈매', attending: true },
+    { event_id: 'ev2a', member_id: 'p9', member_name: '오갈매', attending: true },
   ]
   const chats: CohortChat[] = [
     { cohort: 105, url: 'https://open.kakao.com/o/example105', owner_id: 'p3' },
@@ -429,28 +451,48 @@ export function createDemoApi(): Api {
     },
 
     async listEvents() {
-      return delay([...s.events].sort((a, b) => a.starts_at.localeCompare(b.starts_at)))
+      return delay([...s.events].sort((a, b) => (a.starts_at ?? '9').localeCompare(b.starts_at ?? '9')))
     },
     async createEvent(e) {
       const m = requireMe()
-      if (e.kind === 'official' && m.role !== 'admin') throw new Error('공식 행사는 관리자만 등록할 수 있습니다.')
-      s.events.push({ ...e, id: uuid(), created_by: m.id, creator_name: m.name })
+      const parent = e.parent_id ? s.events.find((x) => x.id === e.parent_id) : null
+      if (e.parent_id && (!parent || parent.parent_id || parent.kind === 'official')) throw new Error('일정은 지역모임·별도모임 방 안에서만 만들 수 있습니다.')
+      const kind = parent ? parent.kind : e.kind
+      if (kind === 'official' && m.role !== 'admin') throw new Error('공식 행사는 관리자만 등록할 수 있습니다.')
+      const isRoom = !parent && kind !== 'official'
+      if (!isRoom && !e.starts_at) throw new Error('날짜를 입력해 주세요.')
+      s.events.push({
+        ...e,
+        kind,
+        id: uuid(),
+        parent_id: parent?.id ?? null,
+        starts_at: isRoom ? null : e.starts_at,
+        location: isRoom ? '' : e.location,
+        leader: parent ? '' : e.leader,
+        secretary: parent ? '' : e.secretary,
+        created_by: m.id,
+        creator_name: m.name,
+      })
       commit()
     },
-    async updateEventStaff(id, leader, secretary) {
+    async updateEvent(id, patch) {
       const m = requireMe()
       const ev = s.events.find((e) => e.id === id)
       if (!ev || (m.role !== 'admin' && ev.created_by !== m.id)) throw new Error('만든 사람 또는 관리자만 수정할 수 있습니다.')
-      ev.leader = leader
-      ev.secretary = secretary
+      Object.assign(ev, patch)
+      if (!ev.parent_id && ev.kind !== 'official') {
+        ev.starts_at = null
+        ev.location = ''
+      }
       commit()
     },
     async deleteEvent(id) {
       const m = requireMe()
       const ev = s.events.find((e) => e.id === id)
       if (m.role !== 'admin' && ev?.created_by !== m.id) throw new Error('만든 사람만 삭제할 수 있습니다.')
-      s.events = s.events.filter((e) => e.id !== id)
-      s.rsvps = s.rsvps.filter((r) => r.event_id !== id)
+      const gone = new Set([id, ...s.events.filter((e) => e.parent_id === id).map((e) => e.id)])
+      s.events = s.events.filter((e) => !gone.has(e.id))
+      s.rsvps = s.rsvps.filter((r) => !gone.has(r.event_id))
       commit()
     },
     async listRsvps(eventId) {

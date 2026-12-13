@@ -3,25 +3,28 @@ import { Badge, Button, Card, Empty, ErrorText, Field, Input, Textarea, useLoad 
 import { api } from '../lib/api'
 import { downloadCsv } from '../lib/csv'
 import { dday, formatDateTime } from '../lib/format'
-import type { EventItem, EventKind } from '../lib/types'
+import type { EventKind } from '../lib/types'
 import { KIND_LABEL } from '../pages/Events'
+import { isDated, type DatedEvent } from '../lib/events'
 
 export default function EventsAdmin() {
   const { data, reload } = useLoad(() => api.listEvents())
-  const sorted = [...(data ?? [])].sort((a, b) => b.starts_at.localeCompare(a.starts_at))
+  const all = data ?? []
+  const sorted = all.filter(isDated).sort((a, b) => b.starts_at.localeCompare(a.starts_at))
+  const roomName = (id?: string | null) => all.find((x) => x.id === id)?.title
 
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
       <div className="space-y-3">
         {data && sorted.length === 0 && <Empty>등록된 행사가 없습니다.</Empty>}
-        {sorted.map((e) => <EventRow key={e.id} event={e} onDeleted={reload} />)}
+        {sorted.map((e) => <EventRow key={e.id} event={e} room={roomName(e.parent_id)} onDeleted={reload} />)}
       </div>
       <NewEvent onDone={reload} />
     </div>
   )
 }
 
-function EventRow({ event: e, onDeleted }: { event: EventItem; onDeleted: () => void }) {
+function EventRow({ event: e, room, onDeleted }: { event: DatedEvent; room?: string; onDeleted: () => void }) {
   const { data: rsvps } = useLoad(() => api.listRsvps(e.id), [e.id])
   const [confirming, setConfirming] = useState(false)
   const yes = (rsvps ?? []).filter((r) => r.attending)
@@ -32,7 +35,7 @@ function EventRow({ event: e, onDeleted }: { event: EventItem; onDeleted: () => 
     <Card className={`space-y-2 ${past ? 'opacity-70' : ''}`}>
       <div className="flex items-start gap-2">
         <div className="flex-1">
-          <p className="text-xs font-bold text-navy-600">{KIND_LABEL[e.kind]}{e.kind !== 'official' && e.creator_name && <span className="font-normal text-slate-400"> · {e.creator_name}</span>}</p>
+          <p className="text-xs font-bold text-navy-600">{KIND_LABEL[e.kind]}{room && ` · ${room}`}{e.kind !== 'official' && e.creator_name && <span className="font-normal text-slate-400"> · {e.creator_name}</span>}</p>
           <h3 className="font-bold">{e.title}</h3>
           <p className="text-sm text-slate-600">{formatDateTime(e.starts_at)}{e.location && ` · ${e.location}`}</p>
         </div>
@@ -65,7 +68,7 @@ function EventRow({ event: e, onDeleted }: { event: EventItem; onDeleted: () => 
 }
 
 function NewEvent({ onDone }: { onDone: () => void }) {
-  const [kind, setKind] = useState<EventKind>('official')
+  const kind: EventKind = 'official'
   const [title, setTitle] = useState('')
   const [date, setDate] = useState('')
   const [time, setTime] = useState('18:00')
@@ -79,7 +82,7 @@ function NewEvent({ onDone }: { onDone: () => void }) {
     setMsg('')
     if (!title.trim() || !date) return setError('행사명과 날짜를 입력해 주세요.')
     try {
-      await api.createEvent({ kind, title: title.trim(), location: location.trim(), description: description.trim(), starts_at: new Date(`${date}T${time || '00:00'}`).toISOString() })
+      await api.createEvent({ kind, title: title.trim(), location: location.trim(), description: description.trim(), leader: '', secretary: '', starts_at: new Date(`${date}T${time || '00:00'}`).toISOString() })
       setTitle('')
       setDate('')
       setLocation('')
@@ -93,12 +96,8 @@ function NewEvent({ onDone }: { onDone: () => void }) {
 
   return (
     <Card className="h-fit space-y-3">
-      <h2 className="font-bold">새 행사·모임 등록</h2>
-      <div className="flex gap-2">
-        {(['official', 'branch', 'group'] as EventKind[]).map((k) => (
-          <button key={k} onClick={() => setKind(k)} className={`flex-1 rounded-xl py-2 text-xs font-semibold ring-1 ${kind === k ? 'bg-navy-900 text-white ring-navy-900' : 'bg-white text-slate-600 ring-slate-200'}`}>{KIND_LABEL[k]}</button>
-        ))}
-      </div>
+      <h2 className="font-bold">새 공식 행사 등록</h2>
+      <p className="text-xs text-slate-500">지역모임·별도모임 방과 그 안의 일정은 앱의 ‘모임’ 화면에서 만듭니다.</p>
       <Field label="행사명"><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="정기총회" /></Field>
       <div className="grid grid-cols-2 gap-2">
         <Field label="날짜"><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>

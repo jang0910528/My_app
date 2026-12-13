@@ -8,7 +8,7 @@ import Board from './pages/Board'
 import Chats from './pages/Chats'
 import Directory from './pages/Directory'
 import DuesPage from './pages/Dues'
-import Events from './pages/Events'
+import Events, { EventRoom } from './pages/Events'
 import Home from './pages/Home'
 import Login from './pages/Login'
 import Me from './pages/Me'
@@ -47,6 +47,28 @@ function ScrollToTop() {
   return null
 }
 
+/** 입력 중에는 아래 탭 메뉴를 숨기고, 입력이 끝나도 잠깐 뒤에 보이게 해서
+ *  키보드가 내려가는 순간 '만들기·저장' 버튼 대신 메뉴가 눌리지 않도록 함 */
+function TypingWatcher() {
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout> | undefined
+    const isField = (el: Element | null) => !!el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && (el as HTMLInputElement).type !== 'file'
+    const on = (e: FocusEvent) => {
+      if (!isField(e.target as Element)) return
+      clearTimeout(t)
+      document.body.classList.add('typing')
+    }
+    const off = () => {
+      clearTimeout(t)
+      t = setTimeout(() => { if (!isField(document.activeElement)) document.body.classList.remove('typing') }, 600)
+    }
+    document.addEventListener('focusin', on)
+    document.addEventListener('focusout', off)
+    return () => { document.removeEventListener('focusin', on); document.removeEventListener('focusout', off); clearTimeout(t) }
+  }, [])
+  return null
+}
+
 export default function App() {
   const { profile, loading } = useAuth()
 
@@ -71,6 +93,7 @@ export default function App() {
     <div className="min-h-full">
       <DemoBanner />
       <ScrollToTop />
+      <TypingWatcher />
       <Routes>
         <Route path="/" element={<Home />} />
         <Route path="/members" element={<Directory />} />
@@ -79,6 +102,7 @@ export default function App() {
         <Route path="/board/new" element={<PostNew />} />
         <Route path="/board/:id" element={<PostDetail />} />
         <Route path="/events" element={<Events />} />
+        <Route path="/events/:id" element={<EventRoom />} />
         <Route path="/news" element={<News />} />
         <Route path="/news/:id" element={<NewsDetail />} />
         <Route path="/business" element={<BusinessList />} />

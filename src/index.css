@@ -37,7 +37,7 @@ body {
 @media (max-width: 1023px) {
   input, select, textarea { font-size: 16px !important; }
   /* 글 쓰는 동안(키보드가 올라온 동안) 아래 탭 메뉴가 입력칸을 가리지 않도록 숨김 */
-  body:has(input:focus, textarea:focus, select:focus) .bottom-nav { display: none; }
+  body.typing .bottom-nav { display: none; }
 }
 .overflow-x-auto { overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
 .pb-safe { padding-bottom: env(safe-area-inset-bottom); }

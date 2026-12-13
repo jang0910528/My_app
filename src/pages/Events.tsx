@@ -1,23 +1,33 @@
 import { useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
 import { Badge, Button, Card, Empty, ErrorText, Field, Icon, Input, Loading, Page, Textarea, useLoad } from '../components/ui'
 import { api } from '../lib/api'
 import { useMe } from '../lib/auth'
+import { isDated, isRoom, startOfToday, upcomingDated, type DatedEvent } from '../lib/events'
 import { dday, formatDateTime } from '../lib/format'
-import type { EventItem, EventKind } from '../lib/types'
+import type { EventItem, EventKind, Profile } from '../lib/types'
 
 export const KIND_LABEL: Record<EventKind, string> = { official: '공식 행사', branch: '지역모임', group: '별도모임' }
 type Filter = 'all' | EventKind
 
+const canEditOf = (me: Profile, e: EventItem) => me.role === 'admin' || e.created_by === me.id
+
+/* ───────────── 모임 목록 ───────────── */
+
 export default function Events() {
+  const me = useMe()
   const [filter, setFilter] = useState<Filter>('all')
   const [showForm, setShowForm] = useState(false)
   const [showPast, setShowPast] = useState(false)
   const { data, error, reload } = useLoad(() => api.listEvents())
 
-  const today = new Date(new Date().toDateString())
-  const shown = (data ?? []).filter((e) => filter === 'all' || e.kind === filter)
-  const upcoming = shown.filter((e) => new Date(e.starts_at) >= today)
-  const past = shown.filter((e) => new Date(e.starts_at) < today).reverse()
+  const all = data ?? []
+  const today = startOfToday()
+  const officials = all.filter((e) => e.kind === 'official').filter(isDated)
+  const upcomingOfficial = officials.filter((e) => new Date(e.starts_at) >= today).sort((a, b) => a.starts_at.localeCompare(b.starts_at))
+  const pastOfficial = officials.filter((e) => new Date(e.starts_at) < today).sort((a, b) => b.starts_at.localeCompare(a.starts_at))
+  const rooms = all.filter(isRoom).filter((r) => filter === 'all' || r.kind === filter)
+  const showOfficial = filter === 'all' || filter === 'official'
 
   return (
     <Page
@@ -28,7 +38,7 @@ export default function Events() {
         </button>
       }
     >
-      {showForm && <EventForm onDone={() => { setShowForm(false); reload() }} />}
+      {showForm && <NewForm isAdmin={me.role === 'admin'} onDone={() => { setShowForm(false); reload() }} onCancel={() => setShowForm(false)} />}
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4">
         {(['all', 'official', 'branch', 'group'] as Filter[]).map((f) => (
           <button
@@ -40,29 +50,145 @@ export default function Events() {
           </button>
         ))}
       </div>
-      <p className="px-1 text-xs text-slate-500">지역모임·별도모임은 누구나 만들고 자유롭게 참여 신청할 수 있어요.</p>
       <ErrorText>{error}</ErrorText>
       {!data && !error && <Loading />}
-      {data && upcoming.length === 0 && <Empty>예정된 모임이 없습니다. 첫 모임을 만들어 보세요!</Empty>}
-      {upcoming.map((e) => <EventCard key={e.id} event={e} onDeleted={reload} />)}
-      {past.length > 0 && (
-        <button onClick={() => setShowPast((v) => !v)} className="w-full py-2 text-sm font-semibold text-slate-500">
-          {showPast ? '지난 모임 접기' : `지난 모임 ${past.length}개 보기`}
-        </button>
+
+      {data && showOfficial && (
+        <>
+          {filter === 'all' && <h2 className="px-1 pt-1 text-sm font-bold text-slate-500">공식 행사</h2>}
+          {upcomingOfficial.length === 0 && <Empty>예정된 공식 행사가 없습니다.</Empty>}
+          {upcomingOfficial.map((e) => <ScheduleCard key={e.id} event={e} onChanged={reload} />)}
+          {pastOfficial.length > 0 && (
+            <button onClick={() => setShowPast((v) => !v)} className="w-full py-1 text-sm font-semibold text-slate-500">
+              {showPast ? '지난 행사 접기' : `지난 행사 ${pastOfficial.length}개 보기`}
+            </button>
+          )}
+          {showPast && pastOfficial.map((e) => <ScheduleCard key={e.id} event={e} onChanged={reload} past />)}
+        </>
       )}
-      {showPast && past.map((e) => <EventCard key={e.id} event={e} onDeleted={reload} past />)}
+
+      {data && filter !== 'official' && (
+        <>
+          <h2 className="px-1 pt-2 text-sm font-bold text-slate-500">{filter === 'all' ? '지역모임 · 별도모임' : KIND_LABEL[filter]}</h2>
+          <p className="-mt-2 px-1 text-xs text-slate-500">누구나 모임방을 만들 수 있고, 방 안에서 일정을 올리고 참여 신청해요.</p>
+          {rooms.length === 0 && <Empty>아직 모임방이 없습니다. 첫 모임을 만들어 보세요!</Empty>}
+          {rooms.map((r) => <RoomCard key={r.id} room={r} schedules={all.filter((e) => e.parent_id === r.id)} />)}
+        </>
+      )}
     </Page>
   )
 }
 
-function EventCard({ event: e, onDeleted, past }: { event: EventItem; onDeleted: () => void; past?: boolean }) {
+function RoomCard({ room: r, schedules }: { room: EventItem; schedules: EventItem[] }) {
+  const next = upcomingDated(schedules)[0]
+  return (
+    <Link to={`/events/${r.id}`} className="block">
+      <Card className="space-y-2 active:bg-slate-50">
+        <div className="flex items-start gap-2">
+          <div className="min-w-0 flex-1">
+            <p className={`text-xs font-bold ${r.kind === 'branch' ? 'text-emerald-700' : 'text-amber-700'}`}>{KIND_LABEL[r.kind]}</p>
+            <h3 className="text-lg font-bold">{r.title}</h3>
+            {(r.leader || r.secretary) && (
+              <p className="text-sm text-slate-600">
+                {r.leader && <>모임장 {r.leader}</>}
+                {r.leader && r.secretary && ' · '}
+                {r.secretary && <>총무 {r.secretary}</>}
+              </p>
+            )}
+          </div>
+          <span className="pt-5 text-slate-300">›</span>
+        </div>
+        <div className="rounded-xl bg-slate-50 px-3 py-2 text-sm">
+          {next ? (
+            <p className="flex items-center gap-2">
+              <span className="shrink-0 whitespace-nowrap"><Badge tone="navy">{dday(next.starts_at)}</Badge></span>
+              <span className="min-w-0 truncate"><b>{next.title}</b> · {formatDateTime(next.starts_at)}</span>
+            </p>
+          ) : (
+            <p className="text-slate-500">예정된 일정이 없습니다</p>
+          )}
+        </div>
+      </Card>
+    </Link>
+  )
+}
+
+/* ───────────── 모임방 화면 ───────────── */
+
+export function EventRoom() {
+  const { id } = useParams()
+  const me = useMe()
+  const { data, error, reload } = useLoad(() => api.listEvents(), [id])
+  const [editing, setEditing] = useState(false)
+  const [adding, setAdding] = useState(false)
+  const [showPast, setShowPast] = useState(false)
+
+  const room = data?.find((e) => e.id === id)
+  if (!data) return <Page title="모임방" back>{error ? <ErrorText>{error}</ErrorText> : <Loading />}</Page>
+  if (!room || !isRoom(room)) return <Page title="모임방" back><Empty>모임방을 찾을 수 없습니다. 삭제되었을 수 있어요.</Empty></Page>
+
+  const canEdit = canEditOf(me, room)
+  const today = startOfToday()
+  const schedules = data.filter((e) => e.parent_id === room.id).filter(isDated)
+  const upcoming = schedules.filter((e) => new Date(e.starts_at) >= today).sort((a, b) => a.starts_at.localeCompare(b.starts_at))
+  const past = schedules.filter((e) => new Date(e.starts_at) < today).sort((a, b) => b.starts_at.localeCompare(a.starts_at))
+
+  return (
+    <Page
+      title={room.title}
+      back
+      action={
+        <button onClick={() => setAdding((v) => !v)} className="flex shrink-0 items-center gap-1 rounded-full bg-gold-400 px-3 py-1.5 text-sm font-bold text-navy-900">
+          <Icon name="plus" size={16} /> 일정 만들기
+        </button>
+      }
+    >
+      {editing ? (
+        <RoomForm room={room} onDone={() => { setEditing(false); reload() }} onCancel={() => setEditing(false)} />
+      ) : (
+        <Card className="space-y-3">
+          <div>
+            <p className={`text-xs font-bold ${room.kind === 'branch' ? 'text-emerald-700' : 'text-amber-700'}`}>
+              {KIND_LABEL[room.kind]} <span className="font-normal text-slate-400">· {room.creator_name} 님이 만듦</span>
+            </p>
+            <h2 className="text-xl font-bold">{room.title}</h2>
+          </div>
+          <div className="space-y-0.5 rounded-xl bg-emerald-50 px-3 py-2 text-sm">
+            <p><span className="font-semibold text-emerald-800">모임장</span> <span className="text-slate-700">{room.leader || '미정'}</span></p>
+            <p><span className="font-semibold text-emerald-800">총무</span> <span className="text-slate-700">{room.secretary || '미정'}</span></p>
+          </div>
+          {room.description && <p className="text-sm whitespace-pre-line text-slate-700">{room.description}</p>}
+          {canEdit && <OwnerActions what="모임방" onEdit={() => setEditing(true)} onDelete={async () => { await api.deleteEvent(room.id); history.back() }} confirmText="모임방과 그 안의 일정이 모두 삭제됩니다. 삭제할까요?" />}
+        </Card>
+      )}
+
+      {adding && <ScheduleForm parentId={room.id} onDone={() => { setAdding(false); reload() }} onCancel={() => setAdding(false)} />}
+
+      <h3 className="px-1 pt-1 text-sm font-bold text-slate-500">일정</h3>
+      {upcoming.length === 0 && <Empty>예정된 일정이 없습니다. ‘일정 만들기’로 모임 날짜를 올려 보세요.</Empty>}
+      {upcoming.map((e) => <ScheduleCard key={e.id} event={e} onChanged={reload} />)}
+      {past.length > 0 && (
+        <button onClick={() => setShowPast((v) => !v)} className="w-full py-1 text-sm font-semibold text-slate-500">
+          {showPast ? '지난 일정 접기' : `지난 일정 ${past.length}개 보기`}
+        </button>
+      )}
+      {showPast && past.map((e) => <ScheduleCard key={e.id} event={e} onChanged={reload} past />)}
+    </Page>
+  )
+}
+
+/* ───────────── 일정(공식 행사 포함) 카드 ───────────── */
+
+function ScheduleCard({ event: e, onChanged, past }: { event: DatedEvent; onChanged: () => void; past?: boolean }) {
   const me = useMe()
   const [open, setOpen] = useState(false)
+  const [editing, setEditing] = useState(false)
   const { data: rsvps, reload } = useLoad(() => api.listRsvps(e.id), [e.id])
   const mine = rsvps?.find((r) => r.member_id === me.id)
   const yes = (rsvps ?? []).filter((r) => r.attending)
   const no = (rsvps ?? []).filter((r) => !r.attending)
-  const canEdit = me.role === 'admin' || e.created_by === me.id
+
+  if (editing) return <ScheduleForm event={e} official={e.kind === 'official'} onDone={() => { setEditing(false); onChanged() }} onCancel={() => setEditing(false)} />
 
   async function answer(attending: boolean) {
     await api.setRsvp(e.id, attending)
@@ -73,19 +199,17 @@ function EventCard({ event: e, onDeleted, past }: { event: EventItem; onDeleted:
     <Card className={`space-y-3 ${past ? 'opacity-70' : ''}`}>
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <p className="mb-0.5 flex items-center gap-1.5 text-xs font-bold">
-            <span className={e.kind === 'official' ? 'text-navy-600' : e.kind === 'branch' ? 'text-emerald-700' : 'text-amber-700'}>{KIND_LABEL[e.kind]}</span>
-            {e.kind !== 'official' && e.creator_name && <span className="font-normal text-slate-400">· {e.creator_name} 님이 만듦</span>}
-          </p>
+          {e.parent_id ? (
+            <p className="mb-0.5 text-xs text-slate-400">{e.creator_name} 님이 올림</p>
+          ) : (
+            <p className="mb-0.5 text-xs font-bold text-navy-600">{KIND_LABEL[e.kind]}</p>
+          )}
           <h3 className="text-lg font-bold">{e.title}</h3>
           <p className="mt-0.5 text-sm text-slate-600">🗓 {formatDateTime(e.starts_at)}</p>
           {e.location && <p className="text-sm text-slate-600">📍 {e.location}</p>}
         </div>
         <Badge tone={past ? 'gray' : 'navy'}>{dday(e.starts_at)}</Badge>
       </div>
-      {e.kind !== 'official' && (e.leader || e.secretary || canEdit) && (
-        <StaffBox event={e} canEdit={canEdit} onSaved={onDeleted} />
-      )}
       {e.description && <p className="text-sm whitespace-pre-line text-slate-700">{e.description}</p>}
 
       {!past && (
@@ -109,46 +233,63 @@ function EventCard({ event: e, onDeleted, past }: { event: EventItem; onDeleted:
           <p className="text-slate-500"><b>불참:</b> {no.map((r) => r.member_name).join(', ') || '없음'}</p>
         </div>
       )}
-      {canEdit && (
-        <button
-          onClick={async () => {
-            if (!confirm('이 모임을 삭제할까요?')) return
-            await api.deleteEvent(e.id)
-            onDeleted()
-          }}
-          className="text-xs font-semibold text-red-600"
-        >
-          모임 삭제
-        </button>
+      {canEditOf(me, e) && (
+        <OwnerActions what={e.parent_id ? '일정' : '행사'} onEdit={() => setEditing(true)} onDelete={async () => { await api.deleteEvent(e.id); onChanged() }} />
       )}
     </Card>
   )
 }
 
-function EventForm({ onDone }: { onDone: () => void }) {
-  const me = useMe()
+function OwnerActions({ what, onEdit, onDelete, confirmText }: { what: string; onEdit: () => void; onDelete: () => Promise<void>; confirmText?: string }) {
+  return (
+    <div className="flex gap-4 border-t border-slate-100 pt-2 text-xs font-semibold">
+      <button onClick={onEdit} className="text-navy-600">{what} 수정</button>
+      <button
+        onClick={async () => {
+          if (!confirm(confirmText ?? `이 ${what}을 삭제할까요?`)) return
+          await onDelete()
+        }}
+        className="text-red-600"
+      >
+        {what} 삭제
+      </button>
+    </div>
+  )
+}
+
+/* ───────────── 입력 폼 ───────────── */
+
+/** 모임 만들기: 지역모임·별도모임 방(날짜 없음) 또는 공식 행사(관리자) */
+function NewForm({ isAdmin, onDone, onCancel }: { isAdmin: boolean; onDone: () => void; onCancel: () => void }) {
   const [kind, setKind] = useState<EventKind>('branch')
-  const [title, setTitle] = useState('')
-  const [date, setDate] = useState('')
-  const [time, setTime] = useState('18:00')
-  const [location, setLocation] = useState('')
-  const [description, setDescription] = useState('')
-  const [leader, setLeader] = useState('')
-  const [secretary, setSecretary] = useState('')
+  return (
+    <div className="space-y-2">
+      <div className="flex gap-2">
+        {(['branch', 'group', ...(isAdmin ? ['official'] : [])] as EventKind[]).map((k) => (
+          <button key={k} onClick={() => setKind(k)} className={`flex-1 rounded-xl py-2 text-sm font-semibold ring-1 ${kind === k ? 'bg-navy-900 text-white ring-navy-900' : 'bg-white text-slate-600 ring-slate-200'}`}>
+            {KIND_LABEL[k]}
+          </button>
+        ))}
+      </div>
+      {kind === 'official' ? <ScheduleForm official onDone={onDone} onCancel={onCancel} /> : <RoomForm kind={kind} onDone={onDone} onCancel={onCancel} />}
+    </div>
+  )
+}
+
+function RoomForm({ room, kind, onDone, onCancel }: { room?: EventItem; kind?: EventKind; onDone: () => void; onCancel: () => void }) {
+  const k = room?.kind ?? kind ?? 'branch'
+  const [title, setTitle] = useState(room?.title ?? '')
+  const [leader, setLeader] = useState(room?.leader ?? '')
+  const [secretary, setSecretary] = useState(room?.secretary ?? '')
+  const [description, setDescription] = useState(room?.description ?? '')
   const [error, setError] = useState('')
 
   async function submit() {
-    if (!title.trim() || !date) return setError('모임 이름과 날짜를 입력해 주세요.')
+    if (!title.trim()) return setError('모임 이름을 입력해 주세요.')
+    const v = { title: title.trim(), leader: leader.trim(), secretary: secretary.trim(), description: description.trim(), location: '', starts_at: null }
     try {
-      await api.createEvent({
-        kind,
-        title: title.trim(),
-        location: location.trim(),
-        description: description.trim(),
-        leader: kind !== 'official' ? leader.trim() : '',
-        secretary: kind !== 'official' ? secretary.trim() : '',
-        starts_at: new Date(`${date}T${time || '00:00'}`).toISOString(),
-      })
+      if (room) await api.updateEvent(room.id, v)
+      else await api.createEvent({ ...v, kind: k })
       onDone()
     } catch (e) {
       setError((e as Error).message)
@@ -157,71 +298,68 @@ function EventForm({ onDone }: { onDone: () => void }) {
 
   return (
     <Card className="space-y-3 ring-2 ring-gold-400">
-      <h3 className="font-bold">모임 만들기</h3>
-      <div className="flex gap-2">
-        {(['branch', 'group', ...(me.role === 'admin' ? ['official'] : [])] as EventKind[]).map((k) => (
-          <button key={k} onClick={() => setKind(k)} className={`flex-1 rounded-xl py-2 text-sm font-semibold ring-1 ${kind === k ? 'bg-navy-900 text-white ring-navy-900' : 'bg-white text-slate-600 ring-slate-200'}`}>
-            {KIND_LABEL[k]}
-          </button>
-        ))}
+      <h3 className="font-bold">{room ? '모임방 수정' : `${KIND_LABEL[k]} 만들기`}</h3>
+      <Field label="모임 이름"><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={k === 'branch' ? '부산·경남 지역모임' : '골프 모임 / 등산 모임'} /></Field>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="모임장(회장)"><Input value={leader} onChange={(e) => setLeader(e.target.value)} placeholder="홍길동 (98기)" /></Field>
+        <Field label="총무"><Input value={secretary} onChange={(e) => setSecretary(e.target.value)} placeholder="김바다 (110기)" /></Field>
       </div>
-      <Field label="모임 이름"><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={kind === 'branch' ? '부산 지역 정기모임' : kind === 'group' ? '골프 모임 / 등산 모임' : '정기총회'} /></Field>
+      <Field label="모임 소개"><Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} className="min-h-20" /></Field>
+      {!room && <p className="text-xs text-slate-500">날짜·장소는 방을 만든 뒤 ‘일정 만들기’로 올려요.</p>}
+      <ErrorText>{error}</ErrorText>
+      <div className="grid grid-cols-2 gap-2">
+        <Button variant="secondary" onClick={onCancel}>취소</Button>
+        <Button onClick={submit}>{room ? '저장' : '만들기'}</Button>
+      </div>
+    </Card>
+  )
+}
+
+const pad = (n: number) => String(n).padStart(2, '0')
+function splitDate(iso?: string | null) {
+  if (!iso) return { date: '', time: '18:00' }
+  const d = new Date(iso)
+  return { date: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`, time: `${pad(d.getHours())}:${pad(d.getMinutes())}` }
+}
+
+/** 일정(방 안) 또는 공식 행사 만들기·수정 */
+function ScheduleForm({ event, parentId, official, onDone, onCancel }: { event?: EventItem; parentId?: string; official?: boolean; onDone: () => void; onCancel: () => void }) {
+  const init = splitDate(event?.starts_at)
+  const [title, setTitle] = useState(event?.title ?? '')
+  const [date, setDate] = useState(init.date)
+  const [time, setTime] = useState(init.time)
+  const [location, setLocation] = useState(event?.location ?? '')
+  const [description, setDescription] = useState(event?.description ?? '')
+  const [error, setError] = useState('')
+  const what = official ? '행사' : '일정'
+
+  async function submit() {
+    if (!title.trim() || !date) return setError(`${what} 이름과 날짜를 입력해 주세요.`)
+    const v = { title: title.trim(), location: location.trim(), description: description.trim(), starts_at: new Date(`${date}T${time || '00:00'}`).toISOString(), leader: '', secretary: '' }
+    try {
+      if (event) await api.updateEvent(event.id, v)
+      else await api.createEvent({ ...v, kind: official ? 'official' : 'branch', parent_id: parentId ?? null })
+      onDone()
+    } catch (e) {
+      setError((e as Error).message)
+    }
+  }
+
+  return (
+    <Card className="space-y-3 ring-2 ring-gold-400">
+      <h3 className="font-bold">{event ? `${what} 수정` : `${what} 만들기`}</h3>
+      <Field label={`${what} 이름`}><Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={official ? '정기총회' : '12월 정기모임'} /></Field>
       <div className="grid grid-cols-2 gap-2">
         <Field label="날짜"><Input type="date" value={date} onChange={(e) => setDate(e.target.value)} /></Field>
         <Field label="시간"><Input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></Field>
       </div>
       <Field label="장소"><Input value={location} onChange={(e) => setLocation(e.target.value)} /></Field>
-      {kind !== 'official' && (
-        <div className="grid grid-cols-2 gap-2">
-          <Field label="모임장(회장)"><Input value={leader} onChange={(e) => setLeader(e.target.value)} placeholder="홍길동 (98기)" /></Field>
-          <Field label="총무"><Input value={secretary} onChange={(e) => setSecretary(e.target.value)} placeholder="김바다 (110기)" /></Field>
-        </div>
-      )}
       <Field label="내용"><Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} className="min-h-20" /></Field>
       <ErrorText>{error}</ErrorText>
-      <Button onClick={submit} className="w-full">만들기</Button>
+      <div className="grid grid-cols-2 gap-2">
+        <Button variant="secondary" onClick={onCancel}>취소</Button>
+        <Button onClick={submit}>{event ? '저장' : '만들기'}</Button>
+      </div>
     </Card>
-  )
-}
-
-function StaffBox({ event: e, canEdit, onSaved }: { event: EventItem; canEdit: boolean; onSaved: () => void }) {
-  const [editing, setEditing] = useState(false)
-  const [leader, setLeader] = useState(e.leader ?? '')
-  const [secretary, setSecretary] = useState(e.secretary ?? '')
-  const [error, setError] = useState('')
-
-  async function save() {
-    try {
-      await api.updateEventStaff(e.id, leader.trim(), secretary.trim())
-      setEditing(false)
-      onSaved()
-    } catch (err) {
-      setError((err as Error).message)
-    }
-  }
-
-  if (editing)
-    return (
-      <div className="space-y-2 rounded-xl bg-emerald-50 p-3">
-        <div className="grid grid-cols-2 gap-2">
-          <Field label="모임장(회장)"><Input value={leader} onChange={(ev) => setLeader(ev.target.value)} placeholder="홍길동 (98기)" /></Field>
-          <Field label="총무"><Input value={secretary} onChange={(ev) => setSecretary(ev.target.value)} placeholder="김바다 (110기)" /></Field>
-        </div>
-        <ErrorText>{error}</ErrorText>
-        <div className="grid grid-cols-2 gap-2">
-          <Button variant="secondary" onClick={() => setEditing(false)}>취소</Button>
-          <Button onClick={save}>저장</Button>
-        </div>
-      </div>
-    )
-
-  return (
-    <div className="flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-sm">
-      <div className="min-w-0 flex-1 space-y-0.5">
-        <p><span className="font-semibold text-emerald-800">모임장</span> <span className="text-slate-700">{e.leader || '미정'}</span></p>
-        <p><span className="font-semibold text-emerald-800">총무</span> <span className="text-slate-700">{e.secretary || '미정'}</span></p>
-      </div>
-      {canEdit && <button onClick={() => setEditing(true)} className="shrink-0 text-xs font-semibold text-emerald-700">수정</button>}
-    </div>
   )
 }

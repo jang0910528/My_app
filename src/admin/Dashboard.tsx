@@ -3,6 +3,7 @@ import { Card, useLoad } from '../components/ui'
 import { api } from '../lib/api'
 import { dday, formatDate, formatDateTime, won } from '../lib/format'
 import type { Profile } from '../lib/types'
+import { upcomingDated } from '../lib/events'
 
 export default function Dashboard({ profiles }: { profiles: Profile[] }) {
   const year = new Date().getFullYear()
@@ -24,7 +25,7 @@ export default function Dashboard({ profiles }: { profiles: Profile[] }) {
   const joined = approved.filter((p) => p.dues_opt_in)
   const paidCount = joined.filter((p) => paidIds.has(p.id)).length
   const total = (data?.dues ?? []).filter((d) => d.paid_at).reduce((s, d) => s + d.amount, 0)
-  const upcoming = (data?.events ?? []).filter((e) => new Date(e.starts_at) >= new Date(new Date().toDateString())).slice(0, 4)
+  const upcoming = upcomingDated(data?.events ?? []).slice(0, 4)
 
   const byCohort = new Map<number, number>()
   approved.forEach((p) => p.cohort && byCohort.set(p.cohort, (byCohort.get(p.cohort) ?? 0) + 1))

@@ -7,6 +7,7 @@ import { useUnread } from '../lib/notify'
 import { HomeBusiness } from './Business'
 import { HomeExecutives } from './Executives'
 import { KIND_LABEL } from './Events'
+import { eventLink, upcomingDated } from '../lib/events'
 import { BellButton } from './Notifications'
 
 export default function Home() {
@@ -25,7 +26,9 @@ export default function Home() {
     return { notices, family, events, chats, members, letters }
   })
 
-  const upcoming = (data?.events ?? []).filter((e) => new Date(e.starts_at) >= new Date(new Date().toDateString())).slice(0, 3)
+  const allEvents = data?.events ?? []
+  const upcoming = upcomingDated(allEvents).slice(0, 3)
+  const roomName = (id?: string | null) => allEvents.find((x) => x.id === id)?.title
   const myChat = data?.chats.find((c) => c.cohort === me.cohort)
   const sameCohort = (data?.members ?? []).filter((m) => m.cohort === me.cohort).length
 
@@ -111,11 +114,11 @@ export default function Home() {
 
         <Section title="다가오는 모임·행사" to="/events">
           {upcoming.map((e) => (
-            <Link key={e.id} to="/events" className="flex items-center gap-3 py-2.5">
+            <Link key={e.id} to={eventLink(e)} className="flex items-center gap-3 py-2.5">
               <Badge tone={e.kind === 'official' ? 'navy' : 'green'}>{dday(e.starts_at)}</Badge>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[15px] font-medium">{e.title}</p>
-                <p className="text-xs text-slate-500">{KIND_LABEL[e.kind]} · {formatDateTime(e.starts_at)}{e.location && ` · ${e.location}`}</p>
+                <p className="text-xs text-slate-500">{roomName(e.parent_id) ?? KIND_LABEL[e.kind]} · {formatDateTime(e.starts_at)}{e.location && ` · ${e.location}`}</p>
               </div>
             </Link>
           ))}

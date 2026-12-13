@@ -63,13 +63,18 @@ export interface EventItem {
   title: string
   description: string
   location: string
-  starts_at: string
+  /** 공식 행사·일정은 날짜 있음, 지역모임·별도모임 방은 null */
+  starts_at: string | null
+  /** 방 안의 일정이면 그 모임방 id */
+  parent_id?: string | null
   created_by: string | null
   creator_name: string
   /** 지역모임 모임장(회장) · 총무 — 이름(기수) 자유 입력 */
   leader?: string
   secretary?: string
 }
+
+export type EventInput = Pick<EventItem, 'title' | 'description' | 'location' | 'starts_at' | 'leader' | 'secretary'>
 
 export interface Rsvp {
   event_id: string
@@ -205,8 +210,8 @@ export interface Api {
   deletePost(id: string): Promise<void>
   // 행사
   listEvents(): Promise<EventItem[]>
-  createEvent(e: Pick<EventItem, 'kind' | 'title' | 'description' | 'location' | 'starts_at' | 'leader' | 'secretary'>): Promise<void>
-  updateEventStaff(id: string, leader: string, secretary: string): Promise<void>
+  createEvent(e: EventInput & { kind: EventKind; parent_id?: string | null }): Promise<void>
+  updateEvent(id: string, patch: Partial<EventInput>): Promise<void>
   deleteEvent(id: string): Promise<void>
   listRsvps(eventId: string): Promise<Rsvp[]>
   setRsvp(eventId: string, attending: boolean): Promise<void>
