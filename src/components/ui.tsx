@@ -67,7 +67,12 @@ export function Textarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
 
 export function Select({ value, onChange, children, className = '' }: { value: string; onChange: (v: string) => void; children: ReactNode; className?: string }) {
   return (
-    <select value={value} onChange={(e) => onChange(e.target.value)} className={`${inputCls} ${className}`}>
+    // 너비를 따로 준 경우(w-28 등)에는 기본 '가득 채우기(w-full)'를 빼서 그 너비가 적용되게 함
+    <select
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      className={`${/(^|\s)w-/.test(className) ? inputCls.replace(/(^|\s)w-full(?=\s|$)/, ' ') : inputCls} ${className}`}
+    >
       {children}
     </select>
   )
