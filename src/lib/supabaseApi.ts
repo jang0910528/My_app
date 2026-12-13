@@ -33,6 +33,22 @@ export function createSupabaseApi(url: string, key: string): Api {
     if (event === 'PASSWORD_RECOVERY') sessionStorage.setItem(RECOVERY_KEY, '1')
   })
 
+  // 메일 링크(?pw=토큰)로 들어온 경우: 화면이 열린 뒤에 토큰을 확인해 로그인
+  // (메일 서비스가 링크를 미리 열어 보는 것만으로는 토큰이 소모되지 않게)
+  let pendingRecovery: Promise<void> | null = null
+  const pw = new URLSearchParams(window.location.search).get('pw')
+  if (pw) {
+    history.replaceState(null, '', window.location.pathname + window.location.hash)
+    pendingRecovery = (async () => {
+      const { error } = await sb.auth.verifyOtp({ token_hash: pw, type: 'recovery' })
+      if (error) {
+        sessionStorage.setItem('ocs-auth-error', '링크가 만료되었거나 이미 사용되었어요. 비밀번호 찾기를 다시 해 주세요.')
+      } else {
+        sessionStorage.setItem(RECOVERY_KEY, '1')
+      }
+    })()
+  }
+
   async function uid(): Promise<string> {
     const { data } = await sb.auth.getUser()
     if (!data.user) throw new Error('로그인이 필요합니다.')
@@ -49,13 +65,15 @@ export function createSupabaseApi(url: string, key: string): Api {
     mode: 'supabase',
 
     async getMyProfile() {
+      if (pendingRecovery) await pendingRecovery
       const { data } = await sb.auth.getUser()
       if (!data.user) return null
       const res = await sb.from('profiles').select('*').eq('id', data.user.id).maybeSingle()
       return check(res) as Profile | null
     },
     onAuthChange(cb) {
-      const { data } = sb.auth.onAuthStateChange(() => cb())
+      // 콜백 안에서 auth 호출을 기다리면 서로 막힐 수 있어 다음 틱으로 미룸
+      const { data } = sb.auth.onAuthStateChange(() => { setTimeout(cb, 0) })
       return () => data.subscription.unsubscribe()
     },
     async signIn(email, password) {
