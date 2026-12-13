@@ -72,7 +72,8 @@ export function UploadNewsletter({ onDone }: { onDone: () => void }) {
     setError('')
     setMsg('')
     if (!file) return setError('파일을 선택해 주세요.')
-    if (file.size > 50 * 1024 * 1024) return setError('50MB 이하 파일만 올릴 수 있어요.')
+    if (file.size > 50 * 1024 * 1024)
+      return setError(`파일이 ${fileSize(file.size)}라서 올릴 수 없어요 (50MB 이하만 가능). 인터넷에서 ‘ilovepdf PDF 압축’을 검색해 파일을 줄인 뒤 다시 올려 주세요.`)
     setBusy(true)
     try {
       await api.uploadNewsletter(file, title.trim() || `OCS 소식지 ${issueLabel(issue)}`, issue)
@@ -104,6 +105,7 @@ export function UploadNewsletter({ onDone }: { onDone: () => void }) {
       <Field label="파일 (PDF 또는 사진, 50MB 이하)">
         <input type="file" accept="application/pdf,image/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-navy-50 file:px-3 file:py-2 file:font-semibold file:text-navy-900" />
       </Field>
+      <p className="text-xs text-slate-500">50MB가 넘으면 ‘ilovepdf PDF 압축’ 같은 무료 사이트에서 줄여서 올려 주세요. 작을수록 회원들이 빨리 열 수 있어요.</p>
       <ErrorText>{error}</ErrorText>
       {msg && <p className="text-sm font-semibold text-emerald-700">{msg}</p>}
       <div className="grid grid-cols-2 gap-2">
