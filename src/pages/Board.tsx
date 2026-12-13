@@ -64,6 +64,14 @@ function FamilySupportBanner() {
         <b>회비 납부 동문</b> 본인·직계가족 경조사 시 <b>축하화환·근조화환·근조기</b>를 지원해요.
       </p>
       <p className="mt-1 text-xs text-slate-500">※ 회비 미납 동문은 지원 대상에서 제외돼요.</p>
+      <a href="tel:01045318219" className="mt-3 flex items-center gap-2 rounded-xl bg-white px-3 py-2.5 ring-1 ring-sea-100">
+        <span className="text-sea-600"><Icon name="phone" size={18} /></span>
+        <span className="flex-1 text-sm">
+          <span className="block text-xs text-slate-500">화환·근조기 신청</span>
+          <b className="text-navy-900">양재준 국장</b> <span className="text-slate-700">010-4531-8219</span>
+        </span>
+        <span className="text-xs font-semibold text-sea-700">전화하기</span>
+      </a>
       <div className="mt-3 flex items-center justify-between gap-2 border-t border-sea-100 pt-3">
         <p className="text-xs text-slate-600">경조사 소식은 <b>회비 납부와 관계없이 누구나</b> 올릴 수 있어요.</p>
         <Link to="/dues" className="shrink-0 rounded-full bg-white px-3 py-1 text-xs font-semibold text-sea-700 ring-1 ring-sea-100">회비 납부</Link>
