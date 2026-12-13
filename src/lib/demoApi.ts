@@ -708,13 +708,17 @@ export function createDemoApi(): Api {
       return delay(s.dues.filter((d) => d.member_id === m.id).sort((a, b) => b.year - a.year))
     },
     async listDuesByYear(year) {
-      requireAdmin()
+      requireApprover()
       return delay(s.dues.filter((d) => d.year === year))
     },
     async setDues(d) {
-      requireAdmin()
+      requireApprover()
       s.dues = s.dues.filter((x) => !(x.member_id === d.member_id && x.year === d.year)).concat(d)
       commit()
+    },
+    async duesRoster() {
+      requireApprover()
+      return delay(s.profiles.filter((p) => p.status === 'approved').map(({ id, name, cohort, dues_opt_in, dues_amount }) => ({ id, name, cohort, dues_opt_in, dues_amount })))
     },
 
     async listAllProfiles() {

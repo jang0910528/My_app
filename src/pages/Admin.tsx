@@ -4,7 +4,7 @@ import { api } from '../lib/api'
 import { useMe } from '../lib/auth'
 import { downloadCsv } from '../lib/csv'
 import { formatDate, won } from '../lib/format'
-import { chatTitle, EXEC_TITLES, ROLE_LABEL, type Business, type ChatInput, type ChatKind, type ChatRoom, type Dues, type Profile } from '../lib/types'
+import { chatTitle, EXEC_TITLES, ROLE_LABEL, type Business, type ChatInput, type ChatKind, type ChatRoom, type Dues, type DuesMember, type Profile } from '../lib/types'
 import { Logo, STATUS_LABEL } from './Business'
 import { BroadcastForm } from './Notifications'
 import { Link } from 'react-router-dom'
@@ -24,14 +24,14 @@ const TABS: { value: Tab; label: string }[] = [
 export default function Admin() {
   const me = useMe()
   const operator = me.role === 'operator'
-  const tabs = operator ? TABS.filter((t) => t.value === 'approve' || t.value === 'business') : TABS
+  const tabs = operator ? TABS.filter((t) => t.value === 'approve' || t.value === 'business' || t.value === 'dues') : TABS
   const [tab, setTab] = useState<Tab>('approve')
   const { data: profiles, error, reload } = useLoad(() => api.listAllProfiles())
   const pending = (profiles ?? []).filter((p) => p.status === 'pending')
 
   return (
-    <Page title={operator ? '승인 관리' : '관리자'} back>
-      {operator && <p className="px-1 text-xs text-slate-500">운영자는 가입 신청과 동문 비즈니스 등록을 승인·반려할 수 있어요.</p>}
+    <Page title={operator ? '승인·회비 관리' : '관리자'} back>
+      {operator && <p className="px-1 text-xs text-slate-500">운영자는 가입 신청·동문 비즈니스 승인과 회비 입금 확인을 할 수 있어요.</p>}
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
         {tabs.map((t) => (
           <button
@@ -48,7 +48,7 @@ export default function Admin() {
       {!profiles && !error && <Loading />}
       {profiles && tab === 'approve' && <Approve pending={pending} onChange={reload} />}
       {profiles && tab === 'members' && <Members profiles={profiles} onChange={reload} />}
-      {profiles && tab === 'dues' && <DuesAdmin profiles={profiles.filter((p) => p.status === 'approved')} />}
+      {tab === 'dues' && <DuesTab />}
       {profiles && tab === 'chats' && <ChatsAdmin profiles={profiles} />}
       {profiles && tab === 'execs' && <ExecsAdmin profiles={profiles} onChange={reload} />}
       {tab === 'business' && <BusinessApprove />}
@@ -133,7 +133,15 @@ export function Members({ profiles, onChange }: { profiles: Profile[]; onChange:
   )
 }
 
-export function DuesAdmin({ profiles }: { profiles: Profile[] }) {
+/** 회비 탭: 관리자·운영자 공통 (운영자는 회비 관리에 필요한 항목만 받아 옴) */
+function DuesTab() {
+  const { data, error } = useLoad(() => api.duesRoster())
+  if (error) return <ErrorText>{error}</ErrorText>
+  if (!data) return <Loading />
+  return <DuesAdmin profiles={data} />
+}
+
+export function DuesAdmin({ profiles }: { profiles: DuesMember[] }) {
   const [year, setYear] = useState(new Date().getFullYear())
   const [group, setGroup] = useState<'in' | 'out'>('in')
   const [filter, setFilter] = useState<'all' | 'paid' | 'unpaid'>('all')
@@ -151,7 +159,7 @@ export function DuesAdmin({ profiles }: { profiles: Profile[] }) {
     .filter((p) => (group === 'out' || filter === 'all' ? true : filter === 'paid' ? byMember.get(p.id)?.paid_at : !byMember.get(p.id)?.paid_at))
     .sort((a, b) => (a.cohort ?? 0) - (b.cohort ?? 0))
 
-  async function toggle(p: Profile) {
+  async function toggle(p: DuesMember) {
     const cur = byMember.get(p.id)
     const d: Dues = cur?.paid_at
       ? { ...cur, paid_at: null }

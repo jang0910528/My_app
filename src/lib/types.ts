@@ -205,6 +205,8 @@ export interface AppNotification {
   created_at: string
 }
 
+export type DuesMember = Pick<Profile, 'id' | 'name' | 'cohort' | 'dues_opt_in' | 'dues_amount'>
+
 export interface Dues {
   member_id: string
   year: number
@@ -303,6 +305,8 @@ export interface Api {
   listMyDues(): Promise<Dues[]>
   listDuesByYear(year: number): Promise<Dues[]>
   setDues(d: Dues): Promise<void>
+  /** 관리자·운영자: 회비 관리용 승인 회원 목록 (이름·기수·참여·금액만) */
+  duesRoster(): Promise<DuesMember[]>
   // 관리자
   listAllProfiles(): Promise<Profile[]>
   setMemberStatus(id: string, status: Status): Promise<void>
