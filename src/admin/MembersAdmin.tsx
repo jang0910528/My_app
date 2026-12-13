@@ -3,6 +3,7 @@ import { Badge, Button, Card, Empty, ErrorText, Field, Input, Select, Textarea, 
 import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { downloadCsv } from '../lib/csv'
+import { TempPasswordBox } from '../pages/Password'
 import { formatDate, serviceLabel } from '../lib/format'
 import { EXEC_TITLES, RANKS, type Profile, type Role, type ServiceStatus, type Status } from '../lib/types'
 
@@ -240,6 +241,7 @@ function EditMember({ member, onClose, onSaved }: { member: Profile; onClose: ()
             </Field>
           </div>
           <p className="text-xs text-slate-400">가입일 {formatDate(member.created_at)}</p>
+          {!isMe && member.role !== 'admin' && api.mode === 'supabase' && <TempPasswordBox memberId={member.id} name={member.name} />}
           <ErrorText>{error}</ErrorText>
           <div className="grid grid-cols-2 gap-2 pt-1">
             <Button variant="ghost" onClick={onClose}>취소</Button>

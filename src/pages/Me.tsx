@@ -16,6 +16,8 @@ const REGIONS = ['서울', '경기', '인천', '강원', '대전', '세종', '�
 export default function Me() {
   const me = useMe()
   const { refresh, mustSetPassword } = useAuth()
+  // 비밀번호 찾기·임시 비밀번호로 들어왔으면 변경 칸을 맨 위에 (저장 후에도 그 자리에 두어 완료 문구가 보이게)
+  const [pwOnTop] = useState(!!mustSetPassword)
   const [form, setForm] = useState<ProfileUpdate>({
     name: me.name,
     cohort: me.cohort,
@@ -82,7 +84,7 @@ export default function Me() {
 
   return (
     <Page title="내 정보">
-      {mustSetPassword && <ChangePasswordCard />}
+      {pwOnTop && <ChangePasswordCard />}
       <Card className="flex items-center gap-3">
         <label className="relative cursor-pointer" title="프로필 사진 바꾸기">
           <Avatar name={me.name} src={me.avatar} size={64} />
@@ -221,7 +223,7 @@ export default function Me() {
         <Button onClick={save} className="w-full py-3">저장하기</Button>
       </Card>
 
-      {api.mode === 'supabase' && !mustSetPassword && <ChangePasswordCard />}
+      {api.mode === 'supabase' && !pwOnTop && <ChangePasswordCard />}
 
       <Card className="divide-y divide-slate-100 p-0">
         <button onClick={() => api.signOut()} className="flex w-full items-center gap-3 px-4 py-3.5 text-left text-slate-700">

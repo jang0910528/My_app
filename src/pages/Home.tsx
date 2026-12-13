@@ -85,7 +85,7 @@ export default function Home() {
         {mustSetPassword && (
           <Link to="/me" className="flex items-center gap-3 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">
             <Icon name="shield" />
-            <span className="flex-1"><b>임시 비밀번호</b>를 쓰고 있어요. 내 정보에서 새 비밀번호로 바꿔 주세요.</span>
+            <span className="flex-1"><b>새 비밀번호</b>를 아직 정하지 않았어요. 내 정보에서 비밀번호를 바꿔 주세요.</span>
             <Icon name="chevron" size={18} />
           </Link>
         )}

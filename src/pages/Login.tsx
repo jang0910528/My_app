@@ -35,6 +35,9 @@ export default function Login() {
         if (!consent.required || !consent.share) throw new Error('[필수] 동의 항목에 모두 동의해 주세요.')
         await api.signUp({ email: email.trim(), password, name: name.trim(), cohort: Number(cohort), phone: phone.trim(), privacy_optional: consent.optional })
         if (api.mode === 'supabase') setInfo('가입 신청이 접수되었습니다. 이메일로 받은 인증 링크를 눌러 주세요.')
+      } else {
+        await api.resetPassword(email.trim())
+        setInfo('로그인 링크를 메일로 보냈어요. 메일의 링크를 누르면 내 정보에서 새 비밀번호를 정할 수 있어요.')
       }
     } catch (err) {
       setError((err as Error).message)
@@ -79,17 +82,13 @@ export default function Login() {
           )}
           {mode === 'reset' && (
             <>
-              <h2 className="text-lg font-bold">비밀번호를 잊으셨나요?</h2>
-              <p className="text-sm leading-relaxed text-slate-600">중앙회 관리자에게 <b>임시 비밀번호</b>를 받아 로그인한 뒤, 새 비밀번호로 바꿔 주세요.</p>
-              <ol className="space-y-2 rounded-2xl bg-slate-50 p-4 text-sm leading-relaxed text-slate-700">
-                <li><b className="text-sea-700">1.</b> 중앙회 관리자에게 연락해 <b>임시 비밀번호</b>를 받아요. (이름·기수를 알려 주세요)</li>
-                <li><b className="text-sea-700">2.</b> 로그인 화면에서 내 <b>이메일 + 임시 비밀번호</b>로 로그인해요.</li>
-                <li><b className="text-sea-700">3.</b> <b>내 정보 › 비밀번호 변경</b>이 열리면 새 비밀번호로 바꿔요.</li>
-              </ol>
+              <h2 className="text-lg font-bold">비밀번호 찾기</h2>
+              <p className="text-sm leading-relaxed text-slate-600">
+                가입할 때 쓴 <b>이메일</b>을 넣으면 <b>로그인 링크</b>를 메일로 보내 드려요. 링크를 누르면 <b>내 정보 › 비밀번호 변경</b>이 열리고, 새 비밀번호로 바꾸면 돼요.
+              </p>
             </>
           )}
 
-          {mode !== 'reset' && (
           <form onSubmit={submit} className="space-y-3">
             {mode === 'signup' && (
               <>
@@ -111,15 +110,17 @@ export default function Login() {
             <Field label="이메일">
               <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="you@example.com" autoComplete="email" required />
             </Field>
-            <Field label="비밀번호" hint={mode === 'signup' ? '6자 이상' : undefined}>
-              <Input
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-                required
-              />
-            </Field>
+            {mode !== 'reset' && (
+              <Field label="비밀번호" hint={mode === 'signup' ? '6자 이상' : undefined}>
+                <Input
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                  required
+                />
+              </Field>
+            )}
             {mode === 'signup' && (
               <div className="space-y-2">
                 <ConsentChecks value={consent} onChange={setConsent} />
@@ -132,10 +133,14 @@ export default function Login() {
             <ErrorText>{error}</ErrorText>
             {info && <p className="rounded-xl bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{info}</p>}
             <Button type="submit" disabled={busy} className="w-full py-3 text-base">
-              {mode === 'login' ? '로그인' : '가입 신청하기'}
+              {mode === 'login' ? '로그인' : mode === 'signup' ? '가입 신청하기' : '로그인 링크 받기'}
             </Button>
+            {mode === 'reset' && (
+              <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs leading-relaxed text-slate-600">
+                메일이 오지 않거나(스팸함도 확인해 주세요) 이메일이 기억나지 않으면 <b>중앙회 관리자</b>에게 <b>임시 비밀번호</b>를 요청하세요. 임시 비밀번호로 로그인하면 내 정보에서 새 비밀번호로 바꿀 수 있어요.
+              </p>
+            )}
           </form>
-          )}
 
           {kakaoEnabled && mode !== 'reset' && (
             <button
