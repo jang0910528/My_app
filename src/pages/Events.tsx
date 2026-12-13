@@ -83,7 +83,7 @@ function EventCard({ event: e, onDeleted, past }: { event: EventItem; onDeleted:
         </div>
         <Badge tone={past ? 'gray' : 'navy'}>{dday(e.starts_at)}</Badge>
       </div>
-      {e.kind === 'branch' && (e.leader || e.secretary || canEdit) && (
+      {e.kind !== 'official' && (e.leader || e.secretary || canEdit) && (
         <StaffBox event={e} canEdit={canEdit} onSaved={onDeleted} />
       )}
       {e.description && <p className="text-sm whitespace-pre-line text-slate-700">{e.description}</p>}
@@ -145,8 +145,8 @@ function EventForm({ onDone }: { onDone: () => void }) {
         title: title.trim(),
         location: location.trim(),
         description: description.trim(),
-        leader: kind === 'branch' ? leader.trim() : '',
-        secretary: kind === 'branch' ? secretary.trim() : '',
+        leader: kind !== 'official' ? leader.trim() : '',
+        secretary: kind !== 'official' ? secretary.trim() : '',
         starts_at: new Date(`${date}T${time || '00:00'}`).toISOString(),
       })
       onDone()
@@ -171,7 +171,7 @@ function EventForm({ onDone }: { onDone: () => void }) {
         <Field label="시간"><Input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></Field>
       </div>
       <Field label="장소"><Input value={location} onChange={(e) => setLocation(e.target.value)} /></Field>
-      {kind === 'branch' && (
+      {kind !== 'official' && (
         <div className="grid grid-cols-2 gap-2">
           <Field label="모임장(회장)"><Input value={leader} onChange={(e) => setLeader(e.target.value)} placeholder="홍길동 (98기)" /></Field>
           <Field label="총무"><Input value={secretary} onChange={(e) => setSecretary(e.target.value)} placeholder="김바다 (110기)" /></Field>

@@ -16,7 +16,7 @@ interface Store {
   currentUserId: string | null
 }
 
-const KEY = 'ocs-alumni-demo-v7'
+const KEY = 'ocs-alumni-demo-v8'
 const memory: { data: string | null } = { data: null }
 
 function load(): string | null {
@@ -199,6 +199,7 @@ function seed(): Store {
       title: '신년 산행 (북한산)',
       description: '가족 동반 환영합니다.',
       location: '북한산 우이역 1번 출구',
+      leader: '박바다 (102기)',
       starts_at: daysFromNow(30, 9),
     },
   ]
