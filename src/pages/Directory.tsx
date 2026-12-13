@@ -1,17 +1,43 @@
-import { useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useNavigationType, useSearchParams } from 'react-router-dom'
 import { Avatar, Badge, Card, Empty, ErrorText, Icon, Input, Loading, Page, Select, useLoad } from '../components/ui'
 import { api } from '../lib/api'
 import { useMe } from '../lib/auth'
+
+const SCROLL_KEY = 'ocs-dir-scroll'
 
 export default function Directory() {
   const me = useMe()
   const [params, setParams] = useSearchParams()
   const [q, setQ] = useState(params.get('q') ?? '')
-  const [cohort, setCohort] = useState('')
-  const [region, setRegion] = useState('')
-  const [branch, setBranch] = useState('')
+  const cohort = params.get('cohort') ?? ''
+  const region = params.get('region') ?? ''
+  const branch = params.get('branch') ?? ''
+  // 검색어·기수·지역·병과를 주소에 저장해, 동문 상세에서 뒤로 오면 그대로 보이게 함
+  const setParam = (key: string, value: string) =>
+    setParams((prev) => {
+      const next = new URLSearchParams(prev)
+      if (value) next.set(key, value)
+      else next.delete(key)
+      return next
+    }, { replace: true })
+  const setCohort = (v: string) => setParam('cohort', v)
+  const setRegion = (v: string) => setParam('region', v)
+  const setBranch = (v: string) => setParam('branch', v)
   const { data, error } = useLoad(() => api.listDirectory())
+
+  // 보던 위치 기억: 뒤로 가기로 돌아오면 그 위치로 스크롤
+  const navType = useNavigationType()
+  const [savedY] = useState(() => Number(sessionStorage.getItem(SCROLL_KEY) ?? 0))
+  useEffect(() => {
+    const save = () => sessionStorage.setItem(SCROLL_KEY, String(window.scrollY))
+    window.addEventListener('scroll', save, { passive: true })
+    return () => window.removeEventListener('scroll', save)
+  }, [])
+  useEffect(() => {
+    if (!data || navType !== 'POP') return
+    if (savedY > 0) requestAnimationFrame(() => window.scrollTo(0, savedY))
+  }, [data, navType, savedY])
 
   const options = useMemo(() => {
     const list = data ?? []
@@ -52,7 +78,7 @@ export default function Directory() {
             value={q}
             onChange={(e) => {
               setQ(e.target.value)
-              setParams(e.target.value ? { q: e.target.value } : {}, { replace: true })
+              setParam('q', e.target.value)
             }}
             placeholder="이름, 기수, 직장, 지역"
             className="pl-11"

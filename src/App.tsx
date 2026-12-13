@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
+import { NavLink, Navigate, Route, Routes, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { Icon, Loading } from './components/ui'
 import { api } from './lib/api'
 import { useAuth } from './lib/auth'
@@ -47,7 +47,9 @@ function DemoBanner() {
 /** 화면이 바뀌면 맨 위부터 보이게 */
 function ScrollToTop() {
   const { pathname } = useLocation()
-  useEffect(() => { window.scrollTo(0, 0) }, [pathname])
+  const navType = useNavigationType()
+  // 뒤로 가기(POP)일 때는 각 화면이 보던 위치를 되살리도록 맨 위로 올리지 않음
+  useEffect(() => { if (navType !== 'POP') window.scrollTo(0, 0) }, [pathname, navType])
   return null
 }
 
