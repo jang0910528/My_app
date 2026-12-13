@@ -1,10 +1,9 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigationType, useSearchParams } from 'react-router-dom'
+import { useMemo, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { useScrollRestore } from '../lib/scroll'
 import { Avatar, Badge, Card, Empty, ErrorText, Icon, Input, Loading, Page, Select, useLoad } from '../components/ui'
 import { api } from '../lib/api'
 import { useMe } from '../lib/auth'
-
-const SCROLL_KEY = 'ocs-dir-scroll'
 
 export default function Directory() {
   const me = useMe()
@@ -26,18 +25,7 @@ export default function Directory() {
   const setBranch = (v: string) => setParam('branch', v)
   const { data, error } = useLoad(() => api.listDirectory())
 
-  // 보던 위치 기억: 뒤로 가기로 돌아오면 그 위치로 스크롤
-  const navType = useNavigationType()
-  const [savedY] = useState(() => Number(sessionStorage.getItem(SCROLL_KEY) ?? 0))
-  useEffect(() => {
-    const save = () => sessionStorage.setItem(SCROLL_KEY, String(window.scrollY))
-    window.addEventListener('scroll', save, { passive: true })
-    return () => window.removeEventListener('scroll', save)
-  }, [])
-  useEffect(() => {
-    if (!data || navType !== 'POP') return
-    if (savedY > 0) requestAnimationFrame(() => window.scrollTo(0, savedY))
-  }, [data, navType, savedY])
+  useScrollRestore('members', !!data)
 
   const options = useMemo(() => {
     const list = data ?? []

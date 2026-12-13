@@ -1,3 +1,4 @@
+import { useScrollRestore } from '../lib/scroll'
 import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { Button, Card, Empty, ErrorText, Field, Icon, Input, Loading, Page, Tabs, Textarea, useLoad } from '../components/ui'
@@ -51,6 +52,7 @@ export default function News() {
   const p = params.get('tab')
   const tab: NewsCategory = p === 'ocs' || p === 'org' ? p : 'military'
   const { data, error, reload } = useLoad(() => api.listNews(tab), [tab])
+  useScrollRestore(`news-${tab}`, !!data)
   const [adding, setAdding] = useState(false)
 
   return (

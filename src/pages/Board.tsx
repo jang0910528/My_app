@@ -1,4 +1,5 @@
 import { Link, useSearchParams } from 'react-router-dom'
+import { useScrollRestore } from '../lib/scroll'
 import { Badge, Card, Empty, ErrorText, Icon, Loading, Page, Tabs, useLoad } from '../components/ui'
 import { api } from '../lib/api'
 import { useMe } from '../lib/auth'
@@ -10,6 +11,7 @@ export default function Board() {
   const [params, setParams] = useSearchParams()
   const tab = (params.get('tab') as PostCategory) || 'notice'
   const { data, error } = useLoad(() => api.listPosts(tab), [tab])
+  useScrollRestore(`board-${tab}`, !!data)
   const canWrite = tab === 'family' || me.role === 'admin'
 
   return (

@@ -1,3 +1,4 @@
+import { useScrollRestore } from '../lib/scroll'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Badge, Button, Card, Empty, ErrorText, Field, Icon, Input, Loading, Page, Select, Textarea, useLoad } from '../components/ui'
@@ -66,6 +67,7 @@ export function HomeBusiness() {
 export default function BusinessList() {
   const me = useMe()
   const { data, error } = useLoad(() => api.listBusinesses())
+  useScrollRestore('business', !!data)
   const [q, setQ] = useState('')
   const [cat, setCat] = useState('')
   const all = data ?? []
