@@ -13,35 +13,32 @@ export default function Pricing() {
 
   return (
     <>
-      <PageHead title="가격 · 프로모션" desc="다시타는 렌트료를 정하지 않습니다. 공급사 가격표와 조건 정책대로 계산해 그대로 보여줍니다." />
+      <PageHead title="가격 · 프로모션" desc="다시타는 렌트료를 계산하지 않습니다. 공급사가 조건별로 정한 고정 렌트료를 그대로 보여줍니다." />
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="rounded-2xl bg-white p-5 ring-1 ring-slate-200/70">
           <h2 className="font-semibold">계산 방식</h2>
           <p className="mt-2 rounded-xl bg-slate-50 p-3 font-mono text-xs leading-6 text-slate-700">
-            공급사 월 렌트료 = 공급사 단위 올림(<br />
-            &nbsp;&nbsp;가격표(기간·약정거리)<br />
-            &nbsp;&nbsp;− 선납금 ÷ 기간 − 보증금 × 공급사 반영 이율 ÷ 12 )<br />
-            고객 월 렌트료 = 공급사 월 렌트료 + 가산액(기본 0) − 공급사 할인<br />
+            공급사 렌트료 = 렌트료표[계약기간 × 약정거리 × 보증금] (고정 금액, 계산 없음)<br />
+            고객 월 렌트료 = 공급사 렌트료 + 가산액(기본 0) − 공급사 할인<br />
             다시타 수익 = 공급사 중개 수수료 (+ 가산액 × 기간)
           </p>
           <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-slate-600">
-            <li>보증금 방식(% 또는 금액)·반영 이율·선납 허용·끝자리 단위는 공급사 정책을 따릅니다</li>
+            <li>다시타는 금리·이율을 넣지 않습니다. 표에 없는 조합은 고객이 고를 수 없습니다</li>
             <li>가산액은 공급사 설정 → 차량별 설정 순으로 덮어씁니다. 공급사와 합의한 경우에만 쓰세요</li>
             <li>프로모션은 공급사가 부담하는 할인을 그대로 보여주는 용도입니다</li>
           </ul>
         </div>
         <div className="rounded-2xl bg-white p-5 ring-1 ring-slate-200/70">
-          <h2 className="font-semibold">공급사별 가격 규칙</h2>
+          <h2 className="font-semibold">공급사별 렌트료표 기준</h2>
           <table className="mt-3 w-full text-sm">
-            <thead className="text-left text-xs text-slate-500"><tr><th className="py-1">공급사</th><th>보증금</th><th>반영 이율</th><th>선납</th><th>단위</th><th>가산</th><th>수수료</th></tr></thead>
+            <thead className="text-left text-xs text-slate-500"><tr><th className="py-1">공급사</th><th>기간</th><th>약정거리</th><th>보증금</th><th>가산</th><th>수수료</th></tr></thead>
             <tbody className="divide-y divide-slate-100">
               {d.suppliers.map((s) => (
                 <tr key={s.id}>
                   <td className="py-1.5 font-semibold">{s.name}{!s.policyVerified && <span className="ml-1 text-[11px] font-normal text-amber-600">예시</span>}</td>
-                  <td>{s.policy.deposit.mode === 'rate' ? '차량가 %' : '금액'}</td>
-                  <td>{s.policy.depositYield}%</td>
-                  <td>{s.policy.prepayRates.length ? '가능' : '불가'}</td>
-                  <td>{won(s.policy.roundUnit)}</td>
+                  <td>{s.policy.terms.join('/')}</td>
+                  <td>{s.policy.mileages.map((k) => k / 10000).join('/')}만</td>
+                  <td>{s.policy.deposits.map((d) => d.label).join(' / ')}</td>
                   <td>{s.markupValue ? (s.markupType === 'rate' ? `${s.markupValue}%` : won(s.markupValue)) : '없음'}</td>
                   <td className="text-emerald-700">{s.commissionType === 'rate' ? `${s.commissionValue}%` : won(s.commissionValue)}</td>
                 </tr>

@@ -19,20 +19,20 @@ $$;
 
 -- ───────── 공급사 (제휴 렌터카사: 리본카, BNK중고렌트 …) ─────────
 -- 다시타는 통신판매중개자입니다. 계약 당사자는 공급사이며, 다시타 수익은 공급사의 중개 수수료입니다.
-create type integration_tier as enum ('api', 'excel', 'manual');
+create type integration_tier as enum ('excel', 'manual');      -- 공급사 API 연동은 받지 않음
 create type fee_type as enum ('rate', 'fixed');
 create table suppliers (
   id uuid primary key default gen_random_uuid(),
   name text not null,
   tier integration_tier not null default 'excel',
-  -- 공급사 조건 정책 (types.ts SupplierPolicy): 계약기간·약정거리·보증금 방식·선납·심사·연령·
+  -- 공급사 조건 정책 (types.ts SupplierPolicy): 계약기간·약정거리·보증금 선택지(code·이름·금액)·심사·연령·
   -- 정비·위약금 규칙·인수·배송·필요 서류·계약 방법. 매물은 이 정책을 물려받고 예외만 덮어씁니다.
   policy jsonb not null,
   policy_verified boolean not null default false,   -- 계약서·조건표로 확인했는지
   policy_checked_at date,
   -- 업체 엑셀 양식: 표준 항목 → 업체 머리글, 렌트료 열 이름 규칙, 금액 단위
   column_map jsonb not null default '{}',
-  price_column_pattern text not null default '{term}개월_{k}K',
+  price_column_pattern text not null default '{term}개월_{k}K_{dep}',
   amount_unit text not null default '원' check (amount_unit in ('원', '천원', '만원')),
   markup_type fee_type not null default 'fixed',
   markup_value numeric not null default 0,          -- 고객 렌트료 가산액 (기본 0 = 공급사 금액 그대로)
@@ -96,7 +96,8 @@ create table offers (
   supplier_id uuid not null references suppliers,
   supplier_ref text,                                 -- 공급사 쪽 매물 번호
   source_url text,                                   -- 공급사 원본 매물 링크
-  supply_price int not null,                         -- 차량가격 (보증금·선납금 % 기준)
+  supply_price int,                                  -- 차량가격 (안내용)
+  deposit_amount int,                                -- 차량별 보증금액 (공급사가 주는 경우)
   policy_override jsonb,                             -- 이 차량만 공급사 정책과 다른 조건
   buyout_price int,                                  -- 확정 인수금 방식일 때 (36개월 기준)
   available_from date,
@@ -109,12 +110,14 @@ create table offers (
   unique (supplier_id, supplier_ref)
 );
 create index on offers (status);
+-- 공급사가 정한 고정 렌트료표. 다시타는 금리·이율을 넣어 계산하지 않고 이 금액을 그대로 씁니다.
 create table offer_prices (
   offer_id uuid not null references offers on delete cascade,
   term int not null,                                 -- 개월
   mileage int not null,                              -- 연 약정 km
+  deposit_code text not null,                        -- 보증금 선택지 code (예: 무보증, 보증금)
   supply_rent int not null,                          -- 공급사 월 렌트료 (업체 금액 그대로, 원 단위로 환산)
-  primary key (offer_id, term, mileage)
+  primary key (offer_id, term, mileage, deposit_code)
 );
 create table offer_price_history (
   id bigserial primary key,
@@ -228,10 +231,10 @@ create view public_listings as
 select o.id as offer_id, s.id as supplier_id, s.name as supplier_name,
        s.policy || coalesce(o.policy_override, '{}') as policy,   -- 실제 적용 조건
        v.maker, v.model, v.trim, v.body, v.first_registered, v.model_year, v.mileage, v.fuel, v.color, v.options,
-       o.supplier_ref, o.buyout_price, o.available_from, o.status, o.tags, o.updated_at
+       o.supplier_ref, o.deposit_amount, o.buyout_price, o.available_from, o.status, o.tags, o.updated_at
 from offers o join vehicles v on v.id = o.vehicle_id join suppliers s on s.id = o.supplier_id
 where o.status in ('available', 'reserved') and s.active;
--- 고객 월 렌트료는 서버 함수(가격 엔진, pricing.ts와 같은 규칙)가 공급사 정책대로 계산해 돌려줍니다.
+-- 고객 월 렌트료 = offer_prices의 고정 금액 + 가산액(기본 0) − 공급사 할인.
 
 -- ───────── 행 단위 보안(RLS) ─────────
 alter table suppliers enable row level security;

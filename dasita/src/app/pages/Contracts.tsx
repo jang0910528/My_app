@@ -169,8 +169,7 @@ export function ContractDetail() {
           {a.contractNo && <Row k={`${sup.name} 계약번호`} v={a.contractNo} />}
           <Row k="계약기간" v={`${a.quote.term}개월`} />
           <Row k="약정 주행거리" v={`연 ${kmShort(a.quote.mileage)}`} />
-          <Row k="보증금" v={won(a.quote.deposit)} />
-          <Row k="선납금" v={won(a.quote.prepay)} />
+          <Row k="보증금" v={a.quote.deposit ? `${a.quote.depositLabel} (${won(a.quote.deposit)})` : a.quote.depositLabel} />
           <Row k="월 렌트료" v={won(a.quote.monthly)} strong />
           {staff && <Row k="다시타 담당자" v={staff.name} />}
           <Row k="정보 제공 동의" v={`${a.consent.supplierName} · ${date(a.consent.at)}`} />

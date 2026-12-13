@@ -117,7 +117,7 @@ export function listings(f: SearchFilter = {}): Listing[] {
   if (f.tag) list = list.filter((l) => l.offer.tags.includes(f.tag!))
   if (f.supplierId) list = list.filter((l) => l.supplier.id === f.supplierId)
   if (f.screening) list = list.filter((l) => l.policy.screening === f.screening)
-  if (f.zeroDeposit) list = list.filter((l) => l.policy.deposit.options.includes(0))
+  if (f.zeroDeposit) list = list.filter((l) => l.policy.deposits.some((d) => d.amount === 0) && l.offer.prices.some((p) => l.policy.deposits.find((d) => d.code === p.deposit)?.amount === 0))
   if (f.age) list = list.filter((l) => eligible(l.policy, f.age!).length === 0)
   if (f.buyout) list = list.filter((l) => l.policy.buyout !== 'none')
   if (f.maintenance) list = list.filter((l) => l.policy.maintenanceIncluded)
@@ -264,7 +264,7 @@ const STATUS_MESSAGE: Partial<Record<ApplicationStatus, (sup: Supplier) => strin
 
 /**
  * 관리자: 공급사에서 받은 진행 상태를 반영합니다.
- * (운영에서는 공급사 API·웹훅 또는 담당자가 공급사 회신을 보고 입력)
+ * (공급사 API 연동이 없으므로 담당자가 공급사 회신을 보고 입력)
  */
 export function adminSetStatus(appId: string, status: ApplicationStatus, note?: string, extra?: { supplierRef?: string; contractNo?: string }) {
   const a = db.applications.find((x) => x.id === appId)!
@@ -414,7 +414,7 @@ export function deletePromotion(id: string) {
   commit()
 }
 
-// ───────────────────────── 엑셀·API 일괄 등록 ─────────────────────────
+// ───────────────────────── 엑셀 일괄 등록 ─────────────────────────
 //
 // 공급사마다 엑셀 양식(열 이름·금액 단위·가격표 모양)이 다릅니다.
 // 공급사별로 저장한 "열 매칭"으로 업체 파일을 그대로 받아 다시타 표준 형식으로 바꿉니다.
@@ -428,23 +428,25 @@ const BODIES: BodyType[] = ['경차', '세단', 'SUV', 'RV', '수입']
 const FUELS: Fuel[] = ['가솔린', '디젤', '하이브리드', '전기', 'LPG']
 const KNOWN_MAKERS = ['현대', '기아', '제네시스', 'KG모빌리티', '르노코리아', '쉐보레', 'BMW', '벤츠', '아우디', '볼보', '테슬라']
 
-/** 렌트료 열 머리글: {term}=개월, {km}=km, {k}=천km, {man}=만km */
-export function priceHeader(s: Pick<Supplier, 'priceColumnPattern'>, term: number, km: number) {
+/** 렌트료 열 머리글: {term}=개월, {km}=km, {k}=천km, {man}=만km, {dep}=보증금 code */
+export function priceHeader(s: Pick<Supplier, 'priceColumnPattern'>, term: number, km: number, dep: string) {
   return s.priceColumnPattern
     .replace('{term}', String(term))
     .replace('{km}', String(km))
     .replace('{k}', String(km / 1000))
     .replace('{man}', String(km / 10000))
+    .replace('{dep}', dep)
 }
+const priceKeys = (s: Supplier) =>
+  s.policy.terms.flatMap((term) => s.policy.mileages.flatMap((mileage) => s.policy.deposits.map((d) => ({ term, mileage, deposit: d.code }))))
 
 /** 이 공급사 양식의 머리글 (빈 양식 내려받기·자료 검증용) */
 export function templateHeaders(s: Supplier) {
   const base = STD_FIELDS_ORDER.map((f) => s.columnMap[f]).filter((h): h is string => !!h)
-  const prices = s.policy.terms.flatMap((t) => s.policy.mileages.map((k) => priceHeader(s, t, k)))
-  return [...base, ...prices]
+  return [...base, ...priceKeys(s).map((k) => priceHeader(s, k.term, k.mileage, k.deposit))]
 }
 const STD_FIELDS_ORDER: StdField[] = [
-  '공급사매물번호', '차대번호', '차량번호', '제조사', '모델', '트림', '차종', '최초등록', '주행거리', '연료', '색상', '옵션', '차량가격', '인수금', '출고가능일', '상태', '원본링크',
+  '공급사매물번호', '차대번호', '차량번호', '제조사', '모델', '트림', '차종', '최초등록', '주행거리', '연료', '색상', '옵션', '차량가격', '보증금액', '인수금', '출고가능일', '상태', '원본링크',
 ]
 
 /** 업체마다 다른 모델명을 표준 모델명으로 맞춥니다 */
@@ -496,12 +498,12 @@ export function importRows(supplierId: string, rows: ImportRow[], opts: { source
     else if (!knownMakers.has(maker)) errs.push(`제조사 "${maker}"를 표준 제조사에 매핑하지 못함`)
     if (!plate && !vin) errs.push('차량번호·차대번호 없음')
     const prices: PriceCell[] = []
-    for (const term of sup.policy.terms)
-      for (const km of sup.policy.mileages) {
-        const v = num(r[priceHeader(sup, term, km)]) * unit
-        if (v) prices.push({ term, mileage: km, supplyRent: v })
-      }
-    if (!prices.length) errs.push(`월 렌트료 없음 (예: "${priceHeader(sup, sup.policy.terms[0], sup.policy.mileages[0])}" 열)`)
+    // 공급사가 정한 고정 금액을 그대로 읽습니다 (계산하지 않음)
+    for (const k of priceKeys(sup)) {
+      const v = num(r[priceHeader(sup, k.term, k.mileage, k.deposit)]) * unit
+      if (v) prices.push({ ...k, supplyRent: v })
+    }
+    if (!prices.length) errs.push(`월 렌트료 없음 (예: "${priceHeader(sup, sup.policy.terms[0], sup.policy.mileages[0], sup.policy.deposits[0]?.code ?? '')}" 열)`)
     if (errs.length) {
       log.errors.push(`${line}행: ${errs.join(', ')}`)
       preview.push({ row: line, action: '오류', label: label || '(빈 행)', note: errs.join(', ') })
@@ -559,6 +561,7 @@ export function importRows(supplierId: string, rows: ImportRow[], opts: { source
       supplierRef: get(r, '공급사매물번호') || existingOffer?.supplierRef || '',
       sourceUrl: get(r, '원본링크') || existingOffer?.sourceUrl,
       supplyPrice: num(get(r, '차량가격')) * unit || existingOffer?.supplyPrice || 0,
+      depositAmount: num(get(r, '보증금액')) * unit || existingOffer?.depositAmount,
       prices,
       buyoutPrice: num(get(r, '인수금')) * unit || undefined,
       availableFrom: get(r, '출고가능일') || nowIso().slice(0, 10),
@@ -611,49 +614,24 @@ export function importRows(supplierId: string, rows: ImportRow[], opts: { source
   return { log, preview, columns }
 }
 
-/** 공급사 양식 그대로 행 만들기 (체험용 샘플·API 시뮬레이션에 사용) */
+/** 공급사 양식 그대로 행 만들기 (체험용 예시 파일에 사용) */
 export function rowsInSupplierFormat(s: Supplier, list: { v: Vehicle; o: Offer; sold?: boolean; priceFactor?: number; mileageAdd?: number }[]): ImportRow[] {
   const unit = UNIT[s.amountUnit]
   return list.map(({ v, o, sold, priceFactor = 1, mileageAdd = 0 }) => {
     const std: Partial<Record<StdField, string>> = {
       공급사매물번호: o.supplierRef, 차대번호: v.vin, 차량번호: v.plate, 제조사: v.maker, 모델: v.model, 트림: v.trim, 차종: v.body,
       최초등록: v.firstRegistered, 주행거리: String(v.mileage + mileageAdd), 연료: v.fuel, 색상: v.color, 옵션: v.options.join(';'),
-      차량가격: String(Math.round(o.supplyPrice / unit)), 인수금: o.buyoutPrice ? String(Math.round(o.buyoutPrice / unit)) : '',
+      차량가격: String(Math.round(o.supplyPrice / unit)), 보증금액: o.depositAmount ? String(Math.round(o.depositAmount / unit)) : '', 인수금: o.buyoutPrice ? String(Math.round(o.buyoutPrice / unit)) : '',
       출고가능일: o.availableFrom, 상태: sold ? '판매완료' : '판매중', 원본링크: o.sourceUrl ?? '',
     }
     const row: ImportRow = {}
     for (const f of STD_FIELDS_ORDER) if (s.columnMap[f]) row[s.columnMap[f]!] = std[f] ?? ''
     for (const p of o.prices) {
       if (!s.policy.terms.includes(p.term) || !s.policy.mileages.includes(p.mileage)) continue
-      const step = s.policy.roundUnit
-      row[priceHeader(s, p.term, p.mileage)] = String(Math.round((Math.round((p.supplyRent * priceFactor) / step) * step) / unit))
+      row[priceHeader(s, p.term, p.mileage, p.deposit)] = String(Math.round((p.supplyRent * priceFactor) / unit))
     }
     return row
   })
-}
-
-/** 체험용: API 연동 공급사의 자동 수집 1회 실행 (가격 변동·판매완료·신규 차량) */
-export function simulateApiSync(supplierId: string) {
-  const s = db.suppliers.find((x) => x.id === supplierId)!
-  const own = db.offers.filter((o) => o.supplierId === supplierId && o.status !== 'sold')
-  const rows = rowsInSupplierFormat(
-    s,
-    own.map((o, i) => ({ o, v: vehicleOf(o), sold: i === own.length - 1, priceFactor: i % 4 === 0 ? 0.97 : 1, mileageAdd: (i % 3) * 300 })),
-  )
-  const ts = Date.now()
-  const newV: Vehicle = {
-    id: 'tmp', vin: `KNANEW${ts}`, plate: `${100 + Math.floor(Math.random() * 199)}허 ${1000 + Math.floor(Math.random() * 8999)}`, maker: '기아', model: '더 뉴 셀토스', trim: '시그니처',
-    body: 'SUV', firstRegistered: `${new Date().getFullYear() - 2}-04`, year: new Date().getFullYear() - 2, mileage: 28400, fuel: '가솔린', color: '회색', colorHex: '', options: ['내비게이션', '후방카메라', '열선시트'], photoCount: 6, history: [],
-  }
-  const base = 452000
-  const factor: Record<number, number> = { 12: 1.24, 24: 1.09, 36: 1, 48: 0.95, 60: 0.91, 10000: 0.96, 15000: 0.98, 20000: 1, 30000: 1.06, 40000: 1.12 }
-  const newO: Offer = {
-    id: 'tmp', vehicleId: 'tmp', supplierId, supplierRef: `API-${ts.toString().slice(-5)}`, supplyPrice: 19800000, buyoutPrice: 12500000, availableFrom: nowIso().slice(0, 10),
-    prices: s.policy.terms.flatMap((t) => s.policy.mileages.map((k) => ({ term: t, mileage: k, supplyRent: Math.round((base * factor[t] * factor[k]) / 1000) * 1000 }))),
-    status: 'available', tags: [], createdAt: nowIso(), updatedAt: nowIso(),
-  }
-  rows.push(...rowsInSupplierFormat(s, [{ v: newV, o: newO }]))
-  return importRows(supplierId, rows, { source: 'API', fullSync: true })
 }
 
 // ───────────────────────── 통계 ─────────────────────────

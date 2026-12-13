@@ -1,12 +1,11 @@
 // 가격 엔진 — 중개 플랫폼 기준
 //
-// 다시타는 렌트료를 정하지 않습니다. 공급사가 준 가격표를 공급사 조건 정책대로 계산해 그대로 보여줍니다.
-//  - 공급사 월 렌트료 = 가격표(기간·약정거리) − 선납금 ÷ 기간 − 보증금 × 공급사 보증금 이율 ÷ 12
-//    (끝자리는 공급사 정책의 단위로 올림. 보증금 이율이 0인 공급사는 보증금을 내도 렌트료가 같습니다)
-//  - 고객 월 렌트료 = 공급사 월 렌트료 + 다시타 가산액(기본 0) − 공급사 프로모션 할인
+// 다시타는 렌트료를 계산하지 않습니다 (금리·이율 반영 불가).
+// 공급사가 계약기간 × 약정거리 × 보증금 선택지별로 정한 고정 렌트료를 그대로 보여줍니다.
+//  - 고객 월 렌트료 = 공급사 고정 렌트료 + 다시타 가산액(기본 0) − 공급사 프로모션 할인
 //  - 다시타 수익 = 공급사 중개 수수료 (+ 가산액을 쓰는 경우 가산액 × 기간)
 
-import type { FeeType, Offer, PenaltyRule, Promotion, Quote, QuoteInput, Supplier, SupplierPolicy } from './types'
+import type { DepositOption, FeeType, Offer, PenaltyRule, Promotion, Quote, QuoteInput, Supplier, SupplierPolicy } from './types'
 
 export const DEFAULT_INPUT = { term: 36, mileage: 20000 }
 
@@ -19,14 +18,18 @@ export function policyOf(offer: Offer, supplier: Supplier): SupplierPolicy {
   return { ...supplier.policy, ...(offer.policyOverride ?? {}) }
 }
 
-/** 가격표에 실제로 있는 기간·거리 중 정책이 허용하는 것만 */
-export function termsOf(offer: Offer, policy?: SupplierPolicy) {
-  const t = [...new Set(offer.prices.map((p) => p.term))].sort((a, b) => a - b)
-  return policy ? t.filter((x) => policy.terms.includes(x)) : t
+const uniq = (a: number[]) => [...new Set(a)].sort((x, y) => x - y)
+
+/** 가격표에 실제로 금액이 있는 기간·거리·보증금만 고를 수 있습니다 */
+export function termsOf(offer: Offer) {
+  return uniq(offer.prices.map((p) => p.term))
 }
-export function mileagesOf(offer: Offer, policy?: SupplierPolicy) {
-  const m = [...new Set(offer.prices.map((p) => p.mileage))].sort((a, b) => a - b)
-  return policy ? m.filter((x) => policy.mileages.includes(x)) : m
+export function mileagesOf(offer: Offer, term?: number) {
+  return uniq(offer.prices.filter((p) => term === undefined || p.term === term).map((p) => p.mileage))
+}
+export function depositsOf(offer: Offer, policy: SupplierPolicy, term?: number, mileage?: number): DepositOption[] {
+  const codes = new Set(offer.prices.filter((p) => (term === undefined || p.term === term) && (mileage === undefined || p.mileage === mileage)).map((p) => p.deposit))
+  return policy.deposits.filter((d) => codes.has(d.code))
 }
 
 export function activePromotions(offer: Offer, promotions: Promotion[], now = new Date()) {
@@ -41,64 +44,52 @@ export function activePromotions(offer: Offer, promotions: Promotion[], now = ne
   )
 }
 
-/** 보증금 금액 (원) */
-export function depositAmount(policy: SupplierPolicy, supplyPrice: number, option: number) {
-  return policy.deposit.mode === 'rate' ? Math.round((supplyPrice * option) / 100 / 1000) * 1000 : option
+/** 보증금 금액 안내 (렌트료에는 영향 없음). 알 수 없으면 undefined */
+export function depositAmount(opt: DepositOption, offer: Offer): number | undefined {
+  if (opt.amount !== undefined) return opt.amount
+  if (offer.depositAmount && opt.code !== '0' && !/무보증|없음/.test(opt.label)) return offer.depositAmount
+  if (opt.rate !== undefined) return Math.round((offer.supplyPrice * opt.rate) / 100 / 10000) * 10000
+  return undefined
 }
 
-/** 기본 조건: 36개월·연 2만km에 가장 가까운 조건, 보증금·선납금 최소 */
+/** 기본 조건: 36개월·연 2만km에 가장 가까운 조건, 보증금은 정책의 첫 선택지(보통 무보증) */
 export function defaultInputFor(offer: Offer, policy: SupplierPolicy): QuoteInput {
   const near = (list: number[], want: number) => list.reduce((a, b) => (Math.abs(b - want) < Math.abs(a - want) ? b : a), list[0])
-  const terms = termsOf(offer, policy)
-  const kms = mileagesOf(offer, policy)
-  return {
-    term: near(terms.length ? terms : termsOf(offer), DEFAULT_INPUT.term),
-    mileage: near(kms.length ? kms : mileagesOf(offer), DEFAULT_INPUT.mileage),
-    depositOption: Math.min(...policy.deposit.options),
-    prepayRate: policy.prepayRates.length ? Math.min(...policy.prepayRates) : 0,
-  }
+  const term = near(termsOf(offer), DEFAULT_INPUT.term)
+  const mileage = near(mileagesOf(offer, term), DEFAULT_INPUT.mileage)
+  return { term, mileage, depositOption: depositsOf(offer, policy, term, mileage)[0]?.code ?? offer.prices[0]?.deposit ?? '' }
 }
-
-const ceilTo = (n: number, unit: number) => Math.ceil(n / unit) * unit
 
 export function calcQuote(offer: Offer, supplier: Supplier, promotions: Promotion[], input: QuoteInput, now = new Date()): Quote {
   const policy = policyOf(offer, supplier)
-  const cell =
-    offer.prices.find((p) => p.term === input.term && p.mileage === input.mileage) ??
-    [...offer.prices].sort(
-      (a, b) =>
-        Math.abs(a.term - input.term) + Math.abs(a.mileage - input.mileage) / 1000 - (Math.abs(b.term - input.term) + Math.abs(b.mileage - input.mileage) / 1000),
-    )[0]
-  const term = cell.term
-  // 정책에 없는 선택값은 받지 않습니다
-  const depositOption = policy.deposit.options.includes(input.depositOption) ? input.depositOption : Math.min(...policy.deposit.options)
-  const prepayRate = policy.prepayRates.includes(input.prepayRate) ? input.prepayRate : 0
-  const deposit = depositAmount(policy, offer.supplyPrice, depositOption)
-  const prepay = Math.round((offer.supplyPrice * prepayRate) / 100 / 1000) * 1000
-  const supplyRent = Math.max(0, ceilTo(cell.supplyRent - prepay / term - (deposit * policy.depositYield) / 100 / 12, policy.roundUnit))
+  // 고른 조합이 가격표에 없으면 기간 → 거리 → 보증금 순으로 가장 가까운 칸
+  const score = (p: Offer['prices'][number]) =>
+    (p.term === input.term ? 0 : 1000 + Math.abs(p.term - input.term)) + (p.mileage === input.mileage ? 0 : 10 + Math.abs(p.mileage - input.mileage) / 10000) + (p.deposit === input.depositOption ? 0 : 1)
+  const cell = [...offer.prices].sort((a, b) => score(a) - score(b))[0]
+  const opt = policy.deposits.find((d) => d.code === cell.deposit) ?? { code: cell.deposit, label: cell.deposit }
+  const supplyRent = cell.supplyRent
 
   const mk = offer.markupOverride ?? { type: supplier.markupType, value: supplier.markupValue }
-  const markup = ceilTo(feeAmount(mk.type, mk.value, supplyRent), policy.roundUnit)
+  const markup = Math.round(feeAmount(mk.type, mk.value, supplyRent))
   const discount = activePromotions(offer, promotions, now).reduce((s, p) => s + p.discount, 0)
   const monthly = Math.max(0, supplyRent + markup - discount)
-  const commission = Math.round(feeAmount(supplier.commissionType, supplier.commissionValue, monthly * term))
+  const commission = Math.round(feeAmount(supplier.commissionType, supplier.commissionValue, monthly * cell.term))
 
   return {
     offerId: offer.id,
     supplierId: supplier.id,
-    term,
+    term: cell.term,
     mileage: cell.mileage,
-    depositOption,
-    prepayRate,
-    deposit,
-    prepay,
+    depositOption: cell.deposit,
+    deposit: depositAmount(opt, offer) ?? 0,
+    depositLabel: opt.label,
     supplyRent,
     markup,
     discount,
     monthly,
-    totalCost: monthly * term + prepay,
+    totalCost: monthly * cell.term,
     commission,
-    expectedProfit: commission + markup * term,
+    expectedProfit: commission + markup * cell.term,
   }
 }
 

@@ -3,14 +3,13 @@ import { Badge, Button, Field, Input, Segmented, Select, Textarea } from '../com
 import { dateTime, won } from '../lib/format'
 import { penaltyText } from '../lib/pricing'
 import { BNK_EXAMPLE } from '../lib/seed'
-import { priceHeader, saveSupplier, simulateApiSync, templateHeaders, useStore } from '../lib/store'
-import { STD_FIELDS, type PenaltyRule, type Supplier, type SupplierPolicy } from '../lib/types'
+import { priceHeader, saveSupplier, templateHeaders, useStore } from '../lib/store'
+import { STD_FIELDS, type DepositOption, type PenaltyRule, type Supplier, type SupplierPolicy } from '../lib/types'
 import { Modal, PageHead, Table, Td } from './shared'
 
 const TIER: Record<Supplier['tier'], { label: string; desc: string }> = {
-  api: { label: 'A · API 자동', desc: '제휴 API로 신규·가격·재고를 주기적으로 자동 수집' },
-  excel: { label: 'B · 엑셀', desc: '업체가 보낸 파일을 업체 양식 그대로 일괄 등록' },
-  manual: { label: 'C · 수동', desc: '견적서를 보고 차량 관리에서 직접 입력' },
+  excel: { label: '엑셀', desc: '업체가 보낸 파일을 업체 양식 그대로 일괄 등록 (API 연동은 받지 않음)' },
+  manual: { label: '수동', desc: '견적서를 보고 차량 관리에서 직접 입력' },
 }
 
 const fee = (t: Supplier['commissionType'], v: number, unit = '') => (t === 'rate' ? `${v}%${unit}` : won(v))
@@ -23,7 +22,7 @@ const blankSupplier = (): Supplier => ({
   name: '',
   policyVerified: false,
   columnMap: {},
-  priceColumnPattern: '{term}개월_{k}K',
+  priceColumnPattern: '{term}개월_{k}K_{dep}',
   amountUnit: '원',
   commissionValue: 0,
   contractUntil: '',
@@ -35,7 +34,6 @@ const blankSupplier = (): Supplier => ({
 export default function Suppliers() {
   const d = useStore((x) => x)
   const [edit, setEdit] = useState<Supplier | null>(null)
-  const [msg, setMsg] = useState('')
   const unverified = d.suppliers.filter((s) => !s.policyVerified)
 
   return (
@@ -51,7 +49,6 @@ export default function Suppliers() {
           제휴 계약서·조건표를 받아 고친 뒤 "조건 확인 완료"를 켜 주세요. 확인 전 조건이 고객에게 그대로 보입니다.
         </div>
       )}
-      {msg && <div className="mb-3 rounded-2xl bg-emerald-50 p-3 text-sm ring-1 ring-emerald-200">{msg}</div>}
 
       <div className="mb-6 grid gap-3 lg:grid-cols-2">
         {d.suppliers.map((s) => {
@@ -61,15 +58,15 @@ export default function Suppliers() {
             <div key={s.id} className="rounded-2xl bg-white p-4 ring-1 ring-slate-200/70">
               <div className="mb-2 flex flex-wrap items-center gap-1.5">
                 <p className="mr-1 text-lg font-bold">{s.name}</p>
-                <Badge tone={s.tier === 'api' ? 'brand' : s.tier === 'excel' ? 'blue' : 'slate'}>{TIER[s.tier].label}</Badge>
+                <Badge tone={s.tier === 'excel' ? 'blue' : 'slate'}>{TIER[s.tier].label}</Badge>
                 {s.policyVerified ? <Badge tone="green">조건 확인 {s.policyCheckedAt}</Badge> : <Badge tone="amber">예시 값 · 확인 필요</Badge>}
                 {!s.active && <Badge tone="red">중지</Badge>}
               </div>
               <dl className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-1 text-sm">
                 <Dt>계약기간</Dt><dd>{p.terms.join(' / ')}개월</dd>
                 <Dt>약정거리</Dt><dd>{p.mileages.map((k) => `${k / 10000}만`).join(' / ')} km</dd>
-                <Dt>보증금</Dt><dd>{p.deposit.mode === 'rate' ? `차량가 ${p.deposit.options.join('/')}%` : p.deposit.options.map((x) => `${x / 10000}만`).join('/')} · 렌트료 반영 {p.depositYield}%</dd>
-                <Dt>선납금</Dt><dd>{p.prepayRates.length ? `${p.prepayRates.join('/')}%` : '불가'}</dd>
+                <Dt>보증금</Dt><dd>{p.deposits.map((x) => x.label).join(' / ')}</dd>
+                <Dt>렌트료표</Dt><dd>{p.terms.length} × {p.mileages.length} × {p.deposits.length} = {p.terms.length * p.mileages.length * p.deposits.length}칸 고정 금액</dd>
                 <Dt>심사</Dt><dd>{p.screening} · 서류 {p.requiredDocs.length}종</dd>
                 <Dt>자격</Dt><dd>만 {p.minAge}세 · 면허 {p.minLicenseYears}년 이상</dd>
                 <Dt>정비</Dt><dd>{p.maintenanceIncluded ? '포함' : '미포함'} · 초과 {won(p.excessPerKm)}/km</dd>
@@ -82,9 +79,6 @@ export default function Suppliers() {
               </dl>
               <div className="mt-3 flex gap-1.5">
                 <Button size="sm" variant="outline" onClick={() => setEdit(structuredClone(s))}>조건·양식 수정</Button>
-                {s.tier === 'api' && (
-                  <Button size="sm" variant="secondary" onClick={() => { const r = simulateApiSync(s.id); setMsg(`${s.name} 자동 수집 완료: 신규 ${r.log.created}, 변경 ${r.log.updated}, 비노출 ${r.log.hidden}, 중복 ${r.log.duplicates}`) }}>지금 수집</Button>
-                )}
               </div>
             </div>
           )
@@ -143,14 +137,10 @@ function SupplierEditor({ s, onChange, onClose }: { s: Supplier; onChange: (s: S
       {tab === '계약 조건' && (
         <div className="space-y-4">
           <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600">이 조건이 이 공급사 모든 매물의 상세 화면·견적·신청 자격·필요 서류에 그대로 쓰입니다. 특정 차량만 다르면 차량 관리에서 "차량별 예외"로 덮어쓰세요.</p>
-          <Group title="가격 계산">
+          <Group title="렌트료표 기준 (공급사가 칸마다 고정 금액을 줌)">
             <Field label="계약기간 (개월, 쉼표 구분)"><Input defaultValue={p.terms.join(', ')} onBlur={(e) => setP({ terms: list(e.target.value) })} /></Field>
             <Field label="약정거리 (km, 쉼표 구분)"><Input defaultValue={p.mileages.join(', ')} onBlur={(e) => setP({ mileages: list(e.target.value) })} /></Field>
-            <Field label="보증금 방식"><Select value={p.deposit.mode} onChange={(e) => setP({ deposit: { ...p.deposit, mode: e.target.value as 'rate' } })}><option value="rate">차량가 대비 %</option><option value="amount">금액 (원)</option></Select></Field>
-            <Field label={`보증금 선택지 (${p.deposit.mode === 'rate' ? '%' : '원'})`}><Input key={p.deposit.mode} defaultValue={p.deposit.options.join(', ')} onBlur={(e) => setP({ deposit: { ...p.deposit, options: list(e.target.value) } })} /></Field>
-            <Field label="보증금 렌트료 반영 이율 (연 %)" hint="0이면 보증금을 내도 렌트료가 같습니다"><Input type="number" step="0.1" value={p.depositYield} onChange={(e) => setP({ depositYield: Number(e.target.value) })} /></Field>
-            <Field label="선납금 선택지 (%)" hint="비우면 선납 불가"><Input defaultValue={p.prepayRates.join(', ')} onBlur={(e) => setP({ prepayRates: list(e.target.value) })} /></Field>
-            <Field label="렌트료 끝자리 단위"><Select value={p.roundUnit} onChange={(e) => setP({ roundUnit: Number(e.target.value) as 100 })}><option value={10}>10원</option><option value={100}>100원</option><option value={1000}>1,000원</option></Select></Field>
+            <DepositEditor options={p.deposits} onChange={(deposits) => setP({ deposits })} />
             <Field label="가격 VAT"><Select value={p.vatIncluded ? 'y' : 'n'} onChange={(e) => setP({ vatIncluded: e.target.value === 'y' })}><option value="y">포함</option><option value="n">별도</option></Select></Field>
           </Group>
           <Group title="심사·자격">
@@ -188,7 +178,7 @@ function SupplierEditor({ s, onChange, onClose }: { s: Supplier; onChange: (s: S
 
       <div className="mt-5 flex justify-end gap-2 border-t border-slate-100 pt-4">
         <Button variant="outline" onClick={onClose}>취소</Button>
-        <Button onClick={() => { if (!s.name) return alert('업체명을 입력하세요'); if (!s.policy.terms.length || !s.policy.mileages.length || !s.policy.deposit.options.length) return alert('계약기간·약정거리·보증금 선택지를 하나 이상 넣으세요'); saveSupplier(s); onClose() }}>저장</Button>
+        <Button onClick={() => { if (!s.name) return alert('업체명을 입력하세요'); if (!s.policy.terms.length || !s.policy.mileages.length || !s.policy.deposits.length) return alert('계약기간·약정거리·보증금 선택지를 하나 이상 넣으세요'); saveSupplier(s); onClose() }}>저장</Button>
       </div>
     </Modal>
   )
@@ -200,6 +190,24 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
       <legend className="mb-2 text-sm font-bold">{title}</legend>
       <div className="grid gap-3 sm:grid-cols-2">{children}</div>
     </fieldset>
+  )
+}
+
+/** 보증금 선택지: 한 줄에 "code | 이름 | 금액(원, 선택)" */
+function DepositEditor({ options, onChange }: { options: DepositOption[]; onChange: (o: DepositOption[]) => void }) {
+  const text = options.map((d) => [d.code, d.label, d.amount ?? ''].join(' | ')).join('\n')
+  return (
+    <Field label="보증금 선택지 (한 줄에: 열 이름 code | 고객에게 보일 이름 | 금액)" hint="금액을 비우면 차량별 '보증금액' 열 값을 보여줍니다. 렌트료는 선택지마다 공급사 금액을 그대로 씁니다.">
+      <Textarea
+        rows={3}
+        defaultValue={text}
+        onBlur={(e) =>
+          onChange(
+            e.target.value.split('\n').map((line) => line.split('|').map((x) => x.trim())).filter(([c]) => c).map(([code, label, amount]) => ({ code, label: label || code, amount: amount ? Number(amount.replace(/[^0-9]/g, '')) : undefined })),
+          )
+        }
+      />
+    </Field>
   )
 }
 
@@ -241,6 +249,7 @@ function PenaltyEditor({ rule, onChange }: { rule: PenaltyRule; onChange: (r: Pe
 function ColumnMapEditor({ s, onChange }: { s: Supplier; onChange: (s: Supplier) => void }) {
   const t0 = s.policy.terms[0]
   const k0 = s.policy.mileages[0]
+  const d0 = s.policy.deposits[0]?.code ?? ''
   return (
     <div className="space-y-4">
       <p className="rounded-xl bg-slate-50 px-3 py-2 text-xs text-slate-600">
@@ -255,7 +264,7 @@ function ColumnMapEditor({ s, onChange }: { s: Supplier; onChange: (s: Supplier)
         ))}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="렌트료 열 이름 규칙" hint={`{term}=개월, {km}=km, {k}=천km, {man}=만km → 예: "${priceHeader(s, t0, k0)}"`}>
+        <Field label="렌트료 열 이름 규칙" hint={`{term}=개월, {km}=km, {k}=천km, {man}=만km, {dep}=보증금 code → 예: "${priceHeader(s, t0, k0, d0)}"`}>
           <Input value={s.priceColumnPattern} onChange={(e) => onChange({ ...s, priceColumnPattern: e.target.value })} />
         </Field>
         <Field label="업체 자료 금액 단위" hint="차량가·인수금·렌트료에 적용">

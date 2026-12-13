@@ -13,15 +13,16 @@ export const DB_VERSION = 5
 export const REBORN_EXAMPLE: Supplier = {
   id: 'sup-reborn',
   name: '리본카',
-  tier: 'api',
+  tier: 'excel',
   policyVerified: false,
   policy: {
     terms: [12, 24, 36],
     mileages: [10000, 20000, 30000],
-    deposit: { mode: 'rate', options: [0, 10, 20, 30] },
-    depositYield: 6,
-    prepayRates: [],
-    roundUnit: 100,
+    // 리본카는 계약기간·약정거리·보증금 유무별 고정 렌트료를 줍니다. 보증금액은 차량별로 받습니다.
+    deposits: [
+      { code: '무보증', label: '보증금 없음', amount: 0 },
+      { code: '보증금', label: '보증금 있음' },
+    ],
     vatIncluded: true,
     insurance: '대인 무한, 대물 1억, 자기신체 1억, 자차 포함(면책금 50만 원)',
     minAge: 21,
@@ -44,9 +45,9 @@ export const REBORN_EXAMPLE: Supplier = {
   columnMap: {
     공급사매물번호: '매물코드', 차대번호: '차대번호', 차량번호: '차량번호', 제조사: '브랜드', 모델: '모델명', 트림: '등급', 차종: '차종',
     최초등록: '최초등록', 주행거리: '주행(km)', 연료: '연료', 색상: '색상', 옵션: '옵션', 차량가격: '차량가', 인수금: '인수가',
-    출고가능일: '출고가능일', 상태: '판매상태', 원본링크: '상세URL',
+    보증금액: '보증금액', 출고가능일: '출고가능일', 상태: '판매상태', 원본링크: '상세URL',
   },
-  priceColumnPattern: '{term}개월_{man}만km',
+  priceColumnPattern: '{term}개월_{man}만km_{dep}',
   amountUnit: '원',
   markupType: 'fixed',
   markupValue: 0,
@@ -67,10 +68,10 @@ export const BNK_EXAMPLE: Supplier = {
   policy: {
     terms: [24, 36, 48, 60],
     mileages: [15000, 20000, 30000, 40000],
-    deposit: { mode: 'amount', options: [0, 3000000, 5000000, 10000000] },
-    depositYield: 4.8,
-    prepayRates: [0, 10, 20, 30],
-    roundUnit: 1000,
+    deposits: [
+      { code: '0', label: '보증금 0원', amount: 0 },
+      { code: '500', label: '보증금 500만 원', amount: 5000000 },
+    ],
     vatIncluded: true,
     insurance: '대인 무한, 대물 2억, 자기신체 1.5억, 자차 포함(면책금 30만 원)',
     minAge: 26,
@@ -95,7 +96,7 @@ export const BNK_EXAMPLE: Supplier = {
     최초등록: '최초등록일', 주행거리: '주행거리', 연료: '유종', 색상: '외장색', 옵션: '주요옵션', 차량가격: '차량가(천원)', 인수금: '잔존가(천원)',
     출고가능일: '출고가능일', 상태: '상태',
   },
-  priceColumnPattern: '월대여료_{term}M_{k}K',
+  priceColumnPattern: '월대여료_{term}M_{k}K_{dep}',
   amountUnit: '천원',
   markupType: 'fixed',
   markupValue: 0,
@@ -221,10 +222,11 @@ export function buildSeed(now = new Date()): DB {
     // BNK는 정비 포함이라 기본 렌트료가 조금 높습니다 (예시)
     const base = supplyPrice * (0.0195 + r() * 0.004) + (isBnk ? 85000 : 55000)
     const prices: PriceCell[] = []
-    for (const t of terms) for (const km of supplier.policy.mileages) {
-      const raw = base * termFactor[t] * mileageFactor[km]
-      prices.push({ term: t, mileage: km, supplyRent: isBnk ? Math.round(raw / 1000) * 1000 : Math.round(raw / 100) * 100 })
-    }
+    // 샘플 가격표: 보증금을 내는 선택지는 렌트료가 조금 낮게 (실제로는 공급사가 정한 금액 그대로 받음)
+    for (const t of terms) for (const km of supplier.policy.mileages) supplier.policy.deposits.forEach((dep, di) => {
+      const raw = base * termFactor[t] * mileageFactor[km] * (di === 0 ? 1 : isBnk ? 0.95 : 0.92)
+      prices.push({ term: t, mileage: km, deposit: dep.code, supplyRent: isBnk ? Math.round(raw / 1000) * 1000 : Math.round(raw / 100) * 100 })
+    })
     const tags: Offer['tags'] = []
     if (r() < 0.22) tags.push('특가')
     if (r() < 0.35) tags.push('즉시출고')
@@ -236,6 +238,7 @@ export function buildSeed(now = new Date()): DB {
       supplierId: supplier.id,
       supplierRef: isBnk ? `BNK${240000 + i * 37}` : `RB-${10000 + i * 37}`,
       supplyPrice,
+      depositAmount: isBnk ? undefined : Math.round((supplyPrice * 0.2) / 1000000) * 1000000,
       prices,
       // 수입차는 초과 주행 요금·연령 조건이 다른 경우 (차량별 예외 예시)
       policyOverride: m.body === '수입' ? { excessPerKm: 250, minAge: 26 } : undefined,
@@ -351,8 +354,8 @@ export function buildSeed(now = new Date()): DB {
       { id: 'st-4', name: '윤운영', role: '운영관리자' },
     ],
     syncLogs: [
-      { id: 'sl1', supplierId: 'sup-reborn', at: addDays(now, -0.1).toISOString(), source: 'API', created: 2, updated: 9, hidden: 1, duplicates: 0, errors: [] },
-      { id: 'sl2', supplierId: 'sup-reborn', at: addDays(now, -0.35).toISOString(), source: 'API', created: 0, updated: 0, hidden: 0, duplicates: 0, errors: ['응답 시간 초과 (30초) — 다음 주기에 다시 시도'] },
+      { id: 'sl1', supplierId: 'sup-reborn', at: addDays(now, -0.1).toISOString(), source: '엑셀', created: 2, updated: 9, hidden: 1, duplicates: 0, errors: [] },
+      { id: 'sl2', supplierId: 'sup-reborn', at: addDays(now, -0.35).toISOString(), source: '엑셀', created: 0, updated: 0, hidden: 0, duplicates: 0, errors: ['3행: 월 렌트료 없음 (예: "12개월_1만km_무보증" 열)'] },
       { id: 'sl3', supplierId: 'sup-bnk', at: addDays(now, -1).toISOString(), source: '엑셀', created: 3, updated: 8, hidden: 2, duplicates: 1, errors: ['12행: 모델명 "쏘렌토 MQ4 HEV"를 표준 모델에 매핑하지 못함'] },
     ],
     settlements,

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { CarImage } from '../../components/CarImage'
-import { Badge, Button, Card, Empty, Field, Input, Row, Segmented, Select, Sheet, Tag, Textarea } from '../../components/ui'
+import { Badge, Button, Card, Empty, Field, Input, Row, Segmented, Sheet, Tag, Textarea } from '../../components/ui'
 import { km, kmShort, manwon, regLabel, won } from '../../lib/format'
-import { buyoutLabel, defaultInputFor, depositAmount, mileagesOf, penaltyAt, penaltyText, termsOf } from '../../lib/pricing'
+import { buyoutLabel, defaultInputFor, depositAmount, depositsOf, mileagesOf, penaltyAt, penaltyText, termsOf } from '../../lib/pricing'
 import { createConsultation, listing, quote, toggleCompare, track, useCompare, useSession, useStore } from '../../lib/store'
 import type { QuoteInput } from '../../lib/types'
 import { BrokerNotice, FavButton, Header, SupplierBadge, useLogin } from '../shared'
@@ -42,7 +42,7 @@ export default function Detail() {
 
   const apply = () => {
     if (!user) return openLogin('렌트 신청은 로그인 후 진행할 수 있어요')
-    const p = new URLSearchParams({ term: String(q.term), mileage: String(q.mileage), dep: String(q.depositOption), pre: String(q.prepayRate) })
+    const p = new URLSearchParams({ term: String(q.term), mileage: String(q.mileage), dep: q.depositOption })
     nav(`/apply/${o.id}?${p}`)
   }
 
@@ -80,38 +80,28 @@ export default function Detail() {
               {q.discount > 0 && <Badge tone="amber">프로모션 월 {won(q.discount)} 할인 적용</Badge>}
             </div>
             <div className="mt-4 space-y-3.5">
-              <Field group label="계약기간"><Segmented value={q.term} options={termsOf(o, pol)} onChange={(t) => change({ term: t })} format={(t) => `${t}개월`} /></Field>
-              <Field group label="연간 약정 주행거리"><Segmented value={q.mileage} options={mileagesOf(o, pol)} onChange={(m) => change({ mileage: m })} format={kmShort} /></Field>
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="보증금">
-                  <Select value={q.depositOption} onChange={(e) => change({ depositOption: Number(e.target.value) })}>
-                    {pol.deposit.options.map((r) => {
-                      const amt = depositAmount(pol, o.supplyPrice, r)
-                      return <option key={r} value={r}>{amt === 0 ? '0원' : pol.deposit.mode === 'rate' ? `${r}% (${manwon(amt)})` : manwon(amt)}</option>
-                    })}
-                  </Select>
-                </Field>
-                <Field label="선납금">
-                  {pol.prepayRates.length ? (
-                    <Select value={q.prepayRate} onChange={(e) => change({ prepayRate: Number(e.target.value) })}>
-                      {pol.prepayRates.map((r) => <option key={r} value={r}>{r === 0 ? '0원' : `${r}% (${manwon((o.supplyPrice * r) / 100)})`}</option>)}
-                    </Select>
-                  ) : (
-                    <p className="rounded-xl bg-slate-50 px-3 py-2.5 text-sm text-slate-500">{sup.name}는 선납 없음</p>
-                  )}
-                </Field>
-              </div>
+              <Field group label="계약기간"><Segmented value={q.term} options={termsOf(o)} onChange={(t) => change({ term: t })} format={(t) => `${t}개월`} /></Field>
+              <Field group label="연간 약정 주행거리"><Segmented value={q.mileage} options={mileagesOf(o, q.term)} onChange={(m) => change({ mileage: m })} format={kmShort} /></Field>
+              <Field group label="보증금">
+                <Segmented
+                  value={q.depositOption}
+                  options={depositsOf(o, pol, q.term, q.mileage).map((d) => d.code)}
+                  onChange={(c) => change({ depositOption: c })}
+                  format={(c) => {
+                    const d = pol.deposits.find((x) => x.code === c)!
+                    const amt = depositAmount(d, o)
+                    return amt && d.amount === undefined ? `${d.label} (${manwon(amt)})` : d.label
+                  }}
+                />
+              </Field>
             </div>
             <div className="mt-4 rounded-xl bg-slate-50 px-3 py-2">
-              <Row k="보증금 (만기 시 돌려받음)" v={won(q.deposit)} />
-              <Row k="선납금" v={won(q.prepay)} />
+              <Row k="보증금 (만기 시 돌려받음)" v={q.deposit ? won(q.deposit) : q.depositLabel} />
               <Row k="배송" v={pol.deliveryNote || (pol.deliveryFee ? won(pol.deliveryFee) : '무료')} />
               <Row k={`${q.term}개월 총 이용료`} v={won(q.totalCost)} strong />
             </div>
             <p className="mt-2 text-xs text-slate-500">
-              {sup.name}가 정한 금액 그대로입니다.{pol.depositYield > 0 ? ' 보증금' : ''}{pol.depositYield > 0 && pol.prepayRates.length ? '·' : ''}{pol.prepayRates.length ? '선납금' : ''}
-              {pol.depositYield > 0 || pol.prepayRates.length ? '을 높이면 월 렌트료가 내려갑니다. ' : ' 보증금을 내도 월 렌트료는 같습니다. '}
-              최종 금액은 {sup.name} 심사·계약에서 확정됩니다.
+              {sup.name}가 계약기간·약정거리·보증금별로 정한 고정 렌트료입니다. 최종 금액은 {sup.name} 심사·계약에서 확정됩니다.
             </p>
           </Card>
 

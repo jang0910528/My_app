@@ -1,7 +1,8 @@
 // 다시타 표준 데이터 모델
 // 공급업체마다 다른 차량·계약 정보를 이 형식 하나로 맞춰 저장합니다.
 
-export type IntegrationTier = 'api' | 'excel' | 'manual'
+/** 공급사 매물 받는 방식 (API 연동은 받지 못함) */
+export type IntegrationTier = 'excel' | 'manual'
 export type FeeType = 'rate' | 'fixed'
 export type Fuel = '가솔린' | '디젤' | '하이브리드' | '전기' | 'LPG'
 export type BodyType = '경차' | '세단' | 'SUV' | 'RV' | '수입'
@@ -13,20 +14,27 @@ export type PenaltyRule =
   | { kind: 'months'; months: number } // 월 렌트료 n개월분
 
 /**
+ * 보증금 선택지. 렌트료는 공급사가 선택지별로 정한 고정 금액이며 다시타는 계산하지 않습니다.
+ * code는 가격표·엑셀 열 이름에 쓰는 짧은 이름입니다 (예: 무보증, 보증금).
+ */
+export interface DepositOption {
+  code: string
+  label: string
+  /** 보증금 금액(원). 비우면 차량별 보증금액(엑셀 열) 또는 rate로 계산해 보여주기만 함 */
+  amount?: number
+  /** 차량가 대비 % (금액 안내용) */
+  rate?: number
+}
+
+/**
  * 공급사 조건 정책
  * 같은 공급사 매물은 이 조건을 그대로 물려받고, 차량별로 다른 부분만 매물에서 덮어씁니다.
  */
 export interface SupplierPolicy {
   terms: number[] // 계약기간 (개월)
   mileages: number[] // 연 약정 주행거리 (km)
-  /** 보증금: rate면 차량가 대비 %, amount면 금액(원) */
-  deposit: { mode: 'rate' | 'amount'; options: number[] }
-  /** 보증금이 월 렌트료를 줄이는 연 이율 (%). 0이면 보증금을 내도 렌트료가 같습니다 */
-  depositYield: number
-  /** 선납금: 차량가 대비 %. 비어 있으면 선납 불가 */
-  prepayRates: number[]
-  /** 월 렌트료 끝자리 처리 단위 (원) */
-  roundUnit: 10 | 100 | 1000
+  /** 보증금 선택지 (렌트료표의 세 번째 기준) */
+  deposits: DepositOption[]
   vatIncluded: boolean
   insurance: string
   minAge: number
@@ -54,7 +62,7 @@ export type ColumnMap = Partial<Record<StdField, string>>
 
 export const STD_FIELDS = [
   '공급사매물번호', '차대번호', '차량번호', '제조사', '모델', '트림', '차종', '최초등록', '주행거리', '연료', '색상', '옵션',
-  '차량가격', '인수금', '출고가능일', '상태', '원본링크',
+  '차량가격', '보증금액', '인수금', '출고가능일', '상태', '원본링크',
 ] as const
 export type StdField = (typeof STD_FIELDS)[number]
 
@@ -69,7 +77,7 @@ export interface Supplier {
   policyCheckedAt?: string
   /** 엑셀 열 매칭 (업체 양식 그대로 올리기) */
   columnMap: ColumnMap
-  /** 렌트료 열 머리글. {term}, {km}이 계약기간·약정거리로 바뀝니다 */
+  /** 렌트료 열 머리글. {term} 개월, {km}/{k}/{man} 약정거리, {dep} 보증금 code */
   priceColumnPattern: string
   /** 업체 자료의 금액 단위 */
   amountUnit: '원' | '천원' | '만원'
@@ -114,11 +122,12 @@ export interface Vehicle {
   history: HistoryItem[]
 }
 
-/** 조건별 공급 렌트료 (공급업체가 주는 표) */
+/** 공급사가 정한 고정 렌트료 한 칸: 계약기간 × 약정거리 × 보증금 */
 export interface PriceCell {
   term: number // 개월
   mileage: number // 연 약정 주행거리 km
-  supplyRent: number // 공급 월 렌트료 (VAT 포함)
+  deposit: string // DepositOption.code
+  supplyRent: number // 공급사 월 렌트료 (그대로 사용)
 }
 
 /** 공급사 매물 — 가격표와 차량별 예외 조건 */
@@ -128,7 +137,8 @@ export interface Offer {
   supplierId: string
   supplierRef: string // 공급업체 쪽 매물 번호
   sourceUrl?: string // 공급사 원본 매물 링크
-  supplyPrice: number // 차량가격 (보증금·선납금 계산 기준)
+  supplyPrice: number // 차량가격 (안내용)
+  depositAmount?: number // 이 차량의 보증금액 (공급사가 차량별로 주는 경우)
   prices: PriceCell[]
   /** 이 차량만 공급사 정책과 다른 조건 */
   policyOverride?: Partial<SupplierPolicy>
@@ -165,17 +175,15 @@ export interface User {
 export interface QuoteInput {
   term: number
   mileage: number
-  /** 보증금 선택값: 정책이 rate면 %, amount면 원 */
-  depositOption: number
-  prepayRate: number
+  depositOption: string // DepositOption.code
 }
 
 export interface Quote extends QuoteInput {
   offerId: string
   supplierId: string
-  deposit: number
-  prepay: number
-  supplyRent: number // 공급사 월 렌트료 (조건 반영)
+  deposit: number // 보증금 금액 (알 수 없으면 0)
+  depositLabel: string
+  supplyRent: number // 공급사 고정 월 렌트료
   markup: number // 다시타 가산액 (기본 0)
   discount: number // 공급사 프로모션 할인
   monthly: number // 고객 월 렌트료
@@ -277,7 +285,7 @@ export interface SyncLog {
   id: string
   supplierId: string
   at: string
-  source: 'API' | '엑셀' | '수동'
+  source: '엑셀' | '수동'
   created: number
   updated: number
   hidden: number

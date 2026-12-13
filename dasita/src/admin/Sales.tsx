@@ -60,7 +60,7 @@ export function Applications() {
               <Td>{u?.name}<p className="text-xs text-slate-500">{u?.phone}</p></Td>
               <Td>{s.name}{x.supplierRef && <p className="text-xs text-slate-500">{x.supplierRef}</p>}</Td>
               <Td>{v.maker} {v.model}<p className="text-xs text-slate-500">{v.plate}</p></Td>
-              <Td className="text-xs">{x.quote.term}개월 · {kmShort(x.quote.mileage)} · 보증금 {manwon(x.quote.deposit)}</Td>
+              <Td className="text-xs">{x.quote.term}개월 · {kmShort(x.quote.mileage)} · {x.quote.depositLabel}</Td>
               <Td className="tabular font-semibold">{won(x.quote.monthly)}</Td>
               {canSee(staff.role, 'cost') && <Td className="tabular text-emerald-700">{manwon(x.quote.expectedProfit)}</Td>}
               <Td>{d.staff.find((s) => s.id === x.staffId)?.name ?? <span className="text-slate-400">미배정</span>}</Td>
@@ -85,7 +85,7 @@ export function Applications() {
                 <div className="rounded-xl bg-slate-50 p-3">
                   <p className="font-semibold">{v.maker} {v.model} {v.trim} ({v.plate})</p>
                   <p className="text-slate-500">공급사: <b>{s.name}</b> · 매물 {o.supplierRef} · {s.policy.screening}</p>
-                  <p className="mt-1">{a.quote.term}개월 · 연 {kmShort(a.quote.mileage)} · 보증금 {won(a.quote.deposit)} · 선납 {won(a.quote.prepay)}</p>
+                  <p className="mt-1">{a.quote.term}개월 · 연 {kmShort(a.quote.mileage)} · {a.quote.depositLabel}{a.quote.deposit ? ` ${won(a.quote.deposit)}` : ''}</p>
                   <p>고객 월 {won(a.quote.monthly)}{canSee(staff.role, 'cost') && <> · 중개 수수료 <b className="text-emerald-700">{won(a.quote.commission)}</b>{a.quote.markup > 0 && ` + 가산 ${won(a.quote.markup * a.quote.term)}`}</>}</p>
                   {a.supplierRef && <p>{s.name} 접수번호 {a.supplierRef}</p>}
                   {a.contractNo && <p>{s.name} 계약번호 {a.contractNo}</p>}
@@ -110,7 +110,7 @@ export function Applications() {
                     <p>고객 {u?.name} / {u?.phone} / 만 {a.eligibility.age}세 / 면허 {a.eligibility.licenseYears}년</p>
                     <p>매물 {o.supplierRef} ({v.model} {v.plate}) / {a.quote.term}개월 · 연 {kmShort(a.quote.mileage)} · 보증금 {won(a.quote.deposit)} · 월 {won(a.quote.monthly)}</p>
                     <p>서류 {a.documents.length}건 · 제3자 제공 동의 {date(a.consent.at)}</p>
-                    <p className="mt-1 text-slate-500">운영에서는 공급사 API 또는 공급사 담당자 메일·포털로 전달합니다.</p>
+                    <p className="mt-1 text-slate-500">운영에서는 공급사 담당자 메일·포털 등 합의한 방법으로 전달합니다.</p>
                   </div>
                 )}
                 {(a.status === '신청접수' || a.status === '공급사계약') && (

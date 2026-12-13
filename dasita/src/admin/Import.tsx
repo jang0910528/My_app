@@ -12,8 +12,8 @@ function sampleFor(s: Supplier): (string | number)[][] {
   const mk = (ref: string, v: Partial<Vehicle>, price: number, base: number, buyout: number): { v: Vehicle; o: Offer } => ({
     v: { id: '', plate: '', maker: '', model: '', trim: '', body: '세단', firstRegistered: '', year: 0, mileage: 0, fuel: '가솔린', color: '흰색', colorHex: '', options: [], photoCount: 0, history: [], ...v },
     o: {
-      id: '', vehicleId: '', supplierId: s.id, supplierRef: ref, supplyPrice: price, buyoutPrice: buyout, availableFrom: '2026-12-20', status: 'available', tags: [], createdAt: '', updatedAt: '',
-      prices: s.policy.terms.flatMap((t) => s.policy.mileages.map((k) => ({ term: t, mileage: k, supplyRent: Math.round(base * (f[t] ?? 1) * (f[k] ?? 1)) }))),
+      id: '', vehicleId: '', supplierId: s.id, supplierRef: ref, supplyPrice: price, depositAmount: Math.round((price * 0.2) / 1000000) * 1000000, buyoutPrice: buyout, availableFrom: '2026-12-20', status: 'available', tags: [], createdAt: '', updatedAt: '',
+      prices: s.policy.terms.flatMap((t) => s.policy.mileages.flatMap((k) => s.policy.deposits.map((d, di) => ({ term: t, mileage: k, deposit: d.code, supplyRent: Math.round((base * (f[t] ?? 1) * (f[k] ?? 1) * (di ? 0.93 : 1)) / 1000) * 1000 })))),
     },
   })
   const rows = rowsInSupplierFormat(s, [
@@ -75,7 +75,7 @@ export default function Import() {
                 <li>모델명을 표준 이름으로 맞춤 (예: "더 뉴 쏘렌토 MQ4" → "쏘렌토")</li>
                 <li>차대번호, 없으면 차량번호로 중복 확인 — 다른 업체에 같은 차가 있으면 건너뜀</li>
                 <li>기존 매물은 가격·주행거리·상태 변경분만 반영</li>
-                <li>렌트료는 공급사 정책의 계약기간 × 약정거리 열을 모두 읽음 (계산하지 않고 업체 금액 그대로)</li>
+                <li>렌트료는 계약기간 × 약정거리 × 보증금 열을 모두 읽음 (계산하지 않고 업체 고정 금액 그대로)</li>
                 <li>상태가 "판매완료"인 차량은 고객 화면에서 숨김</li>
                 <li>오류 행은 건너뛰고 연동 기록에 남김 (공급사 화면에서 확인)</li>
               </ol>

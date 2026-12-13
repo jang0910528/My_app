@@ -28,8 +28,7 @@ export default function Apply() {
   const input = {
     term: Number(params.get('term')) || l.baseQuote.term,
     mileage: Number(params.get('mileage')) || l.baseQuote.mileage,
-    depositOption: Number(params.get('dep')) || 0,
-    prepayRate: Number(params.get('pre')) || 0,
+    depositOption: params.get('dep') ?? l.baseQuote.depositOption,
   }
   const q = quote(l.offer.id, input)
   const steps = ['조건·자격 확인', '본인인증', '서류·동의']
@@ -67,8 +66,7 @@ export default function Apply() {
               <div className="mt-3 border-t border-slate-100 pt-2">
                 <Row k="계약기간" v={`${q.term}개월`} />
                 <Row k="약정 주행거리" v={`연 ${kmShort(q.mileage)}`} />
-                <Row k="보증금" v={won(q.deposit)} />
-                <Row k="선납금" v={won(q.prepay)} />
+                <Row k="보증금" v={q.deposit ? `${q.depositLabel} (${won(q.deposit)})` : q.depositLabel} />
                 <Row k="월 렌트료" v={won(q.monthly)} strong />
               </div>
             </Card>

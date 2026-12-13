@@ -2,7 +2,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { CarImage } from '../../components/CarImage'
 import { Button, Empty } from '../../components/ui'
 import { km, regLabel, won } from '../../lib/format'
-import { buyoutLabel, penaltyText } from '../../lib/pricing'
+import { buyoutLabel, penaltyText, termsOf } from '../../lib/pricing'
 import { listing, toggleCompare, useCompare, useSession, useStore } from '../../lib/store'
 import { Header, ListingCard, Page, useLogin } from '../shared'
 
@@ -49,15 +49,15 @@ export function Compare() {
   const rows: [string, (l: (typeof items)[number]) => React.ReactNode][] = [
     ['렌터카사', (l) => <b>{l.supplier.name}</b>],
     ['월 렌트료', (l) => <b className={l.fromMonthly === best ? 'text-brand-700' : ''}>{won(l.fromMonthly)}</b>],
-    ['기준 조건', (l) => `${l.baseQuote.term}개월 · 연 ${(l.baseQuote.mileage / 10000).toLocaleString()}만km`],
+    ['기준 조건', (l) => `${l.baseQuote.term}개월 · 연 ${(l.baseQuote.mileage / 10000).toLocaleString()}만km · ${l.baseQuote.depositLabel}`],
     ['최초 등록', (l) => regLabel(l.vehicle.firstRegistered)],
     ['주행거리', (l) => km(l.vehicle.mileage)],
     ['연료', (l) => l.vehicle.fuel],
     ['사고 이력', (l) => (l.vehicle.history.some((h) => h.kind === '사고') ? '있음' : '무사고')],
     ['심사', (l) => l.policy.screening],
     ['계약 가능 연령', (l) => `만 ${l.policy.minAge}세 이상`],
-    ['보증금 선택', (l) => (l.policy.deposit.mode === 'rate' ? `차량가의 ${l.policy.deposit.options.join('/')}%` : l.policy.deposit.options.map((x) => (x ? `${x / 10000}만` : '0')).join('/'))],
-    ['선납금', (l) => (l.policy.prepayRates.length ? `${l.policy.prepayRates.join('/')}%` : '없음')],
+    ['보증금 선택', (l) => l.policy.deposits.map((d) => d.label).join(' / ')],
+    ['계약기간', (l) => `${termsOf(l.offer).join('/')}개월`],
     ['정비', (l) => (l.policy.maintenanceIncluded ? '포함' : '미포함')],
     ['초과 주행', (l) => `${won(l.policy.excessPerKm)}/km`],
     ['위약금', (l) => penaltyText(l.policy.penalty)],

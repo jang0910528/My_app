@@ -9,7 +9,11 @@ import { canSee, Modal, PageHead, Table, Td, useStaff } from './shared'
 const STATUS_LABEL: Record<Offer['status'], string> = { available: '판매중', reserved: '계약대기', sold: '판매완료', hidden: '숨김' }
 /** 공급사 정책의 기간 × 약정거리로 가격표 칸을 만들고, 이미 있는 금액은 유지 */
 const gridFor = (s: Supplier, prev: PriceCell[] = []): PriceCell[] =>
-  s.policy.terms.flatMap((term) => s.policy.mileages.map((mileage) => ({ term, mileage, supplyRent: prev.find((p) => p.term === term && p.mileage === mileage)?.supplyRent ?? 0 })))
+  s.policy.terms.flatMap((term) =>
+    s.policy.mileages.flatMap((mileage) =>
+      s.policy.deposits.map((d) => ({ term, mileage, deposit: d.code, supplyRent: prev.find((p) => p.term === term && p.mileage === mileage && p.deposit === d.code)?.supplyRent ?? 0 })),
+    ),
+  )
 
 const STATUS_TONE: Record<Offer['status'], 'green' | 'amber' | 'slate' | 'red'> = { available: 'green', reserved: 'amber', sold: 'slate', hidden: 'red' }
 
@@ -106,7 +110,8 @@ function Editor({ initial, onClose }: { initial: { v: Vehicle; o: Offer }; onClo
   }
   const numOv = (k: 'minAge' | 'excessPerKm' | 'deliveryFee') => (e: React.ChangeEvent<HTMLInputElement>) => setOv(k, e.target.value === '' ? undefined : Number(e.target.value))
 
-  const setCell = (term: number, mileage: number, val: number) => setO({ ...o, prices: grid.map((p) => (p.term === term && p.mileage === mileage ? { ...p, supplyRent: val } : p)) })
+  const setCell = (term: number, mileage: number, dep: string, val: number) =>
+    setO({ ...o, prices: grid.map((p) => (p.term === term && p.mileage === mileage && p.deposit === dep ? { ...p, supplyRent: val } : p)) })
   const save = () => {
     if (!v.model || !v.plate) return alert('모델과 차량번호를 입력하세요')
     if (!filled.length) return alert('공급사 렌트료를 한 칸 이상 입력하세요')
@@ -143,7 +148,8 @@ function Editor({ initial, onClose }: { initial: { v: Vehicle; o: Offer }; onClo
           <div className="grid grid-cols-2 gap-3">
             <Field label="공급사" hint="바꾸면 그 공급사 조건·가격표 모양으로 바뀝니다"><Select value={o.supplierId} onChange={(e) => setO({ ...o, supplierId: e.target.value })}>{d.suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select></Field>
             <Field label="공급사 매물번호"><Input value={o.supplierRef} onChange={(e) => setO({ ...o, supplierRef: e.target.value })} /></Field>
-            <Field label="차량가격 (원)" hint="보증금·선납금 % 계산 기준"><Input type="number" value={o.supplyPrice} onChange={(e) => setO({ ...o, supplyPrice: Number(e.target.value) })} /></Field>
+            <Field label="보증금액 (원, 선택)" hint="공급사가 차량별 보증금액을 주면 입력"><Input type="number" value={o.depositAmount ?? 0} onChange={(e) => setO({ ...o, depositAmount: Number(e.target.value) || undefined })} /></Field>
+            <Field label="차량가격 (원)" hint="안내용"><Input type="number" value={o.supplyPrice} onChange={(e) => setO({ ...o, supplyPrice: Number(e.target.value) })} /></Field>
             <Field label="출고 가능일"><Input type="date" value={o.availableFrom} onChange={(e) => setO({ ...o, availableFrom: e.target.value })} /></Field>
             <Field label="공급사 원본 링크"><Input value={o.sourceUrl ?? ''} onChange={(e) => setO({ ...o, sourceUrl: e.target.value || undefined })} placeholder="https://" /></Field>
             {pol.buyout === 'fixed' && <Field label="만기 인수금 (36개월 기준, 원)"><Input type="number" value={o.buyoutPrice ?? 0} onChange={(e) => setO({ ...o, buyoutPrice: Number(e.target.value) || undefined })} /></Field>}
@@ -184,19 +190,22 @@ function Editor({ initial, onClose }: { initial: { v: Vehicle; o: Offer }; onClo
                 <h4 className="text-sm font-semibold">{sup.name} 월 렌트료표 (VAT {sup.policy.vatIncluded ? '포함' : '별도'}, 원)</h4>
                 <span className="text-xs text-slate-500">빈 칸(0)은 그 조건 없음</span>
               </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs">
-                  <thead><tr><th className="p-1 text-left text-slate-500">기간＼연 주행</th>{kms.map((k) => <th key={k} className="p-1 text-slate-500">{k / 10000}만km</th>)}</tr></thead>
-                  <tbody>
-                    {terms.map((t) => (
-                      <tr key={t}>
-                        <td className="p-1 font-medium">{t}개월</td>
-                        {kms.map((k) => <td key={k} className="p-1"><input type="number" value={grid.find((p) => p.term === t && p.mileage === k)?.supplyRent ?? 0} onChange={(e) => setCell(t, k, Number(e.target.value))} className="w-full rounded-md border border-slate-200 px-1.5 py-1 text-right tabular" /></td>)}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              {sup.policy.deposits.map((dep) => (
+                <div key={dep.code} className="overflow-x-auto">
+                  <p className="mb-1 text-xs font-semibold text-slate-600">{dep.label}</p>
+                  <table className="w-full text-xs">
+                    <thead><tr><th className="p-1 text-left text-slate-500">기간＼연 주행</th>{kms.map((k) => <th key={k} className="p-1 text-slate-500">{k / 10000}만km</th>)}</tr></thead>
+                    <tbody>
+                      {terms.map((t) => (
+                        <tr key={t}>
+                          <td className="p-1 font-medium">{t}개월</td>
+                          {kms.map((k) => <td key={k} className="p-1"><input type="number" aria-label={`${t}개월 ${k}km ${dep.label}`} value={grid.find((p) => p.term === t && p.mileage === k && p.deposit === dep.code)?.supplyRent ?? 0} onChange={(e) => setCell(t, k, dep.code, Number(e.target.value))} className="w-full rounded-md border border-slate-200 px-1.5 py-1 text-right tabular" /></td>)}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ))}
               <div className="grid grid-cols-2 gap-3">
                 <Field group label="차량별 가산액 (보통 비움 = 공급사 금액 그대로)">
                   <div className="flex gap-2">
@@ -208,7 +217,7 @@ function Editor({ initial, onClose }: { initial: { v: Vehicle; o: Offer }; onClo
                 </Field>
                 {preview && (
                   <div className="rounded-xl bg-brand-50 p-3 text-sm">
-                    <p className="text-xs text-slate-500">기본 조건 ({preview.term}개월·연 {preview.mileage / 10000}만km)</p>
+                    <p className="text-xs text-slate-500">기본 조건 ({preview.term}개월·연 {preview.mileage / 10000}만km·{preview.depositLabel})</p>
                     <p>{sup.name} {won(preview.supplyRent)} → <b>고객 {won(preview.monthly)}</b></p>
                     <p className="text-xs text-emerald-700">중개 수수료 {manwon(preview.commission)}{preview.markup > 0 && ` + 가산 ${manwon(preview.markup * preview.term)}`} (계약 1건)</p>
                   </div>

@@ -146,7 +146,7 @@ export function ListingCard({ l, compact }: { l: Listing; compact?: boolean }) {
         <p className="truncate text-xs text-slate-500">{v.trim} · {regLabel(v.firstRegistered)} · {kmShort(v.mileage)} · {v.fuel}</p>
         <div className="mt-2 flex items-end justify-between">
           <div>
-            <p className="text-[11px] text-slate-500">월 렌트료 ({l.baseQuote.term}개월·보증금 {l.baseQuote.deposit ? manwon(l.baseQuote.deposit) : '0원'})</p>
+            <p className="text-[11px] text-slate-500">월 렌트료 ({l.baseQuote.term}개월·{l.baseQuote.depositLabel})</p>
             <p className="tabular text-lg font-extrabold text-brand-700">
               {l.baseQuote.discount > 0 && <span className="mr-1 text-xs font-medium text-slate-400 line-through">{manwon(l.baseQuote.monthly + l.baseQuote.discount)}</span>}
               {manwon(l.fromMonthly)}
