@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Avatar, Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Page, Select, Textarea, useLoad } from '../components/ui'
 import { api } from '../lib/api'
+import { formatPhone, isValidPhone, PHONE_ERROR } from '../lib/phone'
 import { useMe } from '../lib/auth'
 import { downloadCsv } from '../lib/csv'
 import { formatDate, won } from '../lib/format'
@@ -187,6 +188,7 @@ function EditMemberCard({ p, onClose, onSaved }: { p: Profile; onClose: () => vo
   async function save() {
     setError('')
     if (!name.trim()) return setError('이름을 넣어 주세요.')
+    if (phone.trim() !== (p.phone ?? '') && !isValidPhone(phone)) return setError(PHONE_ERROR)
     setBusy(true)
     try {
       await api.updateMember(p.id, { name: name.trim(), cohort: cohort ? Number(cohort) : null, phone: phone.trim() })
@@ -204,7 +206,7 @@ function EditMemberCard({ p, onClose, onSaved }: { p: Profile; onClose: () => vo
       <Field label="이름"><Input value={name} onChange={(e) => setName(e.target.value)} /></Field>
       <div className="grid grid-cols-2 gap-2">
         <Field label="기수"><Input value={cohort} inputMode="numeric" onChange={(e) => setCohort(e.target.value.replace(/\D/g, ''))} /></Field>
-        <Field label="연락처"><Input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="010-0000-0000" /></Field>
+        <Field label="연락처"><Input type="tel" value={phone} onChange={(e) => setPhone(formatPhone(e.target.value))} placeholder="010-0000-0000" /></Field>
       </div>
       <p className="text-xs text-slate-500">로그인 이메일은 여기서 바꿀 수 없어요.</p>
       <ErrorText>{error}</ErrorText>

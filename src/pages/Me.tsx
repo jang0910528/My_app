@@ -3,6 +3,7 @@ import { ChangePasswordCard } from './Password'
 import { Link } from 'react-router-dom'
 import { Avatar, Badge, Button, Card, ErrorText, Field, Icon, Input, Page, Select, Textarea, Toggle } from '../components/ui'
 import { api } from '../lib/api'
+import { formatPhone, isValidPhone, PHONE_ERROR } from '../lib/phone'
 import { useAuth, useMe } from '../lib/auth'
 import { resetDemo } from '../lib/demoApi'
 import { resizeImage } from '../lib/image'
@@ -72,6 +73,8 @@ export default function Me() {
     setMsg('')
     try {
       if (isExec && !form.exec_title?.trim()) throw new Error('집행부 직책을 입력해 주세요.')
+      // 휴대폰 번호를 바꿨을 때는 010으로 시작하는 번호인지 확인
+      if ((form.phone ?? '') !== (me.phone ?? '') && !isValidPhone(form.phone ?? '')) throw new Error(PHONE_ERROR)
       const patch = { ...form, exec_title: isExec ? form.exec_title!.trim() : '', exec_duty: isExec ? (form.exec_duty ?? '').trim() : '' }
       if (hasOptionalData(patch) && !(await ensureOptionalConsent())) throw new Error('선택 항목(병과·지역·직장·소개 등)을 비우거나 선택 동의 후 저장해 주세요.')
       await api.updateMyProfile(patch.service_status === 'active' ? { ...patch, company: '', job_title: '', discharge_year: null } : patch)
@@ -207,7 +210,7 @@ export default function Me() {
             <Field label="직책"><Input value={form.job_title ?? ''} onChange={(e) => set('job_title', e.target.value)} /></Field>
           </div>
         )}
-        <Field label="휴대폰"><Input value={form.phone ?? ''} inputMode="tel" onChange={(e) => set('phone', e.target.value)} /></Field>
+        <Field label="휴대폰"><Input value={form.phone ?? ''} inputMode="tel" placeholder="010-1234-5678" onChange={(e) => set('phone', formatPhone(e.target.value))} /></Field>
         <Field label="연락용 이메일"><Input type="email" value={form.email ?? ''} onChange={(e) => set('email', e.target.value)} /></Field>
         <Field label="한 줄 소개"><Textarea value={form.bio ?? ''} onChange={(e) => set('bio', e.target.value)} rows={3} className="min-h-20" /></Field>
 

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Button, ErrorText, Field, Input, Tabs } from '../components/ui'
 import { api, kakaoEnabled } from '../lib/api'
 import { useAuth } from '../lib/auth'
+import { formatPhone, isValidPhone, PHONE_ERROR } from '../lib/phone'
 import { ConsentChecks, PrivacyPolicy, type ConsentState } from '../components/Privacy'
 
 type Mode = 'login' | 'signup' | 'reset'
@@ -33,8 +34,10 @@ export default function Login() {
       if (mode === 'login') await api.signIn(email.trim(), password)
       else if (mode === 'signup') {
         if (!name.trim() || !cohort) throw new Error('이름과 기수를 입력해 주세요.')
+        if (!phone.trim()) throw new Error('휴대폰 번호를 입력해 주세요.')
+        if (!isValidPhone(phone)) throw new Error(PHONE_ERROR)
         if (!consent.required || !consent.share) throw new Error('[필수] 동의 항목에 모두 동의해 주세요.')
-        await api.signUp({ email: email.trim(), password, name: name.trim(), cohort: Number(cohort), phone: phone.trim(), privacy_optional: consent.optional })
+        await api.signUp({ email: email.trim(), password, name: name.trim(), cohort: Number(cohort), phone: formatPhone(phone), privacy_optional: consent.optional })
         if (api.mode === 'supabase') setInfo('가입 신청이 접수되었습니다. 이메일로 받은 인증 링크를 눌러 주세요.')
       } else {
         await api.resetPassword(email.trim())
@@ -103,9 +106,12 @@ export default function Login() {
                     <Input value={cohort} onChange={(e) => setCohort(e.target.value.replace(/\D/g, ''))} placeholder="120" inputMode="numeric" />
                   </Field>
                 </div>
-                <Field label="휴대폰 번호">
-                  <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="010-1234-5678" inputMode="tel" autoComplete="tel" />
+                <Field label="휴대폰 번호 (필수)">
+                  <Input value={phone} onChange={(e) => setPhone(formatPhone(e.target.value))} placeholder="010-1234-5678" inputMode="tel" autoComplete="tel" />
                 </Field>
+                {phone.replace(/\D/g, '').length >= 3 && !phone.replace(/\D/g, '').startsWith('010') && (
+                  <p className="-mt-2 text-xs text-red-600">휴대폰 번호는 010으로 시작해야 해요.</p>
+                )}
               </>
             )}
             <Field label="이메일">
