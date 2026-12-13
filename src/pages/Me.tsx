@@ -5,7 +5,7 @@ import { api } from '../lib/api'
 import { useAuth, useMe } from '../lib/auth'
 import { resetDemo } from '../lib/demoApi'
 import { resizeImage } from '../lib/image'
-import { RANKS, type ProfileUpdate } from '../lib/types'
+import { EXEC_TITLES, RANKS, type ProfileUpdate } from '../lib/types'
 import { serviceLabel } from '../lib/format'
 
 const BRANCHES = ['함정', '항공', '정보', '정보통신', '보급', '조함', '병기', '재정', '공병', '헌병', '정훈', '법무', '의무', '군종', '해병', '기타']
@@ -30,7 +30,10 @@ export default function Me() {
     service_status: me.service_status ?? 'reserve',
     rank: me.rank ?? '',
     discharge_year: me.discharge_year ?? null,
+    exec_title: me.exec_title ?? '',
+    exec_duty: me.exec_duty ?? '',
   })
+  const [isExec, setIsExec] = useState(!!me.exec_title)
   const [msg, setMsg] = useState('')
   const [error, setError] = useState('')
   const [photoBusy, setPhotoBusy] = useState(false)
@@ -55,7 +58,9 @@ export default function Me() {
     setError('')
     setMsg('')
     try {
-      await api.updateMyProfile(form.service_status === 'active' ? { ...form, company: '', job_title: '', discharge_year: null } : form)
+      if (isExec && !form.exec_title?.trim()) throw new Error('집행부 직책을 입력해 주세요.')
+      const patch = { ...form, exec_title: isExec ? form.exec_title!.trim() : '', exec_duty: isExec ? (form.exec_duty ?? '').trim() : '' }
+      await api.updateMyProfile(patch.service_status === 'active' ? { ...patch, company: '', job_title: '', discharge_year: null } : patch)
       await refresh()
       setMsg('저장했습니다.')
     } catch (e) {
@@ -114,6 +119,29 @@ export default function Me() {
             <Input value={form.cohort ?? ''} inputMode="numeric" onChange={(e) => set('cohort', e.target.value ? Number(e.target.value.replace(/\D/g, '')) : null)} />
           </Field>
         </div>
+        <Field label="회원 구분">
+          <div className="grid grid-cols-2 gap-2">
+            {[false, true].map((v) => (
+              <button
+                key={String(v)}
+                type="button"
+                onClick={() => setIsExec(v)}
+                className={`rounded-xl py-2.5 text-[15px] font-bold ring-1 ${isExec === v ? 'bg-sea-600 text-white ring-sea-600' : 'bg-white text-slate-600 ring-slate-200'}`}
+              >
+                {v ? '집행부' : '일반 회원'}
+              </button>
+            ))}
+          </div>
+        </Field>
+        {isExec && (
+          <div className="space-y-3 rounded-xl bg-sea-50 p-3">
+            <Field label="직책" hint="목록에 없으면 직접 입력하세요">
+              <Input list="exec-titles-me" value={form.exec_title ?? ''} onChange={(e) => set('exec_title', e.target.value)} placeholder="예) 조직2국장" />
+              <datalist id="exec-titles-me">{EXEC_TITLES.map((t) => <option key={t} value={t} />)}</datalist>
+            </Field>
+            <Field label="담당 역할"><Input value={form.exec_duty ?? ''} onChange={(e) => set('exec_duty', e.target.value)} placeholder="예) 지부 조직 관리 · 신입 회원 안내" /></Field>
+          </div>
+        )}
         <Field label="복무 구분">
           <div className="grid grid-cols-2 gap-2">
             {(['active', 'reserve'] as const).map((v) => (

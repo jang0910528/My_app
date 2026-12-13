@@ -370,9 +370,9 @@ export function createDemoApi(): Api {
     },
     async updateMyProfile(patch) {
       const m = requireMe()
-      const { exec_title, exec_duty, exec_order, ...safe } = patch
+      const { exec_order, ...safe } = patch
       Object.assign(m, m.role === 'admin' ? patch : safe)
-      void exec_title; void exec_duty; void exec_order
+      void exec_order
       if (m.service_status === 'active') Object.assign(m, { company: '', job_title: '', discharge_year: null })
       commit()
       notify()

@@ -406,6 +406,7 @@ export function ExecsAdmin({ profiles, onChange }: { profiles: Profile[]; onChan
     <>
       <Card className="space-y-3">
         <h3 className="font-bold">집행부 지정 · 수정</h3>
+        <p className="text-xs text-slate-500">회원이 내 정보에서 직접 등록해요. 여기서는 순서 조정·수정·해제를 할 수 있어요.</p>
         <Field label="회원">
           <Select value={id} onChange={pick}>
             <option value="">선택</option>
