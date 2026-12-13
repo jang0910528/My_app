@@ -16,7 +16,7 @@ interface Store {
   currentUserId: string | null
 }
 
-const KEY = 'ocs-alumni-demo-v6'
+const KEY = 'ocs-alumni-demo-v7'
 const memory: { data: string | null } = { data: null }
 
 function load(): string | null {
@@ -188,6 +188,8 @@ function seed(): Store {
       description: '부산·경남 동문 친목 모임',
       location: '부산 해운대',
       starts_at: daysFromNow(5, 19),
+      leader: '이해군 (95기)',
+      secretary: '최파도 (110기)',
     },
     {
       id: 'ev3',
@@ -432,6 +434,14 @@ export function createDemoApi(): Api {
       const m = requireMe()
       if (e.kind === 'official' && m.role !== 'admin') throw new Error('공식 행사는 관리자만 등록할 수 있습니다.')
       s.events.push({ ...e, id: uuid(), created_by: m.id, creator_name: m.name })
+      commit()
+    },
+    async updateEventStaff(id, leader, secretary) {
+      const m = requireMe()
+      const ev = s.events.find((e) => e.id === id)
+      if (!ev || (m.role !== 'admin' && ev.created_by !== m.id)) throw new Error('만든 사람 또는 관리자만 수정할 수 있습니다.')
+      ev.leader = leader
+      ev.secretary = secretary
       commit()
     },
     async deleteEvent(id) {

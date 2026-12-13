@@ -62,6 +62,7 @@ function EventCard({ event: e, onDeleted, past }: { event: EventItem; onDeleted:
   const mine = rsvps?.find((r) => r.member_id === me.id)
   const yes = (rsvps ?? []).filter((r) => r.attending)
   const no = (rsvps ?? []).filter((r) => !r.attending)
+  const canEdit = me.role === 'admin' || e.created_by === me.id
 
   async function answer(attending: boolean) {
     await api.setRsvp(e.id, attending)
@@ -82,6 +83,9 @@ function EventCard({ event: e, onDeleted, past }: { event: EventItem; onDeleted:
         </div>
         <Badge tone={past ? 'gray' : 'navy'}>{dday(e.starts_at)}</Badge>
       </div>
+      {e.kind === 'branch' && (e.leader || e.secretary || canEdit) && (
+        <StaffBox event={e} canEdit={canEdit} onSaved={onDeleted} />
+      )}
       {e.description && <p className="text-sm whitespace-pre-line text-slate-700">{e.description}</p>}
 
       {!past && (
@@ -105,7 +109,7 @@ function EventCard({ event: e, onDeleted, past }: { event: EventItem; onDeleted:
           <p className="text-slate-500"><b>불참:</b> {no.map((r) => r.member_name).join(', ') || '없음'}</p>
         </div>
       )}
-      {(me.role === 'admin' || e.created_by === me.id) && (
+      {canEdit && (
         <button
           onClick={async () => {
             if (!confirm('이 모임을 삭제할까요?')) return
@@ -129,6 +133,8 @@ function EventForm({ onDone }: { onDone: () => void }) {
   const [time, setTime] = useState('18:00')
   const [location, setLocation] = useState('')
   const [description, setDescription] = useState('')
+  const [leader, setLeader] = useState('')
+  const [secretary, setSecretary] = useState('')
   const [error, setError] = useState('')
 
   async function submit() {
@@ -139,6 +145,8 @@ function EventForm({ onDone }: { onDone: () => void }) {
         title: title.trim(),
         location: location.trim(),
         description: description.trim(),
+        leader: kind === 'branch' ? leader.trim() : '',
+        secretary: kind === 'branch' ? secretary.trim() : '',
         starts_at: new Date(`${date}T${time || '00:00'}`).toISOString(),
       })
       onDone()
@@ -163,9 +171,57 @@ function EventForm({ onDone }: { onDone: () => void }) {
         <Field label="시간"><Input type="time" value={time} onChange={(e) => setTime(e.target.value)} /></Field>
       </div>
       <Field label="장소"><Input value={location} onChange={(e) => setLocation(e.target.value)} /></Field>
+      {kind === 'branch' && (
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="모임장(회장)"><Input value={leader} onChange={(e) => setLeader(e.target.value)} placeholder="홍길동 (98기)" /></Field>
+          <Field label="총무"><Input value={secretary} onChange={(e) => setSecretary(e.target.value)} placeholder="김바다 (110기)" /></Field>
+        </div>
+      )}
       <Field label="내용"><Textarea value={description} onChange={(e) => setDescription(e.target.value)} rows={3} className="min-h-20" /></Field>
       <ErrorText>{error}</ErrorText>
       <Button onClick={submit} className="w-full">만들기</Button>
     </Card>
+  )
+}
+
+function StaffBox({ event: e, canEdit, onSaved }: { event: EventItem; canEdit: boolean; onSaved: () => void }) {
+  const [editing, setEditing] = useState(false)
+  const [leader, setLeader] = useState(e.leader ?? '')
+  const [secretary, setSecretary] = useState(e.secretary ?? '')
+  const [error, setError] = useState('')
+
+  async function save() {
+    try {
+      await api.updateEventStaff(e.id, leader.trim(), secretary.trim())
+      setEditing(false)
+      onSaved()
+    } catch (err) {
+      setError((err as Error).message)
+    }
+  }
+
+  if (editing)
+    return (
+      <div className="space-y-2 rounded-xl bg-emerald-50 p-3">
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="모임장(회장)"><Input value={leader} onChange={(ev) => setLeader(ev.target.value)} placeholder="홍길동 (98기)" /></Field>
+          <Field label="총무"><Input value={secretary} onChange={(ev) => setSecretary(ev.target.value)} placeholder="김바다 (110기)" /></Field>
+        </div>
+        <ErrorText>{error}</ErrorText>
+        <div className="grid grid-cols-2 gap-2">
+          <Button variant="secondary" onClick={() => setEditing(false)}>취소</Button>
+          <Button onClick={save}>저장</Button>
+        </div>
+      </div>
+    )
+
+  return (
+    <div className="flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-sm">
+      <div className="min-w-0 flex-1 space-y-0.5">
+        <p><span className="font-semibold text-emerald-800">모임장</span> <span className="text-slate-700">{e.leader || '미정'}</span></p>
+        <p><span className="font-semibold text-emerald-800">총무</span> <span className="text-slate-700">{e.secretary || '미정'}</span></p>
+      </div>
+      {canEdit && <button onClick={() => setEditing(true)} className="shrink-0 text-xs font-semibold text-emerald-700">수정</button>}
+    </div>
   )
 }

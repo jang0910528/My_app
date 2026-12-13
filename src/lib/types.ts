@@ -66,6 +66,9 @@ export interface EventItem {
   starts_at: string
   created_by: string | null
   creator_name: string
+  /** 지역모임 모임장(회장) · 총무 — 이름(기수) 자유 입력 */
+  leader?: string
+  secretary?: string
 }
 
 export interface Rsvp {
@@ -202,7 +205,8 @@ export interface Api {
   deletePost(id: string): Promise<void>
   // 행사
   listEvents(): Promise<EventItem[]>
-  createEvent(e: Pick<EventItem, 'kind' | 'title' | 'description' | 'location' | 'starts_at'>): Promise<void>
+  createEvent(e: Pick<EventItem, 'kind' | 'title' | 'description' | 'location' | 'starts_at' | 'leader' | 'secretary'>): Promise<void>
+  updateEventStaff(id: string, leader: string, secretary: string): Promise<void>
   deleteEvent(id: string): Promise<void>
   listRsvps(eventId: string): Promise<Rsvp[]>
   setRsvp(eventId: string, attending: boolean): Promise<void>

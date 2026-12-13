@@ -114,6 +114,10 @@ export function createSupabaseApi(url: string, key: string): Api {
     async createEvent(e) {
       check(await sb.from('events').insert({ ...e, created_by: await uid(), creator_name: await myName() }))
     },
+    async updateEventStaff(id, leader, secretary) {
+      const rows = check(await sb.from('events').update({ leader, secretary }).eq('id', id).select('id'))
+      if (!rows?.length) throw new Error('만든 사람 또는 관리자만 수정할 수 있습니다.')
+    },
     async deleteEvent(id) {
       check(await sb.from('events').delete().eq('id', id))
     },
