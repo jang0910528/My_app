@@ -2,7 +2,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Badge, Card, Icon, Input, useLoad } from '../components/ui'
 import { NewsletterThumb } from './Newsletters'
 import { api } from '../lib/api'
-import { useMe } from '../lib/auth'
+import { useAuth, useMe } from '../lib/auth'
 import { dday, formatDate, formatDateTime } from '../lib/format'
 import { useUnread } from '../lib/notify'
 import { HomeBusiness } from './Business'
@@ -12,6 +12,7 @@ import { eventLink, upcomingDated } from '../lib/events'
 import { BellButton } from './Notifications'
 
 export default function Home() {
+  const { mustSetPassword } = useAuth()
   const me = useMe()
   const nav = useNavigate()
   const unread = useUnread()
@@ -80,6 +81,14 @@ export default function Home() {
             </Link>
           ))}
         </div>
+
+        {mustSetPassword && (
+          <Link to="/me" className="flex items-center gap-3 rounded-2xl bg-amber-50 p-4 text-sm text-amber-900 ring-1 ring-amber-200">
+            <Icon name="shield" />
+            <span className="flex-1"><b>임시 비밀번호</b>를 쓰고 있어요. 내 정보에서 새 비밀번호로 바꿔 주세요.</span>
+            <Icon name="chevron" size={18} />
+          </Link>
+        )}
 
         {myChat?.url && (
           <a href={myChat.url} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-2xl bg-[#FEE500] p-4 font-semibold text-[#191919] shadow-sm">

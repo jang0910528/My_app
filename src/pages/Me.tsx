@@ -15,7 +15,7 @@ const REGIONS = ['서울', '경기', '인천', '강원', '대전', '세종', '�
 
 export default function Me() {
   const me = useMe()
-  const { refresh } = useAuth()
+  const { refresh, mustSetPassword } = useAuth()
   const [form, setForm] = useState<ProfileUpdate>({
     name: me.name,
     cohort: me.cohort,
@@ -82,6 +82,7 @@ export default function Me() {
 
   return (
     <Page title="내 정보">
+      {mustSetPassword && <ChangePasswordCard />}
       <Card className="flex items-center gap-3">
         <label className="relative cursor-pointer" title="프로필 사진 바꾸기">
           <Avatar name={me.name} src={me.avatar} size={64} />
@@ -220,7 +221,7 @@ export default function Me() {
         <Button onClick={save} className="w-full py-3">저장하기</Button>
       </Card>
 
-      {api.mode === 'supabase' && <ChangePasswordCard />}
+      {api.mode === 'supabase' && !mustSetPassword && <ChangePasswordCard />}
 
       <Card className="divide-y divide-slate-100 p-0">
         <button onClick={() => api.signOut()} className="flex w-full items-center gap-3 px-4 py-3.5 text-left text-slate-700">

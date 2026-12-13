@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { NavLink, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { Icon, Loading } from './components/ui'
 import { api } from './lib/api'
 import { useAuth } from './lib/auth'
@@ -23,7 +23,6 @@ import Executives from './pages/Executives'
 import Newsletters from './pages/Newsletters'
 import MemberDetail from './pages/MemberDetail'
 import Pending from './pages/Pending'
-import { SetPasswordScreen } from './pages/Password'
 import PostDetail from './pages/PostDetail'
 import PostNew from './pages/PostNew'
 
@@ -54,6 +53,19 @@ function ScrollToTop() {
 
 /** 입력 중에는 아래 탭 메뉴를 숨기고, 입력이 끝나도 잠깐 뒤에 보이게 해서
  *  키보드가 내려가는 순간 '만들기·저장' 버튼 대신 메뉴가 눌리지 않도록 함 */
+/** 임시 비밀번호로 로그인하면 내 정보(비밀번호 변경)로 한 번 이동 */
+function TempPasswordRedirect() {
+  const { mustSetPassword } = useAuth()
+  const nav = useNavigate()
+  const loc = useLocation()
+  useEffect(() => {
+    if (!mustSetPassword || sessionStorage.getItem('ocs-temp-redirected')) return
+    sessionStorage.setItem('ocs-temp-redirected', '1')
+    if (loc.pathname !== '/me') nav('/me')
+  }, [mustSetPassword]) // eslint-disable-line react-hooks/exhaustive-deps
+  return null
+}
+
 function TypingWatcher() {
   useEffect(() => {
     let t: ReturnType<typeof setTimeout> | undefined
@@ -75,7 +87,7 @@ function TypingWatcher() {
 }
 
 export default function App() {
-  const { profile, loading, mustSetPassword } = useAuth()
+  const { profile, loading } = useAuth()
 
   if (loading) return <Loading />
   if (!profile)
@@ -83,13 +95,6 @@ export default function App() {
       <>
         <DemoBanner />
         <Login />
-      </>
-    )
-  if (mustSetPassword)
-    return (
-      <>
-        <DemoBanner />
-        <SetPasswordScreen />
       </>
     )
   if (!profile.privacy_agreed_at)
@@ -113,6 +118,7 @@ export default function App() {
       <DemoBanner />
       <ScrollToTop />
       <TypingWatcher />
+      <TempPasswordRedirect />
       <InstallSheet />
       <PushPrompt />
       <Routes>
