@@ -425,7 +425,8 @@ export function createSupabaseApi(url: string, key: string): Api {
       check(await sb.from('profiles').update({ role }).eq('id', id))
     },
     async updateMember(id, patch) {
-      check(await sb.from('profiles').update(patch).eq('id', id))
+      const rows = check(await sb.from('profiles').update(patch).eq('id', id).select('id'))
+      if (!rows?.length) throw new Error('권한이 없어 저장하지 못했어요.')
     },
   }
 }

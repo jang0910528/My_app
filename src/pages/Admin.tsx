@@ -88,6 +88,7 @@ export function Members({ profiles, onChange }: { profiles: Profile[]; onChange:
   const [q, setQ] = useState('')
   const [temp, setTemp] = useState<{ name: string; password: string } | null>(null)
   const [tempError, setTempError] = useState('')
+  const [editing, setEditing] = useState<Profile | null>(null)
   const list = profiles
     .filter((p) => p.status !== 'pending')
     .filter((p) => `${p.name} ${p.cohort} ${p.email}`.includes(q.trim()))
@@ -108,6 +109,14 @@ export function Members({ profiles, onChange }: { profiles: Profile[]; onChange:
           </div>
         </Card>
       )}
+      {editing && (
+        <EditMemberCard
+          key={editing.id}
+          p={editing}
+          onClose={() => setEditing(null)}
+          onSaved={() => { setEditing(null); onChange() }}
+        />
+      )}
       <ErrorText>{tempError}</ErrorText>
       <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="이름, 기수, 이메일 검색" />
       <p className="px-1 text-xs text-slate-500"><b>운영자</b>는 가입 신청·비즈니스 등록 승인만 할 수 있고, <b>관리자</b>는 모든 관리 기능을 쓸 수 있어요. 오른쪽 "관리 ▾"에서 지정하세요.</p>
@@ -123,13 +132,18 @@ export function Members({ profiles, onChange }: { profiles: Profile[]; onChange:
                 {p.role !== 'member' && <Badge tone="gold">{ROLE_LABEL[p.role]}</Badge>}
                 {p.status === 'rejected' && <Badge tone="red">거절됨</Badge>}
               </p>
-              <p className="truncate text-xs text-slate-500">{p.email}</p>
+              <p className="truncate text-xs text-slate-500">{[p.phone, p.email].filter(Boolean).join(' · ')}</p>
             </div>
             {p.id !== me.id && (
               <Select
                 value=""
                 className="w-28 py-1.5 text-xs"
                 onChange={async (v) => {
+                  if (v === 'edit') {
+                    setEditing(p)
+                    window.scrollTo({ top: 0, behavior: 'smooth' })
+                    return
+                  }
                   if (v === 'temp-password') {
                     setTempError('')
                     if (!confirm(`${p.name} 님의 비밀번호를 임시 비밀번호로 바꿀까요?\n지금 비밀번호는 더 이상 쓸 수 없게 돼요.`)) return
@@ -147,6 +161,7 @@ export function Members({ profiles, onChange }: { profiles: Profile[]; onChange:
                 }}
               >
                 <option value="">관리 ▾</option>
+                <option value="edit">회원정보 수정</option>
                 {p.role !== 'operator' && <option value="operator">운영자(승인권한) 지정</option>}
                 {p.role !== 'admin' && <option value="admin">관리자 지정</option>}
                 {p.role !== 'member' && <option value="member">일반 회원으로</option>}
@@ -158,6 +173,46 @@ export function Members({ profiles, onChange }: { profiles: Profile[]; onChange:
         ))}
       </Card>
     </>
+  )
+}
+
+/** 관리자: 회원 이름·기수·연락처 수정 */
+function EditMemberCard({ p, onClose, onSaved }: { p: Profile; onClose: () => void; onSaved: () => void }) {
+  const [name, setName] = useState(p.name)
+  const [cohort, setCohort] = useState(p.cohort ? String(p.cohort) : '')
+  const [phone, setPhone] = useState(p.phone ?? '')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function save() {
+    setError('')
+    if (!name.trim()) return setError('이름을 넣어 주세요.')
+    setBusy(true)
+    try {
+      await api.updateMember(p.id, { name: name.trim(), cohort: cohort ? Number(cohort) : null, phone: phone.trim() })
+      onSaved()
+    } catch (e) {
+      setError((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Card className="space-y-3 ring-2 ring-gold-400">
+      <p className="font-bold">회원정보 수정 <span className="text-sm font-normal text-slate-500">· {p.email}</span></p>
+      <Field label="이름"><Input value={name} onChange={(e) => setName(e.target.value)} /></Field>
+      <div className="grid grid-cols-2 gap-2">
+        <Field label="기수"><Input value={cohort} inputMode="numeric" onChange={(e) => setCohort(e.target.value.replace(/\D/g, ''))} /></Field>
+        <Field label="연락처"><Input type="tel" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="010-0000-0000" /></Field>
+      </div>
+      <p className="text-xs text-slate-500">로그인 이메일은 여기서 바꿀 수 없어요.</p>
+      <ErrorText>{error}</ErrorText>
+      <div className="grid grid-cols-2 gap-2">
+        <Button variant="ghost" onClick={onClose}>취소</Button>
+        <Button onClick={save} disabled={busy}>{busy ? '저장 중…' : '저장'}</Button>
+      </div>
+    </Card>
   )
 }
 
