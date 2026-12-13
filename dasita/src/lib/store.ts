@@ -3,7 +3,7 @@
 
 import { useSyncExternalStore } from 'react'
 import { buildSeed, DB_VERSION } from './seed'
-import { calcQuote, defaultInputFor, eligible, policyOf } from './pricing'
+import { calcQuote, defaultInputFor, depositRuleText, eligible, originOf, policyOf } from './pricing'
 import type {
   Application, ApplicationStatus, BodyType, DB, Fuel, Listing, Offer, PriceCell, QuoteInput, SearchFilter, StatEvent, StdField, Supplier, SyncLog, User, Vehicle,
 } from './types'
@@ -95,8 +95,9 @@ const vehicleOf = (o: Offer) => db.vehicles.find((v) => v.id === o.vehicleId)!
 function toListing(o: Offer): Listing {
   const supplier = supplierOf(o)
   const policy = policyOf(o, supplier)
-  const baseQuote = calcQuote(o, supplier, db.promotions, defaultInputFor(o, policy))
-  return { offer: o, vehicle: vehicleOf(o), supplier, policy, fromMonthly: baseQuote.monthly, baseQuote }
+  const vehicle = vehicleOf(o)
+  const baseQuote = calcQuote(o, supplier, db.promotions, defaultInputFor(o, policy), undefined, originOf(vehicle))
+  return { offer: o, vehicle, supplier, policy, fromMonthly: baseQuote.monthly, baseQuote }
 }
 
 /** 고객에게 보이는 매물: 판매중·계약대기 + 공급업체 활성 */
@@ -138,7 +139,7 @@ export function listing(offerId: string): Listing | undefined {
 
 export function quote(offerId: string, input: QuoteInput) {
   const o = db.offers.find((x) => x.id === offerId)!
-  return calcQuote(o, supplierOf(o), db.promotions, input)
+  return calcQuote(o, supplierOf(o), db.promotions, input, undefined, originOf(vehicleOf(o)))
 }
 
 export function makers() {
@@ -396,9 +397,27 @@ export function deleteOffer(offerId: string) {
   commit()
 }
 
+/** 보증금 기준이 바뀌면 변경 기록을 남김 (렌터카사가 기준을 자주 바꿈) */
+function depositChanges(before: Supplier, after: Supplier): string[] {
+  const out: string[] = []
+  const desc = (d: Supplier['policy']['deposits'][number]) => (d.months ? depositRuleText(d) : d.rate !== undefined ? `차량가의 ${d.rate}%` : `${(d.amount ?? 0).toLocaleString()}원`)
+  for (const d of after.policy.deposits) {
+    const old = before.policy.deposits.find((x) => x.code === d.code)
+    if (!old) out.push(`보증금 선택지 추가: ${d.label} (${desc(d)})`)
+    else if (desc(old) !== desc(d)) out.push(`${d.label}: ${desc(old)} → ${desc(d)}`)
+  }
+  for (const d of before.policy.deposits) if (!after.policy.deposits.some((x) => x.code === d.code)) out.push(`보증금 선택지 삭제: ${d.label}`)
+  return out
+}
+
 export function saveSupplier(s: Supplier) {
   const i = db.suppliers.findIndex((x) => x.id === s.id)
-  if (i >= 0) db.suppliers[i] = s
+  if (i >= 0) {
+    const at = new Date().toISOString()
+    const logs = depositChanges(db.suppliers[i], s).map((text) => ({ at, text }))
+    if (logs.length) s = { ...s, changeLog: [...logs, ...(s.changeLog ?? [])].slice(0, 30) }
+    db.suppliers[i] = s
+  }
   else db.suppliers.push({ ...s, id: uid('sup-') })
   commit()
 }

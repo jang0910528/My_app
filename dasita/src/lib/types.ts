@@ -6,6 +6,8 @@ export type IntegrationTier = 'excel' | 'manual'
 export type FeeType = 'rate' | 'fixed'
 export type Fuel = '가솔린' | '디젤' | '하이브리드' | '전기' | 'LPG'
 export type BodyType = '경차' | '세단' | 'SUV' | 'RV' | '수입'
+/** 국산차 / 수입차 — 리본카처럼 보증금 기준이 다른 경우에 씀 */
+export type Origin = '국산' | '수입'
 
 /** 중도해지 위약금 규칙 — 공급사마다 계산 방식이 다릅니다 */
 export type PenaltyRule =
@@ -23,7 +25,12 @@ export interface DepositOption {
   /** 보증금 정하는 방식 (금액 안내용, 렌트료에는 영향 없음) — 셋 중 하나 */
   amount?: number // 고정 금액 (원). 0이면 무보증
   rate?: number // 차량가 대비 % (BNK 등 대부분의 렌터카사)
-  months?: [number, number] // 월 렌트료 n개월분 범위 (리본카: 2~4개월). 차량별 개월 수를 받으면 그 값으로 확정
+  /**
+   * 월 렌트료 n개월분 (리본카: 국산차 2개월, 수입차 4개월).
+   * 렌터카사가 기준을 자주 바꾸므로 관리자 화면에서 숫자만 고치면 모든 매물에 바로 반영됩니다.
+   * 특정 차량만 다르면 매물의 depositMonths로 덮어씁니다.
+   */
+  months?: { domestic: number; imported: number }
 }
 
 /**
@@ -75,6 +82,8 @@ export interface Supplier {
   /** 정책을 공급사 계약서·조건표로 확인했는지. false면 예시 값입니다 */
   policyVerified: boolean
   policyCheckedAt?: string
+  /** 조건 변경 기록 (보증금 기준 등). 최신이 앞 */
+  changeLog?: { at: string; text: string }[]
   /** 엑셀 열 매칭 (업체 양식 그대로 올리기) */
   columnMap: ColumnMap
   /** 렌트료 열 머리글. {term} 개월, {km}/{k}/{man} 약정거리, {dep} 보증금 code */
@@ -120,6 +129,8 @@ export interface Vehicle {
   options: string[]
   photoCount: number
   history: HistoryItem[]
+  /** 국산/수입. 비우면 제조사로 판단 (BMW·벤츠 등은 수입) */
+  origin?: Origin
 }
 
 /** 공급사가 정한 고정 렌트료 한 칸: 계약기간 × 약정거리 × 보증금 */
@@ -138,7 +149,7 @@ export interface Offer {
   supplierRef: string // 공급업체 쪽 매물 번호
   sourceUrl?: string // 공급사 원본 매물 링크
   supplyPrice: number // 차량가격 (안내용)
-  depositMonths?: number // 이 차량의 보증금 개월 수 (월 렌트료 n개월분 방식일 때)
+  depositMonths?: number // 이 차량만 보증금 개월 수가 다를 때 (비우면 공급사의 국산/수입 기준)
   prices: PriceCell[]
   /** 이 차량만 공급사 정책과 다른 조건 */
   policyOverride?: Partial<SupplierPolicy>
@@ -264,9 +275,15 @@ export interface Banner {
   subtitle: string
   link: string
   active: boolean
-  /** 배너 이미지 (주소 또는 올린 파일). 없으면 기본 디자인으로 그립니다 */
+  /** 배너 이미지 (주소 또는 올린 파일). 있으면 디자인 대신 이미지를 그대로 씀 */
   image?: string
+  /** 기본 디자인 설정 */
+  badge?: string
+  theme?: BannerTheme
+  visual?: BannerVisual
 }
+export type BannerTheme = 'navy' | 'blue' | 'violet' | 'teal'
+export type BannerVisual = 'ev' | 'compare' | 'sale' | 'fast' | 'car'
 
 export interface AppNotification {
   id: string

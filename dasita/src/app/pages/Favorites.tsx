@@ -2,7 +2,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { CarImage } from '../../components/CarImage'
 import { Button, Empty } from '../../components/ui'
 import { km, regLabel, won } from '../../lib/format'
-import { buyoutLabel, penaltyText, termsOf } from '../../lib/pricing'
+import { buyoutLabel, depositRuleText, penaltyText, termsOf } from '../../lib/pricing'
 import { listing, toggleCompare, useCompare, useSession, useStore } from '../../lib/store'
 import { Header, ListingCard, Page, useLogin } from '../shared'
 
@@ -56,7 +56,7 @@ export function Compare() {
     ['사고 이력', (l) => (l.vehicle.history.some((h) => h.kind === '사고') ? '있음' : '무사고')],
     ['심사', (l) => l.policy.screening],
     ['계약 가능 연령', (l) => `만 ${l.policy.minAge}세 이상`],
-    ['보증금', (l) => l.policy.deposits.map((d) => (d.months ? `${d.label}(월 렌트료 ${d.months.join('~')}개월분)` : d.rate ? `${d.label}(차량가 비율)` : d.label)).join(' / ')],
+    ['보증금', (l) => l.policy.deposits.map((d) => (d.months ? `${d.label}(${depositRuleText(d)})` : d.rate ? `${d.label}(차량가 비율)` : d.label)).join(' / ')],
     ['계약기간', (l) => `${termsOf(l.offer).join('/')}개월`],
     ['정비', (l) => (l.policy.maintenanceIncluded ? '포함' : '미포함')],
     ['초과 주행', (l) => `${won(l.policy.excessPerKm)}/km`],

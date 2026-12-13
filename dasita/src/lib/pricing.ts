@@ -6,7 +6,7 @@
 //  - 다시타 수익 = 공급사 중개 수수료 (+ 가산액을 쓰는 경우 가산액 × 기간)
 
 import { won } from './format'
-import type { DepositOption, FeeType, Offer, PenaltyRule, Promotion, Quote, QuoteInput, Supplier, SupplierPolicy } from './types'
+import type { DepositOption, FeeType, Offer, Origin, PenaltyRule, Promotion, Quote, QuoteInput, Supplier, SupplierPolicy, Vehicle } from './types'
 
 export const DEFAULT_INPUT = { term: 36, mileage: 20000 }
 
@@ -47,15 +47,17 @@ export function activePromotions(offer: Offer, promotions: Promotion[], now = ne
 
 /**
  * 보증금 안내 (렌트료에는 영향 없음)
- *  - 고정 금액 / 차량가 × 비율(대부분의 렌터카사) / 월 렌트료 × n개월(리본카 2~4개월)
+ *  - 고정 금액 / 차량가 × 비율(대부분의 렌터카사) / 월 렌트료 × n개월(리본카 국산 2·수입 4개월, 관리자에서 변경)
  *  rent: 이 조건의 월 렌트료 (개월 수 방식 계산용)
  */
-export function depositInfo(opt: DepositOption, offer: Offer, rent: number): { amount: number; text: string } {
+export function depositInfo(opt: DepositOption, offer: Offer, rent: number, origin?: Origin): { amount: number; text: string } {
   if (opt.months) {
-    const [min, max] = opt.months
-    const m = offer.depositMonths
-    if (m) return { amount: rent * m, text: `월 렌트료 ${m}개월분 ${won(rent * m)}` }
-    return { amount: rent * min, text: `월 렌트료 ${min}~${max}개월분 (${won(rent * min)}~${won(rent * max)}, 렌터카사 결정)` }
+    const m = depositMonthsFor(opt, offer, origin)
+    if (m) {
+      const why = offer.depositMonths ? '이 차량 기준' : `${origin}차 기준`
+      return { amount: rent * m, text: `월 렌트료 ${m}개월분 ${won(rent * m)} (${why})` }
+    }
+    return { amount: rent * opt.months.domestic, text: depositRuleText(opt) }
   }
   if (opt.rate !== undefined) {
     const amount = Math.round((offer.supplyPrice * opt.rate) / 100 / 10000) * 10000
@@ -63,6 +65,28 @@ export function depositInfo(opt: DepositOption, offer: Offer, rent: number): { a
   }
   const amount = opt.amount ?? 0
   return { amount, text: amount ? won(amount) : '0원' }
+}
+
+/** 수입차 제조사 (vehicle.origin을 비웠을 때 판단용) */
+export const IMPORT_MAKERS = ['BMW', '벤츠', '아우디', '폭스바겐', '볼보', '테슬라', '렉서스', '토요타', '혼다', '포르쉐', '미니', '랜드로버', '재규어', '지프', '포드', '링컨', '캐딜락', '푸조', '폴스타', '마세라티']
+
+export function originOf(v: Pick<Vehicle, 'maker' | 'body' | 'origin'>): Origin {
+  return v.origin ?? (v.body === '수입' || IMPORT_MAKERS.includes(v.maker) ? '수입' : '국산')
+}
+
+/** 이 차량의 보증금 개월 수: 차량별 예외 → 공급사의 국산/수입 기준 */
+export function depositMonthsFor(opt: DepositOption, offer: Offer, origin?: Origin): number | undefined {
+  if (!opt.months) return undefined
+  if (offer.depositMonths) return offer.depositMonths
+  if (!origin) return undefined
+  return origin === '수입' ? opt.months.imported : opt.months.domestic
+}
+
+/** "국산차 2개월 · 수입차 4개월분" */
+export function depositRuleText(opt: DepositOption) {
+  if (!opt.months) return ''
+  const { domestic, imported } = opt.months
+  return domestic === imported ? `월 렌트료 ${domestic}개월분` : `월 렌트료 국산차 ${domestic}개월 · 수입차 ${imported}개월분`
 }
 
 /** 기본 조건: 36개월·연 2만km에 가장 가까운 조건, 보증금은 정책의 첫 선택지(보통 무보증) */
@@ -73,7 +97,7 @@ export function defaultInputFor(offer: Offer, policy: SupplierPolicy): QuoteInpu
   return { term, mileage, depositOption: depositsOf(offer, policy, term, mileage)[0]?.code ?? offer.prices[0]?.deposit ?? '' }
 }
 
-export function calcQuote(offer: Offer, supplier: Supplier, promotions: Promotion[], input: QuoteInput, now = new Date()): Quote {
+export function calcQuote(offer: Offer, supplier: Supplier, promotions: Promotion[], input: QuoteInput, now = new Date(), origin?: Origin): Quote {
   const policy = policyOf(offer, supplier)
   // 고른 조합이 가격표에 없으면 기간 → 거리 → 보증금 순으로 가장 가까운 칸
   const score = (p: Offer['prices'][number]) =>
@@ -81,7 +105,7 @@ export function calcQuote(offer: Offer, supplier: Supplier, promotions: Promotio
   const cell = [...offer.prices].sort((a, b) => score(a) - score(b))[0]
   const opt = policy.deposits.find((d) => d.code === cell.deposit) ?? { code: cell.deposit, label: cell.deposit }
   const supplyRent = cell.supplyRent
-  const dep = depositInfo(opt, offer, supplyRent)
+  const dep = depositInfo(opt, offer, supplyRent, origin)
 
   const mk = offer.markupOverride ?? { type: supplier.markupType, value: supplier.markupValue }
   const markup = Math.round(feeAmount(mk.type, mk.value, supplyRent))

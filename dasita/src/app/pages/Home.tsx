@@ -104,57 +104,115 @@ export default function Home() {
   )
 }
 
-/** 홈 상단 배너: 옆으로 넘기는 슬라이드, 4초마다 자동으로 넘어감 */
+/** 홈 상단 배너: 옆으로 넘기는 슬라이드, 4초마다 자동 전환. 이미지를 올린 배너는 이미지 그대로 */
 function HomeBanner({ banners }: { banners: Banner[] }) {
   const ref = useRef<HTMLDivElement>(null)
   const [idx, setIdx] = useState(0)
+  const [paused, setPaused] = useState(false)
   const go = (i: number) => {
     const el = ref.current
     if (el) el.scrollTo({ left: i * el.clientWidth, behavior: 'smooth' })
   }
   useEffect(() => {
-    if (banners.length < 2) return
+    if (banners.length < 2 || paused) return
     const t = setInterval(() => {
       const el = ref.current
       if (!el) return
-      const cur = Math.round(el.scrollLeft / el.clientWidth)
-      go((cur + 1) % banners.length)
+      go((Math.round(el.scrollLeft / el.clientWidth) + 1) % banners.length)
     }, 4000)
     return () => clearInterval(t)
-  }, [banners.length])
+  }, [banners.length, paused])
   if (!banners.length) return null
 
   return (
-    <div>
+    <div className="relative" onTouchStart={() => setPaused(true)} onTouchEnd={() => setTimeout(() => setPaused(false), 3000)} onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
       <div
         ref={ref}
         onScroll={(e) => setIdx(Math.round(e.currentTarget.scrollLeft / e.currentTarget.clientWidth))}
-        className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto rounded-2xl"
+        className="no-scrollbar flex snap-x snap-mandatory overflow-x-auto rounded-3xl"
       >
         {banners.map((b) => (
-          <Link key={b.id} to={b.link} className="relative block aspect-[1166/332] w-full shrink-0 snap-center overflow-hidden rounded-2xl bg-brand-900" aria-label={b.title}>
-            {b.image ? (
-              <img src={b.image} alt={`${b.title} — ${b.subtitle}`} className="h-full w-full object-cover" draggable={false} />
-            ) : (
-              <div className="flex h-full w-full items-center bg-gradient-to-r from-[#050b24] via-brand-900 to-brand-700 text-white">
-                <CarImage body="SUV" color="#e2e8f0" label={false} className="h-full w-[36%] shrink-0 !bg-none" />
-                <div className="min-w-0 flex-1 pl-1 pr-[17%]">
-                  <p className="line-clamp-2 text-[clamp(13px,4vw,22px)] font-black leading-tight">{b.title}</p>
-                  <p className="mt-1 line-clamp-1 text-[clamp(10px,2.8vw,14px)] text-white/75">{b.subtitle}</p>
-                </div>
-              </div>
-            )}
-            {!b.image && <span className="absolute right-[1.5%] top-[13%] flex h-[29%] w-[15%] items-center justify-center rounded-full bg-white text-[clamp(10px,3vw,16px)] text-slate-700 underline underline-offset-2">MORE</span>}
+          <Link key={b.id} to={b.link} aria-label={b.title.replace('\n', ' ')} className="relative block aspect-[2/1] w-full shrink-0 snap-center overflow-hidden rounded-3xl">
+            {b.image ? <img src={b.image} alt={b.title} className="h-full w-full object-cover" draggable={false} /> : <BannerArt b={b} />}
           </Link>
         ))}
       </div>
       {banners.length > 1 && (
-        <div className="mt-3 flex justify-center gap-1.5">
-          {banners.map((b, i) => (
-            <button key={b.id} onClick={() => go(i)} aria-label={`${i + 1}번째 배너`} className={`h-2 rounded-full transition-all ${i === idx ? 'w-8 bg-brand-600' : 'w-2 bg-slate-300'}`} />
-          ))}
+        <div className="absolute bottom-3 left-5 flex items-center gap-1 rounded-full bg-black/25 py-1 pl-2.5 pr-1 text-[11px] font-medium text-white backdrop-blur">
+          <span className="tabular-nums">{idx + 1} / {banners.length}</span>
+          <button onClick={() => go((idx + 1) % banners.length)} aria-label="다음 배너" className="grid h-5 w-5 place-items-center rounded-full hover:bg-white/20">›</button>
         </div>
       )}
     </div>
   )
+}
+
+const THEME: Record<NonNullable<Banner['theme']>, { bg: string; glow: string; chip: string }> = {
+  navy: { bg: 'from-[#0a1238] via-[#16245f] to-[#2d46bd]', glow: 'bg-[#4f6bff]', chip: 'bg-[#4f6bff]/30 text-[#c9d3ff]' },
+  blue: { bg: 'from-[#2338a8] via-[#2d46bd] to-[#5b7cfa]', glow: 'bg-[#9fb3ff]', chip: 'bg-white/20 text-white' },
+  violet: { bg: 'from-[#24165e] via-[#3f2c9e] to-[#7a63f2]', glow: 'bg-[#c4b5fd]', chip: 'bg-[#fbbf24] text-[#3b2a00]' },
+  teal: { bg: 'from-[#06303a] via-[#0e5566] to-[#14a090]', glow: 'bg-[#5eead4]', chip: 'bg-[#5eead4]/25 text-[#ccfbf1]' },
+}
+
+/** 다시타 기본 배너 디자인 (배너 이미지가 없을 때) */
+function BannerArt({ b }: { b: Banner }) {
+  const t = THEME[b.theme ?? 'navy']
+  return (
+    <div className={`relative h-full w-full bg-gradient-to-br ${t.bg} text-white`}>
+      <span className={`absolute -right-10 -top-12 h-40 w-40 rounded-full ${t.glow} opacity-30 blur-2xl`} />
+      <span className="absolute -bottom-16 right-16 h-36 w-36 rounded-full bg-white opacity-10 blur-2xl" />
+      <svg className="absolute inset-0 h-full w-full opacity-[0.07]" aria-hidden><defs><pattern id={`g-${b.id}`} width="22" height="22" patternUnits="userSpaceOnUse"><path d="M22 0H0V22" fill="none" stroke="#fff" strokeWidth="1" /></pattern></defs><rect width="100%" height="100%" fill={`url(#g-${b.id})`} /></svg>
+
+      <div className="relative z-10 flex h-full w-[57%] flex-col justify-center pb-6 pl-5">
+        {b.badge && <span className={`mb-2 w-fit rounded-full px-2.5 py-0.5 text-[11px] font-bold ${t.chip}`}>{b.badge}</span>}
+        <p className="whitespace-pre-line text-[clamp(18px,5.6vw,26px)] font-black leading-[1.2] tracking-tight">{b.title}</p>
+        <p className="mt-1.5 line-clamp-1 pr-1 text-[12px] text-white/70">{b.subtitle}</p>
+      </div>
+      <div className="absolute bottom-0 right-0 top-0 w-[46%]"><BannerVisual kind={b.visual ?? 'car'} /></div>
+    </div>
+  )
+}
+
+function BannerVisual({ kind }: { kind: NonNullable<Banner['visual']> }) {
+  const car = (color: string) => (
+    <div className="absolute -right-3 bottom-[4%] h-[58%] w-[108%]"><CarImage body="SUV" color={color} label={false} bare className="h-full w-full" /></div>
+  )
+  if (kind === 'compare')
+    return (
+      <div className="absolute inset-0 flex flex-col justify-center gap-2 pr-3">
+        {[['리본카', '보증금 개월분', '무심사'], ['BNK', '보증금 비율', '정비 포함']].map(([n, a, c], k) => (
+          <div key={n} className={`whitespace-nowrap rounded-xl bg-white/95 px-3 py-1.5 text-slate-800 shadow-lg ${k ? 'ml-4' : 'mr-4'}`}>
+            <p className="text-[11px] font-bold text-brand-600">{n}</p>
+            <p className="text-[10px] text-slate-500">{a} · {c}</p>
+          </div>
+        ))}
+      </div>
+    )
+  if (kind === 'sale')
+    return (
+      <>
+        {car('#f8fafc')}
+        <span className="absolute right-4 top-[14%] grid h-16 w-16 rotate-12 place-items-center rounded-full bg-[#fbbf24] text-center text-[11px] font-black leading-tight text-[#3b2a00] shadow-lg">월<br /><span className="text-base">-2만</span></span>
+      </>
+    )
+  if (kind === 'fast')
+    return (
+      <>
+        <span className="absolute left-[16%] top-[58%] h-0.5 w-8 rounded bg-white/50" />
+        <span className="absolute left-[8%] top-[68%] h-0.5 w-12 rounded bg-white/35" />
+        <span className="absolute left-[14%] top-[78%] h-0.5 w-6 rounded bg-white/25" />
+        {car('#e2e8f0')}
+        <span className="absolute right-4 top-[12%] rounded-xl bg-white px-2.5 py-1.5 text-center shadow-lg"><span className="block text-[9px] font-bold text-slate-400">출고</span><span className="block text-sm font-black text-teal-700">D-1</span></span>
+      </>
+    )
+  if (kind === 'ev')
+    return (
+      <>
+        {car('#f1f5f9')}
+        <span className="absolute right-5 top-[12%] grid h-12 w-12 place-items-center rounded-full bg-[#4ade80] shadow-[0_0_24px_#4ade80aa]">
+          <svg viewBox="0 0 24 24" className="h-6 w-6" fill="#063" aria-hidden><path d="M13 2 4 14h7l-1 8 9-12h-7z" /></svg>
+        </span>
+      </>
+    )
+  return car('#f1f5f9')
 }

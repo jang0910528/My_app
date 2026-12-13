@@ -11,14 +11,14 @@ const SHAPES: Record<BodyType, { roof: string; body: string }> = {
 
 const VIEWS = ['외관 측면', '외관 후측면', '실내', '계기판', '트렁크', '타이어']
 
-export function CarImage({ body, color, view = 0, className = '', label = true }: { body: BodyType; color: string; view?: number; className?: string; label?: boolean }) {
+export function CarImage({ body, color, view = 0, className = '', label = true, bare = false }: { body: BodyType; color: string; view?: number; className?: string; label?: boolean; bare?: boolean }) {
   const v = view % VIEWS.length
   const light = /^#(f|e|d|c)/i.test(color)
   const s = SHAPES[body]
   return (
-    <div className={`relative overflow-hidden bg-gradient-to-b from-slate-100 to-slate-200 ${className}`}>
+    <div className={`relative overflow-hidden ${bare ? '' : 'bg-gradient-to-b from-slate-100 to-slate-200'} ${className}`}>
       <svg viewBox="0 0 340 150" className="h-full w-full" role="img" aria-label={`${body} ${VIEWS[v]}`}>
-        <rect x="0" y="118" width="340" height="32" fill="#cbd5e1" opacity="0.6" />
+        {!bare && <rect x="0" y="118" width="340" height="32" fill="#cbd5e1" opacity="0.6" />}
         {v <= 1 && (
           <g transform={v === 1 ? 'translate(340 0) scale(-1 1)' : undefined}>
             <ellipse cx="172" cy="118" rx="150" ry="6" fill="#0f172a" opacity="0.12" />

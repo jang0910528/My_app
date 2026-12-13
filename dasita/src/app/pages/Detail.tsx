@@ -93,6 +93,7 @@ export default function Detail() {
             </div>
             <div className="mt-4 rounded-xl bg-slate-50 px-3 py-2">
               <Row k="보증금 (만기 시 돌려받음)" v={q.depositText} />
+              {q.depositText.includes('개월분') && <p className="pb-1 text-right text-[11px] text-slate-400">보증금 개월 수는 렌터카사 기준에 따라 바뀔 수 있어요</p>}
               <Row k="배송" v={pol.deliveryNote || (pol.deliveryFee ? won(pol.deliveryFee) : '무료')} />
               <Row k={`${q.term}개월 총 이용료`} v={won(q.totalCost)} strong />
             </div>

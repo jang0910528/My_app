@@ -3,6 +3,7 @@ import { Badge, Button, Field, Input, Select, Textarea } from '../components/ui'
 import { download, toCsv } from '../lib/csv'
 import { date, manwon, won } from '../lib/format'
 import { answerInquiry, billSettlement, deleteBanner, deleteNotice, markSettlementPaid, saveBanner, saveNotice, sendPush, useStore } from '../lib/store'
+import type { BannerTheme, BannerVisual } from '../lib/types'
 import { PageHead, Stat, Table, Td } from './shared'
 
 export function Settlements() {
@@ -101,20 +102,29 @@ export function Content() {
       <PageHead title="배너 · 공지 · 푸시" />
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="rounded-2xl bg-white p-4 ring-1 ring-slate-200/70">
-          <div className="mb-2 flex justify-between"><h2 className="font-semibold">홈 배너</h2><Button size="sm" variant="outline" onClick={() => saveBanner({ id: '', title: '새 배너', subtitle: '설명', link: '/search', active: false })}>+ 추가</Button></div>
+          <div className="mb-2 flex justify-between"><h2 className="font-semibold">홈 배너</h2><Button size="sm" variant="outline" onClick={() => saveBanner({ id: '', title: '새 배너', subtitle: '설명', link: '/search', active: false, theme: 'navy', visual: 'car' })}>+ 추가</Button></div>
           <div className="space-y-3">
             {d.banners.map((b) => (
               <div key={b.id} className="space-y-2 rounded-xl border border-slate-200 p-3">
-                <Input value={b.title} onChange={(e) => saveBanner({ ...b, title: e.target.value })} />
+                <div className="grid grid-cols-[1fr_auto_auto] gap-2">
+                  <Input value={b.badge ?? ''} placeholder="작은 문구 (예: 전기차 특집)" onChange={(e) => saveBanner({ ...b, badge: e.target.value || undefined })} />
+                  <Select value={b.theme ?? 'navy'} onChange={(e) => saveBanner({ ...b, theme: e.target.value as BannerTheme })}>
+                    <option value="navy">남색</option><option value="blue">파랑</option><option value="violet">보라</option><option value="teal">청록</option>
+                  </Select>
+                  <Select value={b.visual ?? 'car'} onChange={(e) => saveBanner({ ...b, visual: e.target.value as BannerVisual })}>
+                    <option value="car">차량</option><option value="ev">전기차</option><option value="compare">조건 비교</option><option value="sale">할인</option><option value="fast">즉시출고</option>
+                  </Select>
+                </div>
+                <Textarea rows={2} value={b.title} placeholder="제목 (줄바꿈 가능, 2줄 권장)" onChange={(e) => saveBanner({ ...b, title: e.target.value })} />
                 <Input value={b.subtitle} onChange={(e) => saveBanner({ ...b, subtitle: e.target.value })} />
                 <div className="flex items-center gap-2">
-                  {b.image ? <img src={b.image.startsWith('./') ? `.${b.image}` : b.image} alt="" className="h-10 w-32 shrink-0 rounded-md object-cover" /> : <span className="flex h-10 w-32 shrink-0 items-center justify-center rounded-md bg-slate-100 text-xs text-slate-400">기본 디자인</span>}
+                  {b.image ? <img src={b.image} alt="" className="h-10 w-32 shrink-0 rounded-md object-cover" /> : <span className="flex h-10 w-32 shrink-0 items-center justify-center rounded-md bg-slate-100 text-xs text-slate-400">다시타 디자인</span>}
                   <label className="cursor-pointer whitespace-nowrap text-sm text-brand-700 underline">
                     이미지 올리기
                     <input type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (!f) return; const r = new FileReader(); r.onload = () => saveBanner({ ...b, image: String(r.result) }); r.readAsDataURL(f) }} />
                   </label>
                   {b.image && <button onClick={() => saveBanner({ ...b, image: undefined })} className="whitespace-nowrap text-sm text-slate-500 underline">이미지 빼기</button>}
-                  <span className="hidden text-xs text-slate-400 xl:inline">권장 비율 3.5 : 1 (예: 1170×330)</span>
+                  <span className="hidden text-xs text-slate-400 xl:inline">이미지를 올리면 디자인 대신 사용 · 권장 2 : 1 (예: 1200×600)</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <Input value={b.link} onChange={(e) => saveBanner({ ...b, link: e.target.value })} className="flex-1" />

@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { Badge, Button, Field, Input, Select, Textarea } from '../components/ui'
 import { manwon, regLabel, won } from '../lib/format'
-import { calcQuote, defaultInputFor, policyOf } from '../lib/pricing'
+import { calcQuote, defaultInputFor, depositMonthsFor, originOf, policyOf } from '../lib/pricing'
 import { deleteOffer, newIds, saveVehicleOffer, setOfferStatus, useStore } from '../lib/store'
-import type { BodyType, Fuel, Offer, PriceCell, Supplier, SupplierPolicy, Vehicle } from '../lib/types'
+import type { BodyType, Fuel, Offer, Origin, PriceCell, Supplier, SupplierPolicy, Vehicle } from '../lib/types'
 import { canSee, Modal, PageHead, Table, Td, useStaff } from './shared'
 
 const STATUS_LABEL: Record<Offer['status'], string> = { available: '판매중', reserved: '계약대기', sold: '판매완료', hidden: '숨김' }
@@ -60,7 +60,7 @@ export default function Vehicles() {
       </div>
       <Table head={['차량', '공급사', '등록', '주행', '고객 렌트료', ...(showCost ? ['중개 수수료'] : []), '예외 조건', '태그', '상태', '수정일', '']} empty={rows.length === 0}>
         {rows.map(({ o, v, s }) => {
-          const qt = calcQuote(o, s, d.promotions, defaultInputFor(o, policyOf(o, s)))
+          const qt = calcQuote(o, s, d.promotions, defaultInputFor(o, policyOf(o, s)), undefined, v ? originOf(v) : undefined)
           return (
             <tr key={o.id} className="hover:bg-slate-50">
               <Td><p className="font-semibold">{v.maker} {v.model}</p><p className="text-xs text-slate-500">{v.plate} · {o.supplierRef}</p></Td>
@@ -100,7 +100,7 @@ function Editor({ initial, onClose }: { initial: { v: Vehicle; o: Offer }; onClo
   const kms = sup.policy.mileages
   const filled = grid.filter((p) => p.supplyRent > 0)
   const pol = policyOf(o, sup)
-  const preview = filled.length ? calcQuote({ ...o, prices: filled }, sup, d.promotions, defaultInputFor({ ...o, prices: filled }, pol)) : null
+  const preview = filled.length ? calcQuote({ ...o, prices: filled }, sup, d.promotions, defaultInputFor({ ...o, prices: filled }, pol), undefined, originOf(v)) : null
   const ov = o.policyOverride ?? {}
   const setOv = <K extends keyof SupplierPolicy>(k: K, val: SupplierPolicy[K] | undefined) => {
     const next: Partial<SupplierPolicy> = { ...ov }
@@ -129,6 +129,11 @@ function Editor({ initial, onClose }: { initial: { v: Vehicle; o: Offer }; onClo
             <Field label="모델"><Input value={v.model} onChange={(e) => setV({ ...v, model: e.target.value })} /></Field>
             <Field label="세부 트림"><Input value={v.trim} onChange={(e) => setV({ ...v, trim: e.target.value })} /></Field>
             <Field label="차종"><Select value={v.body} onChange={(e) => setV({ ...v, body: e.target.value as BodyType })}>{['경차', '세단', 'SUV', 'RV', '수입'].map((b) => <option key={b}>{b}</option>)}</Select></Field>
+            <Field label="국산/수입" hint="보증금 기준이 다를 때 씀">
+              <Select value={v.origin ?? ''} onChange={(e) => setV({ ...v, origin: (e.target.value || undefined) as Origin | undefined })}>
+                <option value="">제조사로 자동 ({originOf({ ...v, origin: undefined })})</option><option>국산</option><option>수입</option>
+              </Select>
+            </Field>
             <Field label="차량번호"><Input value={v.plate} onChange={(e) => setV({ ...v, plate: e.target.value })} /></Field>
             <Field label="차대번호(VIN)"><Input value={v.vin ?? ''} onChange={(e) => setV({ ...v, vin: e.target.value || undefined })} /></Field>
             <Field label="최초 등록 (YYYY-MM)"><Input value={v.firstRegistered} onChange={(e) => setV({ ...v, firstRegistered: e.target.value })} /></Field>
@@ -149,8 +154,8 @@ function Editor({ initial, onClose }: { initial: { v: Vehicle; o: Offer }; onClo
             <Field label="공급사" hint="바꾸면 그 공급사 조건·가격표 모양으로 바뀝니다"><Select value={o.supplierId} onChange={(e) => setO({ ...o, supplierId: e.target.value })}>{d.suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select></Field>
             <Field label="공급사 매물번호"><Input value={o.supplierRef} onChange={(e) => setO({ ...o, supplierRef: e.target.value })} /></Field>
             {sup.policy.deposits.some((d) => d.months) ? (
-              <Field label="보증금 개월 수" hint={`월 렌트료 n개월분 (${sup.name} 기준 ${sup.policy.deposits.find((d) => d.months)!.months!.join('~')}개월). 비우면 범위로 안내`}>
-                <Input type="number" value={o.depositMonths ?? ''} onChange={(e) => setO({ ...o, depositMonths: Number(e.target.value) || undefined })} />
+              <Field label="보증금 개월 수 (예외)" hint={`비우면 ${sup.name} 기준: ${originOf(v)}차 ${depositMonthsFor(sup.policy.deposits.find((d) => d.months)!, { ...o, depositMonths: undefined }, originOf(v))}개월`}>
+                <Input type="number" value={o.depositMonths ?? ''} placeholder="기준 따름" onChange={(e) => setO({ ...o, depositMonths: Number(e.target.value) || undefined })} />
               </Field>
             ) : <span />}
             <Field label="차량가격 (원)" hint="보증금 비율 계산 기준"><Input type="number" value={o.supplyPrice} onChange={(e) => setO({ ...o, supplyPrice: Number(e.target.value) })} /></Field>

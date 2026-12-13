@@ -30,6 +30,7 @@ create table suppliers (
   policy jsonb not null,
   policy_verified boolean not null default false,   -- 계약서·조건표로 확인했는지
   policy_checked_at date,
+  change_log jsonb not null default '[]',          -- 보증금 기준 등 조건 변경 기록
   -- 업체 엑셀 양식: 표준 항목 → 업체 머리글, 렌트료 열 이름 규칙, 금액 단위
   column_map jsonb not null default '{}',
   price_column_pattern text not null default '{term}개월_{k}K_{dep}',
@@ -60,6 +61,7 @@ create table vehicles (
   model text not null,                               -- 표준 모델명
   trim text,
   body body_type not null,
+  origin text check (origin in ('국산','수입')),   -- 비우면 제조사로 판단 (보증금 기준용)
   first_registered date not null,
   model_year int not null,
   mileage int not null,
@@ -97,7 +99,7 @@ create table offers (
   supplier_ref text,                                 -- 공급사 쪽 매물 번호
   source_url text,                                   -- 공급사 원본 매물 링크
   supply_price int,                                  -- 차량가격 (안내용)
-  deposit_months int,                                -- 보증금 개월 수 (리본카: 월 렌트료 2~4개월분)
+  deposit_months int,                                -- 이 차량만 보증금 개월 수가 다를 때 (비우면 공급사 국산/수입 기준)
   policy_override jsonb,                             -- 이 차량만 공급사 정책과 다른 조건
   buyout_price int,                                  -- 확정 인수금 방식일 때 (36개월 기준)
   available_from date,

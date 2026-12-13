@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Badge, Button, Field, Input, Segmented, Select, Textarea } from '../components/ui'
 import { dateTime, won } from '../lib/format'
-import { penaltyText } from '../lib/pricing'
+import { depositRuleText, penaltyText } from '../lib/pricing'
 import { BNK_EXAMPLE } from '../lib/seed'
 import { priceHeader, saveSupplier, templateHeaders, useStore } from '../lib/store'
 import { STD_FIELDS, type DepositOption, type PenaltyRule, type Supplier, type SupplierPolicy } from '../lib/types'
@@ -65,7 +65,7 @@ export default function Suppliers() {
               <dl className="grid grid-cols-[110px_1fr] gap-x-3 gap-y-1 text-sm">
                 <Dt>계약기간</Dt><dd>{p.terms.join(' / ')}개월</dd>
                 <Dt>약정거리</Dt><dd>{p.mileages.map((k) => `${k / 10000}만`).join(' / ')} km</dd>
-                <Dt>보증금</Dt><dd>{p.deposits.map((x) => x.label).join(' / ')}</dd>
+                <Dt>보증금</Dt><dd>{p.deposits.map((x) => (x.months ? `${x.label} (${depositRuleText(x)})` : x.rate !== undefined ? `${x.label}` : x.label)).join(' / ')}</dd>
                 <Dt>렌트료표</Dt><dd>{p.terms.length} × {p.mileages.length} × {p.deposits.length} = {p.terms.length * p.mileages.length * p.deposits.length}칸 고정 금액</dd>
                 <Dt>심사</Dt><dd>{p.screening} · 서류 {p.requiredDocs.length}종</dd>
                 <Dt>자격</Dt><dd>만 {p.minAge}세 · 면허 {p.minLicenseYears}년 이상</dd>
@@ -77,6 +77,15 @@ export default function Suppliers() {
                 <Dt>엑셀 양식</Dt><dd>열 {Object.keys(s.columnMap).length}개 매칭 · 금액 {s.amountUnit} · <code className="text-xs">{s.priceColumnPattern}</code></dd>
                 <Dt>매물</Dt><dd>판매중 {own.filter((o) => o.status === 'available').length} / 전체 {own.length} · 수집 {s.lastSyncAt ? dateTime(s.lastSyncAt) : '-'}</dd>
               </dl>
+              {p.deposits.some((x) => x.months) && <DepositQuickEdit supplier={s} />}
+              {!!s.changeLog?.length && (
+                <details className="mt-3 text-sm">
+                  <summary className="cursor-pointer text-slate-600">조건 변경 기록 {s.changeLog.length}건</summary>
+                  <ul className="mt-1 space-y-0.5 text-xs text-slate-600">
+                    {s.changeLog.slice(0, 10).map((l, k) => <li key={k}><span className="text-slate-400">{dateTime(l.at)}</span> · {l.text}</li>)}
+                  </ul>
+                </details>
+              )}
               <div className="mt-3 flex gap-1.5">
                 <Button size="sm" variant="outline" onClick={() => setEdit(structuredClone(s))}>조건·양식 수정</Button>
               </div>
@@ -195,18 +204,21 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
 
 /** 보증금 선택지: 한 줄에 "code | 이름 | 금액(원, 선택)" */
 function DepositEditor({ options, onChange }: { options: DepositOption[]; onChange: (o: DepositOption[]) => void }) {
-  const val = (d: DepositOption) => (d.months ? `${d.months[0]}~${d.months[1]}개월` : d.rate !== undefined ? `${d.rate}%` : String(d.amount ?? 0))
+  const val = (d: DepositOption) => (d.months ? `국산 ${d.months.domestic} / 수입 ${d.months.imported}개월` : d.rate !== undefined ? `${d.rate}%` : String(d.amount ?? 0))
   const text = options.map((d) => [d.code, d.label, val(d)].join(' | ')).join('\n')
   const parse = (code: string, label: string, v = ''): DepositOption => {
     const base = { code, label: label || code }
-    const m = v.match(/(\d+)\s*~\s*(\d+)\s*개월/)
-    if (m) return { ...base, months: [Number(m[1]), Number(m[2])] }
+    const byOrigin = v.match(/국산\D*(\d+)\D+수입\D*(\d+)/)
+    if (byOrigin) return { ...base, months: { domestic: Number(byOrigin[1]), imported: Number(byOrigin[2]) } }
+    const one = v.match(/^(\d+)\s*개월/)
+    if (one) return { ...base, months: { domestic: Number(one[1]), imported: Number(one[1]) } }
     if (v.includes('%')) return { ...base, rate: Number(v.replace(/[^0-9.]/g, '')) }
     return { ...base, amount: Number(v.replace(/[^0-9]/g, '')) || 0 }
   }
   return (
-    <Field label="보증금 선택지 (한 줄에: 열 이름 code | 고객에게 보일 이름 | 보증금 기준)" hint="기준: 금액(예: 0) · 차량가 비율(예: 20%) · 월 렌트료 개월분(예: 2~4개월, 차량별 '보증금개월' 열로 확정). 렌트료는 선택지마다 공급사 금액 그대로.">
+    <Field label="보증금 선택지 (한 줄에: 열 이름 code | 고객에게 보일 이름 | 보증금 기준)" hint="기준: 금액(예: 0) · 차량가 비율(예: 20%) · 월 렌트료 개월분(예: 국산 2 / 수입 4개월, 차량별 예외는 '보증금개월' 열). 렌트료는 선택지마다 공급사 금액 그대로.">
       <Textarea
+        key={text}
         rows={3}
         defaultValue={text}
         onBlur={(e) =>
@@ -216,6 +228,28 @@ function DepositEditor({ options, onChange }: { options: DepositOption[]; onChan
         }
       />
     </Field>
+  )
+}
+
+/** 보증금 개월 수 바로 고치기 — 렌터카사가 기준을 바꾸면 여기서 숫자만 바꾸면 모든 매물에 즉시 반영 */
+function DepositQuickEdit({ supplier }: { supplier: Supplier }) {
+  const opt = supplier.policy.deposits.find((x) => x.months)!
+  const [m, setM] = useState(opt.months!)
+  const changed = m.domestic !== opt.months!.domestic || m.imported !== opt.months!.imported
+  const apply = () =>
+    saveSupplier({ ...supplier, policy: { ...supplier.policy, deposits: supplier.policy.deposits.map((x) => (x.code === opt.code ? { ...x, months: m } : x)) } })
+  const num = (k: 'domestic' | 'imported') => (
+    <input type="number" min={0} max={24} value={m[k]} onChange={(e) => setM({ ...m, [k]: Math.max(0, Number(e.target.value)) })} className="w-14 rounded-lg border border-slate-300 px-2 py-1 text-center text-sm" />
+  )
+  return (
+    <div className="mt-3 rounded-xl bg-brand-50 px-3 py-2.5">
+      <p className="text-xs font-semibold text-brand-700">보증금 기준 (월 렌트료 × 개월) — 바꾸면 이 공급사 모든 매물에 바로 반영</p>
+      <div className="mt-1.5 flex flex-wrap items-center gap-2 text-sm">
+        국산차 {num('domestic')} 개월 · 수입차 {num('imported')} 개월
+        <Button size="sm" disabled={!changed} onClick={apply}>적용</Button>
+      </div>
+      <p className="mt-1 text-[11px] text-slate-500">특정 차량만 다르면 차량 관리 → 해당 차량의 "보증금 개월 수(예외)"에 입력하세요.</p>
+    </div>
   )
 }
 

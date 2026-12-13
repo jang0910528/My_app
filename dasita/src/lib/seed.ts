@@ -5,9 +5,9 @@
 //   차량·가격·고객 데이터도 모두 가상입니다.
 
 import type { Application, ApplicationStatus, BodyType, DB, Fuel, HistoryItem, Offer, PriceCell, StatEvent, Supplier, Vehicle } from './types'
-import { calcQuote, defaultInputFor, policyOf } from './pricing'
+import { calcQuote, originOf, defaultInputFor, policyOf } from './pricing'
 
-export const DB_VERSION = 6
+export const DB_VERSION = 7
 
 /** 리본카 예시 조건 */
 export const REBORN_EXAMPLE: Supplier = {
@@ -19,10 +19,10 @@ export const REBORN_EXAMPLE: Supplier = {
     terms: [12, 24, 36],
     mileages: [10000, 20000, 30000],
     // 리본카는 계약기간·약정거리·보증금 유무별 고정 렌트료를 줍니다.
-    // 보증금은 월 렌트료(정액)의 2~4개월분이며, 차량별 개월 수를 받으면 그 값으로 확정합니다.
+    // 보증금은 월 렌트료(정액)의 국산차 2개월분, 수입차 4개월분. 리본카가 기준을 바꾸면 관리자에서 숫자만 고칩니다.
     deposits: [
       { code: '무보증', label: '보증금 없음', amount: 0 },
-      { code: '보증금', label: '보증금 있음', months: [2, 4] },
+      { code: '보증금', label: '보증금 있음', months: { domestic: 2, imported: 4 } },
     ],
     vatIncluded: true,
     insurance: '대인 무한, 대물 1억, 자기신체 1억, 자차 포함(면책금 50만 원)',
@@ -241,7 +241,6 @@ export function buildSeed(now = new Date()): DB {
       supplierId: supplier.id,
       supplierRef: isBnk ? `BNK${240000 + i * 37}` : `RB-${10000 + i * 37}`,
       supplyPrice,
-      depositMonths: isBnk ? undefined : [2, 3, 4][i % 3],
       prices,
       // 수입차는 초과 주행 요금·연령 조건이 다른 경우 (차량별 예외 예시)
       policyOverride: m.body === '수입' ? { excessPerKm: 250, minAge: 26 } : undefined,
@@ -268,7 +267,7 @@ export function buildSeed(now = new Date()): DB {
   const mkApp = (id: string, userId: string, offerIdx: number, status: ApplicationStatus, daysAgo: number, staffId?: string): Application => {
     const o = offers[offerIdx]
     const sup = suppliers.find((s) => s.id === o.supplierId)!
-    const q = calcQuote(o, sup, promotions, defaultInputFor(o, policyOf(o, sup)), now)
+    const q = calcQuote(o, sup, promotions, defaultInputFor(o, policyOf(o, sup)), now, originOf(vehicles.find((v) => v.id === o.vehicleId)!))
     const order: ApplicationStatus[] = ['신청접수', '공급사전달', '공급사심사', '승인', '공급사계약', '계약완료', '출고준비', '배송중', '출고완료']
     const upto = status === '부결' ? 3 : order.indexOf(status) + 1
     const history = order.slice(0, Math.max(1, upto)).map((s, k) => ({ status: s, at: addDays(now, -daysAgo + k).toISOString() }))
@@ -342,10 +341,10 @@ export function buildSeed(now = new Date()): DB {
       { id: 'n2', title: '리본카 연말 특가', body: '리본카 특가 표시 차량은 리본카가 월 렌트료에서 2만 원을 할인합니다.', createdAt: addDays(now, -10).toISOString() },
     ],
     banners: [
-      { id: 'b0', title: '전기차, 타이밍은 지금', subtitle: '테슬라 모델3 · 아이오닉 5 · EV4 · EV6 · EV9 · 니로 EV', link: '/search?fuel=전기', active: true, image: './banners/ev.jpg' },
-      { id: 'b1', title: '렌터카사 조건 한눈에 비교', subtitle: '심사 방식·보증금·정비 포함 여부까지 한 화면에서', link: '/search', active: true },
-      { id: 'b2', title: '리본카 연말 특가', subtitle: '특가 차량 월 2만 원 할인 (리본카 제공)', link: '/search?tag=특가', active: true },
-      { id: 'b3', title: '내일 바로 출고', subtitle: '즉시출고 차량만 모아보기', link: '/search?tag=즉시출고', active: true },
+      { id: 'b0', badge: '전기차 특집', title: '전기차,\n타이밍은 지금', subtitle: '아이오닉 5 · EV6 · 니로 EV 중고 장기렌트', link: '/search?fuel=전기', active: true, theme: 'navy', visual: 'ev' },
+      { id: 'b1', badge: '다시타라서 가능한', title: '렌터카사 조건,\n한 화면에서 비교', subtitle: '보증금 · 심사 · 정비 포함까지 한눈에', link: '/search', active: true, theme: 'blue', visual: 'compare' },
+      { id: 'b2', badge: '리본카 제공', title: '연말 특가\n월 2만 원 할인', subtitle: '특가 표시 차량 한정 · 12월 31일까지', link: '/search?tag=특가', active: true, theme: 'violet', visual: 'sale' },
+      { id: 'b3', badge: '즉시출고', title: '오늘 신청하고\n내일 바로 타요', subtitle: '바로 출고 가능한 차량만 모았어요', link: '/search?tag=즉시출고', active: true, theme: 'teal', visual: 'fast' },
     ],
     notifications: [
       { id: 'nt1', userId: 'u-demo', title: '렌터카사 심사가 시작되었어요', body: `${vehicles[5].model} 신청 내용을 렌터카사가 심사하고 있습니다.`, link: '/contracts', read: false, createdAt: addDays(now, -1).toISOString() },
