@@ -8,7 +8,6 @@ import { resizeImage } from '../lib/image'
 import { EXEC_TITLES, RANKS, type ProfileUpdate } from '../lib/types'
 import { serviceLabel } from '../lib/format'
 import { hasOptionalData } from '../components/Privacy'
-import InstallCard from '../components/InstallCard'
 
 const BRANCHES = ['함정', '항공', '정보', '정보통신', '보급', '조함', '병기', '재정', '공병', '헌병', '정훈', '법무', '의무', '군종', '해병', '기타']
 const REGIONS = ['서울', '경기', '인천', '강원', '대전', '세종', '충북', '충남', '부산', '대구', '울산', '광주', '경북', '경남', '전북', '전남', '제주', '해외']
@@ -218,8 +217,6 @@ export default function Me() {
         {msg && <p className="text-sm font-semibold text-emerald-700">{msg}</p>}
         <Button onClick={save} className="w-full py-3">저장하기</Button>
       </Card>
-
-      <InstallCard always />
 
       <Card className="divide-y divide-slate-100 p-0">
         <button onClick={() => api.signOut()} className="flex w-full items-center gap-3 px-4 py-3.5 text-left text-slate-700">

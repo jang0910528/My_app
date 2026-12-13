@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Button, ErrorText, Field, Input, Tabs } from '../components/ui'
 import { api, kakaoEnabled } from '../lib/api'
-import InstallCard from '../components/InstallCard'
 import { ConsentChecks, PrivacyPolicy, type ConsentState } from '../components/Privacy'
 
 type Mode = 'login' | 'signup' | 'reset'
@@ -148,8 +147,6 @@ export default function Login() {
             )}
           </div>
         </div>
-
-        <div className="mt-5"><InstallCard /></div>
 
         {api.mode === 'demo' && (
           <div className="mt-5 space-y-2 rounded-3xl bg-white/10 p-4 text-white">
