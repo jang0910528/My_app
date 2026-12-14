@@ -147,10 +147,13 @@ export default function Me() {
       <Card className={`space-y-3 ${basicMissing ? 'ring-2 ring-gold-400' : ''}`}>
         <h2 className="font-bold">프로필 수정</h2>
         {basicMissing && (
-          <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm leading-relaxed text-amber-900">
-            <b>기본정보(이름·기수·병과·현역/예비역)</b>를 등록하면 다른 동문의 상세정보를 볼 수 있어요. 서로 정보를 나누는 동문수첩이에요.
-            직장·연락처·사진 등은 선택이고, 공개 여부는 아래에서 직접 정할 수 있어요.
-          </p>
+          <div className="space-y-1 rounded-xl bg-amber-50 px-3 py-2 text-sm leading-relaxed break-keep text-pretty text-amber-900">
+            <p>
+              <b>기본정보(<span className="whitespace-nowrap">이름·기수·병과·현역/예비역</span>)</b>를 등록하면 다른 동문의 상세정보를 볼 수 있어요.
+              서로 정보를 나누는 동문수첩이에요.
+            </p>
+            <p className="text-xs text-amber-800">직장·연락처·사진 등은 선택이고, 공개 여부는 아래에서 직접 정할 수 있어요.</p>
+          </div>
         )}
         <div className="grid grid-cols-3 gap-2">
           <div className="col-span-2">

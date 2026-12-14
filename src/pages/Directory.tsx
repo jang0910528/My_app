@@ -105,8 +105,8 @@ export default function Directory() {
       </Link>
 
       {!full && (
-        <Link to="/me?basic=1" className="block rounded-2xl bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-900 ring-1 ring-amber-200">
-          <b>내 기본정보(병과·현역/예비역)를 등록</b>하면 동문들의 상세정보를 볼 수 있어요. 서로 정보를 나누는 동문수첩이에요. <span className="font-bold underline">등록하기</span>
+        <Link to="/me?basic=1" className="block rounded-2xl bg-amber-50 px-4 py-3 text-sm leading-relaxed break-keep text-pretty text-amber-900 ring-1 ring-amber-200">
+          <b>내 기본정보(<span className="whitespace-nowrap">병과·현역/예비역</span>)를 등록</b>하면 동문들의 상세정보를 볼 수 있어요. 서로 정보를 나누는 동문수첩이에요. <span className="font-bold underline">등록하기</span>
         </Link>
       )}
       {prompt && <BasicInfoModal onClose={() => setPrompt(false)} />}
