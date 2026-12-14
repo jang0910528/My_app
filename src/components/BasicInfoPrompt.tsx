@@ -18,7 +18,7 @@ export function BasicInfoCard({ onLater }: { onLater?: () => void }) {
       </p>
       <div className="space-y-0.5 rounded-xl bg-slate-50 px-3 py-2.5 text-xs leading-relaxed text-slate-500">
         <p>기본정보</p>
-        <p className="font-bold whitespace-nowrap text-slate-700">이름·기수·병과·현역/예비역</p>
+        <p className="font-bold text-slate-700"><span className="whitespace-nowrap">이름·기수·병과·지역·</span><span className="whitespace-nowrap">현역/예비역</span></p>
         <p className="pt-1 text-balance">직장·연락처·사진 등은 선택이며, 공개 범위는 직접 정할 수 있어요.</p>
       </div>
       <button

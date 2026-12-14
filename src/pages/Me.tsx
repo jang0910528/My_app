@@ -149,7 +149,7 @@ export default function Me() {
         {basicMissing && (
           <div className="space-y-1 rounded-xl bg-amber-50 px-3 py-2 text-sm leading-relaxed break-keep text-pretty text-amber-900">
             <p>
-              <b>기본정보(<span className="whitespace-nowrap">이름·기수·병과·현역/예비역</span>)</b>를 등록하면 다른 동문의 상세정보를 볼 수 있어요.
+              <b>기본정보(<span className="whitespace-nowrap">이름·기수·병과·지역·</span><span className="whitespace-nowrap">현역/예비역</span>)</b>를 등록하면 다른 동문의 상세정보를 볼 수 있어요.
               서로 정보를 나누는 동문수첩이에요.
             </p>
             <p className="text-xs text-amber-800">직장·연락처·사진 등은 선택이고, 공개 여부는 아래에서 직접 정할 수 있어요.</p>
@@ -222,7 +222,7 @@ export default function Me() {
             <Input list="branches" value={form.branch ?? ''} onChange={(e) => set('branch', e.target.value)} />
             <datalist id="branches">{BRANCHES.map((b) => <option key={b} value={b} />)}</datalist>
           </Field>
-          <Field label={form.service_status === 'active' ? '근무 지역' : '지역'}>
+          <Field label={form.service_status === 'active' ? '근무 지역 (필수)' : '지역 (필수)'}>
             <Input list="regions" value={form.region ?? ''} onChange={(e) => set('region', e.target.value)} />
             <datalist id="regions">{REGIONS.map((r) => <option key={r} value={r} />)}</datalist>
           </Field>
