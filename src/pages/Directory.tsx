@@ -1,3 +1,5 @@
+import { hasBasicInfo } from '../lib/basicInfo'
+import { BasicInfoModal } from '../components/BasicInfoPrompt'
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useScrollRestore } from '../lib/scroll'
@@ -26,6 +28,9 @@ export default function Directory() {
   const { data, error } = useLoad(() => api.listDirectory(), [], 'members')
 
   useScrollRestore('members', !!data)
+  // 기본정보 미등록이면 다른 동문은 이름·기수만, 누르면 등록 안내
+  const full = hasBasicInfo(me)
+  const [prompt, setPrompt] = useState(false)
 
   const options = useMemo(() => {
     const list = data ?? []
@@ -99,6 +104,13 @@ export default function Directory() {
         <span className="text-slate-300"><Icon name="chevron" size={18} /></span>
       </Link>
 
+      {!full && (
+        <Link to="/me?basic=1" className="block rounded-2xl bg-amber-50 px-4 py-3 text-sm leading-relaxed text-amber-900 ring-1 ring-amber-200">
+          <b>내 기본정보(병과·현역/예비역)를 등록</b>하면 동문들의 상세정보를 볼 수 있어요. 서로 정보를 나누는 동문수첩이에요. <span className="font-bold underline">등록하기</span>
+        </Link>
+      )}
+      {prompt && <BasicInfoModal onClose={() => setPrompt(false)} />}
+
       <ErrorText>{error}</ErrorText>
       {!data && !error && <Loading />}
       {data && <p className="text-xs text-slate-500">{filtered.length}명</p>}
@@ -109,7 +121,17 @@ export default function Directory() {
           <h2 className="mb-2 px-1 text-sm font-bold text-slate-500">{label}</h2>
           <Card className="divide-y divide-slate-100 p-0">
             {members.map((m) => (
-              <Link key={m.id} to={`/members/${m.id}`} className="flex items-center gap-3 px-4 py-3">
+              <Link
+                key={m.id}
+                to={`/members/${m.id}`}
+                onClick={(e) => {
+                  if (!full && m.id !== me.id) {
+                    e.preventDefault()
+                    setPrompt(true)
+                  }
+                }}
+                className="flex items-center gap-3 px-4 py-3"
+              >
                 <Avatar name={m.name} src={m.avatar} />
                 <div className="min-w-0 flex-1">
                   <p className="flex items-center gap-1.5 font-semibold">

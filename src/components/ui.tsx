@@ -157,6 +157,10 @@ export function prefetchLoadCache(key: string, fn: () => Promise<unknown>) {
   if (loadCache.has(key)) return
   fn().then((v) => primeLoadCache(key, v)).catch(() => {})
 }
+/** 기억해 둔 목록 하나를 지움 (다음에 열 때 새로 받음) */
+export function dropLoadCache(key: string) {
+  loadCache.delete(key)
+}
 /** 로그아웃 때 기억해 둔 목록을 지움 */
 export function clearLoadCache() {
   loadCache.clear()

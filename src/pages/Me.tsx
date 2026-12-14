@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ChangePasswordCard } from './Password'
-import { Link } from 'react-router-dom'
-import { Avatar, Badge, Button, Card, ErrorText, Field, Icon, Input, Page, Select, Textarea, Toggle } from '../components/ui'
+import { Link, useSearchParams } from 'react-router-dom'
+import { Avatar, Badge, Button, Card, dropLoadCache, ErrorText, Field, Icon, Input, Page, Select, Textarea, Toggle } from '../components/ui'
+import { hasBasicInfo } from '../lib/basicInfo'
 import { api } from '../lib/api'
 import { formatPhone, isValidPhone, PHONE_ERROR } from '../lib/phone'
 import { useAuth, useMe } from '../lib/auth'
@@ -19,6 +20,12 @@ export default function Me() {
   const { refresh, mustSetPassword } = useAuth()
   // 비밀번호 찾기·임시 비밀번호로 들어왔으면 변경 칸을 맨 위에 (저장 후에도 그 자리에 두어 완료 문구가 보이게)
   const [pwOnTop] = useState(!!mustSetPassword)
+  const basicMissing = !hasBasicInfo(me)
+  // 안내 팝업의 '내 정보 등록하기'로 들어오면 프로필 수정 칸으로 바로 이동
+  const [params] = useSearchParams()
+  useEffect(() => {
+    if (params.get('basic')) setTimeout(() => document.getElementById('profile-form')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150)
+  }, [params])
   const [form, setForm] = useState<ProfileUpdate>({
     name: me.name,
     cohort: me.cohort,
@@ -78,8 +85,14 @@ export default function Me() {
       const patch = { ...form, exec_title: isExec ? form.exec_title!.trim() : '', exec_duty: isExec ? (form.exec_duty ?? '').trim() : '' }
       if (hasOptionalData(patch) && !(await ensureOptionalConsent())) throw new Error('선택 항목(병과·지역·직장·소개 등)을 비우거나 선택 동의 후 저장해 주세요.')
       await api.updateMyProfile(patch.service_status === 'active' ? { ...patch, company: '', job_title: '', discharge_year: null } : patch)
+      const wasMissing = basicMissing
       await refresh()
-      setMsg('저장했습니다.')
+      // 기본정보를 막 채웠으면, 이름·기수만 받아 두었던 동문 목록을 새로 받게 함
+      if (wasMissing) {
+        dropLoadCache('members')
+        dropLoadCache('home')
+      }
+      setMsg(wasMissing && hasBasicInfo({ ...me, ...patch }) ? '저장했습니다. 이제 다른 동문의 상세정보를 볼 수 있어요.' : '저장했습니다.')
     } catch (e) {
       setError((e as Error).message)
     }
@@ -130,13 +143,20 @@ export default function Me() {
         <MenuLink to="/privacy" icon="shield" label="개인정보 처리방침 · 동의 관리 · 탈퇴" />
       </Card>
 
-      <Card className="space-y-3">
+      <div id="profile-form" className="scroll-mt-16" />
+      <Card className={`space-y-3 ${basicMissing ? 'ring-2 ring-gold-400' : ''}`}>
         <h2 className="font-bold">프로필 수정</h2>
+        {basicMissing && (
+          <p className="rounded-xl bg-amber-50 px-3 py-2 text-sm leading-relaxed text-amber-900">
+            <b>기본정보(이름·기수·병과·현역/예비역)</b>를 등록하면 다른 동문의 상세정보를 볼 수 있어요. 서로 정보를 나누는 동문수첩이에요.
+            직장·연락처·사진 등은 선택이고, 공개 여부는 아래에서 직접 정할 수 있어요.
+          </p>
+        )}
         <div className="grid grid-cols-3 gap-2">
           <div className="col-span-2">
-            <Field label="이름"><Input value={form.name ?? ''} onChange={(e) => set('name', e.target.value)} /></Field>
+            <Field label="이름 (필수)"><Input value={form.name ?? ''} onChange={(e) => set('name', e.target.value)} /></Field>
           </div>
-          <Field label="기수">
+          <Field label="기수 (필수)">
             <Input value={form.cohort ?? ''} inputMode="numeric" onChange={(e) => set('cohort', e.target.value ? Number(e.target.value.replace(/\D/g, '')) : null)} />
           </Field>
         </div>
@@ -163,7 +183,7 @@ export default function Me() {
             <Field label="담당 역할"><Input value={form.exec_duty ?? ''} onChange={(e) => set('exec_duty', e.target.value)} placeholder="예) 지부 조직 관리 · 신입 회원 안내" /></Field>
           </div>
         )}
-        <Field label="복무 구분">
+        <Field label="복무 구분 (필수)">
           <div className="grid grid-cols-2 gap-2">
             {(['active', 'reserve'] as const).map((v) => (
               <button
@@ -195,7 +215,7 @@ export default function Me() {
           <p className="rounded-xl bg-sky-50 px-3 py-2 text-xs text-sky-800">현역은 보안상 근무부대·직책을 입력받지 않고, 동문에게는 <b>근무 지역</b>만 보여요.</p>
         )}
         <div className="grid grid-cols-2 gap-2">
-          <Field label="병과">
+          <Field label="병과 (필수)">
             <Input list="branches" value={form.branch ?? ''} onChange={(e) => set('branch', e.target.value)} />
             <datalist id="branches">{BRANCHES.map((b) => <option key={b} value={b} />)}</datalist>
           </Field>

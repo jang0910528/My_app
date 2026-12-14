@@ -1,3 +1,6 @@
+import { hasBasicInfo } from '../lib/basicInfo'
+import { BasicInfoCard } from '../components/BasicInfoPrompt'
+import { useMe } from '../lib/auth'
 import { useParams } from 'react-router-dom'
 import { Avatar, Badge, Card, Empty, Icon, Loading, Page, useLoad } from '../components/ui'
 import { api } from '../lib/api'
@@ -5,7 +8,10 @@ import { downloadVCard, serviceLabel, smsHref, telHref } from '../lib/format'
 
 export default function MemberDetail() {
   const { id = '' } = useParams()
+  const me = useMe()
   const { data, error } = useLoad(async () => ({ m: await api.getMember(id) }), [id])
+  if (!hasBasicInfo(me) && id !== me.id)
+    return <Page title="동문 정보" back><BasicInfoCard /></Page>
 
   if (error) return <Page title="동문 정보" back><Empty>{error}</Empty></Page>
   if (!data) return <Page title="동문 정보" back><Loading /></Page>
