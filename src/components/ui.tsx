@@ -62,7 +62,7 @@ export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
 }
 
 export function Textarea(props: TextareaHTMLAttributes<HTMLTextAreaElement>) {
-  return <textarea {...props} className={`${inputCls} min-h-32 ${props.className ?? ''}`} />
+  return <textarea {...props} className={`${inputCls} ${/\bmin-h-/.test(props.className ?? '') ? '' : 'min-h-32'} ${props.className ?? ''}`} />
 }
 
 export function Select({ value, onChange, children, className = '' }: { value: string; onChange: (v: string) => void; children: ReactNode; className?: string }) {
@@ -97,7 +97,7 @@ export function Badge({ children, tone = 'navy' }: { children: ReactNode; tone?:
     red: 'bg-red-50 text-red-700',
     green: 'bg-emerald-50 text-emerald-700',
   }
-  return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ${tones[tone]}`}>{children}</span>
+  return <span className={`inline-flex shrink-0 items-center rounded-full px-2 whitespace-nowrap py-0.5 text-xs font-semibold ${tones[tone]}`}>{children}</span>
 }
 
 export function Avatar({ name, src, size = 44 }: { name: string; src?: string; size?: number }) {

@@ -1,6 +1,8 @@
 import { Link, useSearchParams } from 'react-router-dom'
 import { useScrollRestore } from '../lib/scroll'
-import { Badge, Card, Empty, ErrorText, Icon, Loading, Page, Tabs, useLoad } from '../components/ui'
+import { Badge, Card, Empty, ErrorText, Icon, Input, Loading, Page, Tabs, useLoad } from '../components/ui'
+import { useMenus, menuOn } from '../lib/menus'
+import { ALUMNI_SUBS, CATEGORY_LABEL, JOB_SUBS, deadlineLabel, isClosed, jobSummary } from '../lib/posts'
 import { api } from '../lib/api'
 import { useViewStats, viewText } from '../lib/views'
 import { useMe } from '../lib/auth'
@@ -9,12 +11,36 @@ import type { PostCategory } from '../lib/types'
 
 export default function Board() {
   const me = useMe()
+  const menus = useMenus()
   const [params, setParams] = useSearchParams()
-  const tab = (params.get('tab') as PostCategory) || 'notice'
+  const tabs = (['notice', 'family', 'alumni', 'job'] as PostCategory[]).filter((c) => c === 'notice' || menuOn(menus, c))
+  const asked = (params.get('tab') as PostCategory) || 'notice'
+  const tab = tabs.includes(asked) ? asked : 'notice'
+  const sub = params.get('sub') ?? ''
+  const q = params.get('q') ?? ''
+  const setParam = (k: string, v: string) => {
+    const next = new URLSearchParams(params)
+    if (v) next.set(k, v)
+    else next.delete(k)
+    setParams(next, { replace: true })
+  }
   const { data, error } = useLoad(() => api.listPosts(tab), [tab], `board-${tab}`)
   useScrollRestore(`board-${tab}`, !!data)
-  const canWrite = tab === 'family' || me.role === 'admin'
+  const canWrite = tab !== 'notice' || me.role === 'admin'
   const { isAdmin, stats } = useViewStats('post')
+
+  const subs = tab === 'alumni' ? ALUMNI_SUBS : tab === 'job' ? JOB_SUBS : []
+  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean)
+  const list = (data ?? [])
+    .filter((p) => !sub || p.sub === sub)
+    .filter((p) => {
+      if (!words.length) return true
+      const m = p.meta ?? {}
+      const hay = `${p.title} ${p.body} ${p.sub} ${p.author_name} ${p.author_cohort ?? ''} ${m.company ?? ''} ${m.field ?? ''} ${m.region ?? ''} ${m.desired_job ?? ''} ${m.career ?? ''} ${m.qualification ?? ''}`.toLowerCase()
+      return words.every((w) => hay.includes(w))
+    })
+    // 구인·구직: 마감된 글은 아래로
+    .sort((a, b) => (tab === 'job' ? Number(isClosed(a)) - Number(isClosed(b)) : 0))
 
   return (
     <Page
@@ -30,29 +56,53 @@ export default function Board() {
       <Tabs<PostCategory>
         value={tab}
         onChange={(v) => setParams({ tab: v }, { replace: true })}
-        items={[
-          { value: 'notice', label: '공지사항' },
-          { value: 'family', label: '경조사' },
-        ]}
+        items={tabs.map((c) => ({ value: c, label: CATEGORY_LABEL[c] }))}
       />
       {tab === 'family' && <FamilySupportBanner />}
+      {tab === 'alumni' && <p className="px-1 text-xs leading-relaxed break-keep text-slate-500">진급·취임·개업·수상 등 동문 소식을 직접 올리고 함께 축하해요.</p>}
+      {tab === 'job' && (
+        <div className="relative">
+          <span className="absolute top-1/2 left-3 -translate-y-1/2 text-slate-400"><Icon name="search" size={18} /></span>
+          <Input value={q} onChange={(e) => setParam('q', e.target.value)} placeholder="회사, 분야, 지역, 경력 검색" className="py-2.5 pl-10 text-sm" />
+        </div>
+      )}
+      {subs.length > 0 && (
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+          {['', ...subs].map((c) => (
+            <button key={c || 'all'} onClick={() => setParam('sub', c)} className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold ${sub === c ? 'bg-navy-900 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200'}`}>
+              {c || '전체'}
+            </button>
+          ))}
+        </div>
+      )}
       <ErrorText>{error}</ErrorText>
       {!data && !error && <Loading />}
-      {data && data.length === 0 && <Empty>아직 글이 없습니다.</Empty>}
-      {data && data.length > 0 && (
+      {data && list.length === 0 && <Empty>{data.length ? '조건에 맞는 글이 없습니다.' : '아직 글이 없습니다.'}</Empty>}
+      {data && list.length > 0 && (
         <Card className="divide-y divide-slate-100 p-0">
-          {data.map((p) => (
-            <Link key={p.id} to={`/board/${p.id}`} className="block px-4 py-3.5">
-              <p className="flex items-center gap-1.5 font-medium">
-                {p.pinned && <Badge tone="gold">필독</Badge>}
-                <span className="truncate">{p.title}</span>
-              </p>
-              <p className="mt-1 text-xs text-slate-500">
-                {p.author_name} · {formatDate(p.created_at)}
-                {isAdmin && <span className="text-slate-400"> · {viewText(stats[p.id], '조회')}</span>}
-              </p>
-            </Link>
-          ))}
+          {list.map((p) => {
+            const closed = isClosed(p)
+            const dl = deadlineLabel(p)
+            return (
+              <Link key={p.id} to={`/board/${p.id}`} className={`flex gap-3 px-4 py-3.5 ${closed ? 'opacity-55' : ''}`}>
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-center gap-1.5 font-medium">
+                    {p.pinned && <Badge tone="gold">필독</Badge>}
+                    {tab === 'job' && <Badge tone={p.sub === '구인' ? 'navy' : 'green'}>{p.sub}</Badge>}
+                    {tab === 'job' && dl && <Badge tone={closed ? 'gray' : 'red'}>{dl}</Badge>}
+                    {tab === 'alumni' && p.sub && <Badge tone="gold">{p.sub}</Badge>}
+                    <span className="truncate">{p.title}</span>
+                  </p>
+                  {tab === 'job' && jobSummary(p) && <p className="mt-0.5 truncate text-sm text-slate-600">{jobSummary(p)}</p>}
+                  <p className="mt-1 text-xs text-slate-500">
+                    {p.author_cohort ? `${p.author_cohort}기 ` : ''}{p.author_name} · {formatDate(p.created_at)}
+                    {isAdmin && <span className="text-slate-400"> · {viewText(stats[p.id], '조회')}</span>}
+                  </p>
+                </div>
+                {tab === 'alumni' && p.images?.[0] && <img src={p.images[0]} alt="" loading="lazy" className="h-16 w-16 shrink-0 rounded-xl bg-slate-100 object-cover" />}
+              </Link>
+            )
+          })}
         </Card>
       )}
     </Page>

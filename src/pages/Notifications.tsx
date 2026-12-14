@@ -14,6 +14,8 @@ const TYPE: Record<NotificationType, { label: string; color: string }> = {
   signup: { label: '가입', color: 'bg-emerald-100 text-emerald-700' },
   business: { label: '비즈니스', color: 'bg-amber-100 text-amber-800' },
   admin: { label: '관리자', color: 'bg-red-100 text-red-700' },
+  comment: { label: '댓글', color: 'bg-sky-100 text-sky-700' },
+  report: { label: '신고', color: 'bg-red-100 text-red-700' },
 }
 
 export default function Notifications() {

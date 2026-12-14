@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { Api, AppNotification, Business, ChatRoom, Dues, DuesMember, LinkPreview, Newsletter, NewsItem, Profile, Settings } from './types'
+import type { Api, AppNotification, Business, ChatRoom, Dues, DuesMember, LinkPreview, Menus, Newsletter, NewsItem, PostComment, Profile, Report, Settings } from './types'
 import { sortChats } from './types'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -190,7 +190,54 @@ export function createSupabaseApi(url: string, key: string): Api {
       return check(await sb.from('posts').select('*').eq('id', id).maybeSingle())
     },
     async createPost(p) {
-      check(await sb.from('posts').insert({ ...p, author_id: await uid(), author_name: await myName() }))
+      const row = check(await sb.from('posts').insert({ ...p, author_id: await uid(), author_name: await myName() }).select('id').single())
+      return (row as { id: string }).id
+    },
+    async updatePost(id, p) {
+      const rows = check(await sb.from('posts').update(p).eq('id', id).select('id'))
+      if (!rows?.length) throw new Error('권한이 없어 저장하지 못했어요.')
+    },
+    async listComments(postId) {
+      return (check(await sb.from('post_comments').select('*').eq('post_id', postId).order('created_at')) ?? []) as PostComment[]
+    },
+    async addComment(postId, body) {
+      check(await sb.from('post_comments').insert({ post_id: postId, body, author_id: await uid() }))
+    },
+    async deleteComment(id) {
+      check(await sb.from('post_comments').delete().eq('id', id))
+    },
+    async listCheers(postId) {
+      const rows = (check(await sb.from('post_cheers').select('user_id').eq('post_id', postId)) ?? []) as { user_id: string }[]
+      return rows.map((r) => r.user_id)
+    },
+    async setCheer(postId, on) {
+      const me = await uid()
+      if (on) {
+        const r = await sb.from('post_cheers').insert({ post_id: postId, user_id: me })
+        if (r.error && r.error.code !== '23505') throw new Error(r.error.message)
+      } else check(await sb.from('post_cheers').delete().eq('post_id', postId).eq('user_id', me))
+    },
+    async report(kind, targetId, postId, reason) {
+      const r = await sb.from('reports').insert({ kind, target_id: targetId, post_id: postId, reason, reporter_id: await uid() })
+      if (r.error?.code === '23505') throw new Error('이미 신고하셨어요. 관리자가 확인하고 있어요.')
+      if (r.error) throw new Error(r.error.message)
+    },
+    async listReports() {
+      return (check(await sb.from('reports').select('*').order('created_at', { ascending: false })) ?? []) as Report[]
+    },
+    async deleteReport(id) {
+      check(await sb.from('reports').delete().eq('id', id))
+    },
+    async getMenus() {
+      const row = check(await sb.from('settings').select('value').eq('key', 'menus').maybeSingle()) as { value: string } | null
+      try {
+        return JSON.parse(row?.value || '{}') as Menus
+      } catch {
+        return {}
+      }
+    },
+    async saveMenus(m) {
+      check(await sb.from('settings').upsert({ key: 'menus', value: JSON.stringify(m) }))
     },
     async deletePost(id) {
       check(await sb.from('posts').delete().eq('id', id))

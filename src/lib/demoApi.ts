@@ -1,6 +1,6 @@
 // 체험 모드: Supabase 설정 없이 앱을 둘러볼 수 있도록, 예시 데이터를 이 기기에만 저장합니다.
 import { sortChats } from './types'
-import type { Api, AppNotification, Business, ChatRoom, Dues, EventItem, Newsletter, NewsItem, NotificationType, Post, Profile, Rsvp, Settings } from './types'
+import type { Api, AppNotification, Business, ChatRoom, Dues, EventItem, Menus, Newsletter, NewsItem, NotificationType, Post, PostComment, Profile, Report, Rsvp, Settings } from './types'
 
 interface Store {
   profiles: Profile[]
@@ -15,10 +15,14 @@ interface Store {
   notifications: (AppNotification & { user_id: string })[]
   dues: Dues[]
   settings: Settings
+  comments: PostComment[]
+  cheers: { post_id: string; user_id: string }[]
+  reports: Report[]
+  menus: Menus
   currentUserId: string | null
 }
 
-const KEY = 'ocs-alumni-demo-v11'
+const KEY = 'ocs-alumni-demo-v12'
 const memory: { data: string | null } = { data: null }
 
 function load(): string | null {
@@ -249,6 +253,16 @@ function seed(): Store {
     { member_id: 'p3', year, amount: 100000, paid_at: daysFromNow(-20).slice(0, 10), note: '찬조 포함' },
     { member_id: 'p5', year, amount: 50000, paid_at: daysFromNow(-5).slice(0, 10), note: '' },
   ]
+  const ap = (category: Post['category'], sub: string, title: string, body: string, author: string, name: string, cohort: number, days: number, extra: Partial<Post> = {}): Post =>
+    ({ id: uuid(), category, sub, title, body, pinned: false, author_id: author, author_name: name, author_cohort: cohort, created_at: daysFromNow(days), images: [], meta: {}, deadline: null, ...extra })
+  posts.push(
+    ap('alumni', '진급·승진', '105기 박바다 동문, 서해물산 대표이사 취임 3주년', '늘 동문회를 아낌없이 지원해 주시는 박바다 동문의 회사가 창립 10주년을 맞았습니다. 축하해 주세요!', 'p3', '박바다', 105, -2),
+    ap('alumni', '창업·개업', '112기 한물결 동문, 부산 해운대에 카페 개업', '해운대 바다가 보이는 카페를 열었습니다. 동문분들 오시면 음료 10% 할인해 드려요.', 'p8', '한물결', 112, -5),
+    ap('alumni', '수상·성과', '109기 강등대 동문, 올해의 경영인상 수상', '지역 상공회의소에서 올해의 경영인상을 받았습니다.', 'p6', '강등대', 109, -9),
+    ap('job', '구인', '서해물산 해외영업 담당자 모집', '', 'p3', '박바다', 105, -1, { meta: { company: '서해물산', field: '해외영업', region: '서울 강남', qualification: '영어 가능자, 경력 3년 이상', apply: 'recruit@example.com 으로 이력서 송부', show_contact: true }, deadline: daysFromNow(14).slice(0, 10) }),
+    ap('job', '구직', '물류·구매 분야 구직합니다 (118기 이해군)', '', 'member', '이해군', 118, -4, { meta: { desired_job: '물류·구매', region: '서울·경기', career: '해군 보급장교 7년, 중견기업 구매팀 3년', apply: '', show_contact: false } }),
+    ap('job', '구인', '부산 항만 안전관리자 채용', '', 'p8', '한물결', 112, -30, { meta: { company: '남해항운', field: '안전관리', region: '부산', qualification: '산업안전기사', apply: '051-000-0000', show_contact: true }, deadline: daysFromNow(-3).slice(0, 10) }),
+  )
   return {
     profiles,
     passwords,
@@ -268,6 +282,10 @@ function seed(): Store {
       { id: uuid(), user_id: 'admin', type: 'admin', title: '비즈니스 등록 심사 요청', body: '바다횟집 · 오갈매', link: '/admin', read_at: null, created_at: daysFromNow(-1) },
     ],
     dues,
+    comments: [],
+    cheers: [],
+    reports: [],
+    menus: {},
     settings: { annual_dues: 50000, dues_account: '하나은행 779-910016-13104', dues_holder: '해군사관후보생장교중앙회', privacy_officer: '(사)해군OCS장교중앙회 사무국' },
     currentUserId: null,
   }
@@ -469,9 +487,66 @@ export function createDemoApi(): Api {
       const m = requireMe()
       if (p.category === 'notice' && m.role !== 'admin') throw new Error('공지는 관리자만 작성할 수 있습니다.')
       const id = uuid()
-      s.posts.push({ ...p, id, author_id: m.id, author_name: m.name, created_at: new Date().toISOString() })
-      const others = s.profiles.filter((x) => x.status === 'approved' && x.id !== m.id).map((x) => x.id)
-      pushNote(others, p.category, `[${p.category === 'notice' ? '공지' : '경조사'}] ${p.title}`, p.body.slice(0, 80), `/board/${id}`)
+      s.posts.push({ images: [], meta: {}, sub: '', deadline: null, ...p, id, author_id: m.id, author_name: m.name, author_cohort: m.cohort, created_at: new Date().toISOString() })
+      if (p.category === 'notice' || p.category === 'family') {
+        const others = s.profiles.filter((x) => x.status === 'approved' && x.id !== m.id).map((x) => x.id)
+        pushNote(others, p.category, `[${p.category === 'notice' ? '공지' : '경조사'}] ${p.title}`, p.body.slice(0, 80), `/board/${id}`)
+      }
+      commit()
+      return id
+    },
+    async updatePost(id, p) {
+      const m = requireMe()
+      const post = s.posts.find((x) => x.id === id)
+      if (!post || (post.author_id !== m.id && m.role !== 'admin')) throw new Error('권한이 없어 저장하지 못했어요.')
+      Object.assign(post, p, { updated_at: new Date().toISOString() })
+      commit()
+    },
+    async listComments(postId) {
+      return delay(s.comments.filter((c) => c.post_id === postId).sort((a, b) => a.created_at.localeCompare(b.created_at)))
+    },
+    async addComment(postId, body) {
+      const m = requireMe()
+      s.comments.push({ id: uuid(), post_id: postId, author_id: m.id, author_name: m.name, author_cohort: m.cohort, body, created_at: new Date().toISOString() })
+      commit()
+    },
+    async deleteComment(id) {
+      const m = requireMe()
+      const c = s.comments.find((x) => x.id === id)
+      if (c && c.author_id !== m.id && m.role !== 'admin') throw new Error('권한이 없습니다.')
+      s.comments = s.comments.filter((x) => x.id !== id)
+      commit()
+    },
+    async listCheers(postId) {
+      return delay(s.cheers.filter((c) => c.post_id === postId).map((c) => c.user_id))
+    },
+    async setCheer(postId, on) {
+      const m = requireMe()
+      s.cheers = s.cheers.filter((c) => !(c.post_id === postId && c.user_id === m.id))
+      if (on) s.cheers.push({ post_id: postId, user_id: m.id })
+      commit()
+    },
+    async report(kind, targetId, postId, reason) {
+      const m = requireMe()
+      if (s.reports.some((r) => r.kind === kind && r.target_id === targetId && r.reporter_id === m.id)) throw new Error('이미 신고하셨어요. 관리자가 확인하고 있어요.')
+      s.reports.push({ id: uuid(), kind, target_id: targetId, post_id: postId, reporter_id: m.id, reason, created_at: new Date().toISOString() })
+      commit()
+    },
+    async listReports() {
+      requireAdmin()
+      return delay([...s.reports].reverse())
+    },
+    async deleteReport(id) {
+      requireAdmin()
+      s.reports = s.reports.filter((r) => r.id !== id)
+      commit()
+    },
+    async getMenus() {
+      return delay({ ...s.menus })
+    },
+    async saveMenus(v) {
+      requireAdmin()
+      s.menus = { ...v }
       commit()
     },
     async deletePost(id) {

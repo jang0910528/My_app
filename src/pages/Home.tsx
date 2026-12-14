@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react'
-import type { Newsletter } from '../lib/types'
+import { useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Badge, Card, Icon, Input, prefetchLoadCache, primeLoadCache, useLoad } from '../components/ui'
-import { NewsletterThumb } from './Newsletters'
+import { QuickIcon } from '../components/QuickIcons'
+import { MENU_LIST, menuOn, useMenus } from '../lib/menus'
+import { isRecent } from '../lib/posts'
 import { api } from '../lib/api'
 import { useAuth, useMe } from '../lib/auth'
 import { dday, formatDate, formatDateTime } from '../lib/format'
@@ -19,18 +20,18 @@ export default function Home() {
   const nav = useNavigate()
   const unread = useUnread()
   const { data } = useLoad(async () => {
-    const [notices, family, events, chats, members, letters] = await Promise.all([
+    const [notices, family, alumni, events, chats, members, letters] = await Promise.all([
       api.listPosts('notice'),
       api.listPosts('family'),
+      api.listPosts('alumni').catch(() => []),
       api.listEvents(),
       api.listChatRooms(),
       api.listDirectory(),
       api.listNewsletters().catch(() => []),
     ])
-    return { notices, family, events, chats, members, letters }
+    return { notices, family, alumni, events, chats, members, letters }
   }, [], 'home')
-
-  const letter = useLatestLetter(data?.letters)
+  const menus = useMenus()
 
   // 홈에서 이미 받은 목록은 다른 탭에도 넣어 두고, 군 뉴스·업체 목록은 미리 받아 둠
   // → 아래 탭을 처음 눌러도 기다리지 않고 바로 보임
@@ -39,6 +40,7 @@ export default function Home() {
     primeLoadCache('members', data.members)
     primeLoadCache('board-notice', data.notices)
     primeLoadCache('board-family', data.family)
+    if (data.alumni) primeLoadCache('board-alumni', data.alumni)
     primeLoadCache('events', data.events)
     primeLoadCache('chats', data.chats)
     if (data.letters.length) primeLoadCache('newsletters', data.letters)
@@ -53,6 +55,7 @@ export default function Home() {
   const upcoming = upcomingDated(allEvents).slice(0, 3)
   const roomName = (id?: string | null) => allEvents.find((x) => x.id === id)?.title
   const myChat = data?.chats.find((c) => c.kind === 'cohort' && c.cohort === me.cohort)
+  const newFamily = (data?.family ?? []).filter((p) => isRecent(p))
   const sameCohort = (data?.members ?? []).filter((m) => m.cohort === me.cohort).length
 
   return (
@@ -90,14 +93,13 @@ export default function Home() {
         </form>
 
         <div className="grid grid-cols-4 gap-2">
-          {[
-            { to: '/newsletters', icon: 'book' as const, label: '월간 소식지' },
-            { to: '/chats', icon: 'chat' as const, label: '단체톡방' },
-            { to: '/events', icon: 'calendar' as const, label: '모임 신청' },
-            { to: '/dues', icon: 'won' as const, label: '회비 납부' },
-          ].map((q) => (
-            <Link key={q.to} to={q.to} className="flex flex-col items-center gap-2 rounded-2xl bg-white px-1 pt-3 pb-2.5 text-[clamp(11px,3.2vw,13px)] font-bold tracking-tighter text-slate-800 shadow-sm ring-1 ring-slate-200/70">
-              <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-sea-50 text-navy-700"><Icon name={q.icon} size={24} /></span>
+          {MENU_LIST.filter((m) => menuOn(menus, m.key)).map((q) => (
+            <Link
+              key={q.key}
+              to={q.to}
+              className="flex flex-col items-center gap-0.5 rounded-2xl bg-gradient-to-b from-sky-50 to-blue-100/80 px-1 pt-1.5 pb-1.5 text-[clamp(11px,3.2vw,13px)] font-bold tracking-tighter text-navy-900 shadow-sm ring-1 ring-sky-200/80 active:scale-[.97]"
+            >
+              <QuickIcon k={q.key} size={36} />
               <span className="whitespace-nowrap">{q.label}</span>
             </Link>
           ))}
@@ -119,19 +121,6 @@ export default function Home() {
           </a>
         )}
 
-        {letter && (
-          <Link to="/newsletters" className="flex items-center gap-3 rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
-            <NewsletterThumb n={letter} className="h-16 w-12 shrink-0 rounded-lg ring-1 ring-slate-200" />
-            <span className="min-w-0 flex-1">
-              <span className="block text-xs font-bold text-gold-500">최신 소식지</span>
-              <span className="block truncate font-semibold">{letter.title}</span>
-            </span>
-            <Icon name="chevron" size={18} />
-          </Link>
-        )}
-
-        {data && <HomeExecutives members={data.members} />}
-
         <Section title="공지사항" to="/board?tab=notice">
           {(data?.notices ?? []).slice(0, 3).map((p) => (
             <Link key={p.id} to={`/board/${p.id}`} className="flex items-center gap-2 py-2.5">
@@ -143,6 +132,20 @@ export default function Home() {
           {data && data.notices.length === 0 && <p className="py-3 text-sm text-slate-500">등록된 공지가 없습니다.</p>}
         </Section>
 
+        {menuOn(menus, 'family') && newFamily.length > 0 && (
+          <Section title="경조사" to="/board?tab=family" badge="새 소식">
+            {newFamily.slice(0, 3).map((p) => (
+              <Link key={p.id} to={`/board/${p.id}`} className="flex items-center gap-2 py-2.5">
+                <span className="flex-1 truncate text-[15px]">{p.title}</span>
+                <span className="text-xs text-slate-400">{formatDate(p.created_at)}</span>
+              </Link>
+            ))}
+          </Section>
+        )}
+
+        {data && <HomeExecutives members={data.members} />}
+
+        {menuOn(menus, 'events') && (
         <Section title="다가오는 모임·행사" to="/events">
           {upcoming.map((e) => (
             <Link key={e.id} to={eventLink(e)} className="flex items-center gap-3 py-2.5">
@@ -155,99 +158,43 @@ export default function Home() {
           ))}
           {data && upcoming.length === 0 && <p className="py-3 text-sm text-slate-500">예정된 모임이 없습니다.</p>}
         </Section>
+        )}
 
-        <Section title="경조사" to="/board?tab=family" count={data?.family.length}>
-          {(data?.family ?? []).slice(0, 3).map((p) => (
-            <Link key={p.id} to={`/board/${p.id}`} className="flex items-center gap-2 py-2.5">
-              <span className="flex-1 truncate text-[15px]">{p.title}</span>
-              <span className="text-xs text-slate-400">{formatDate(p.created_at)}</span>
-            </Link>
-          ))}
-          {data && data.family.length === 0 && <p className="py-3 text-sm text-slate-500">등록된 경조사가 없습니다.</p>}
-        </Section>
+        {menuOn(menus, 'alumni') && (
+          <Section title="동문동정" to="/board?tab=alumni">
+            {(data?.alumni ?? []).slice(0, 3).map((p) => (
+              <Link key={p.id} to={`/board/${p.id}`} className="flex items-center gap-3 py-2.5">
+                {p.images?.[0] ? (
+                  <img src={p.images[0]} alt="" loading="lazy" className="h-11 w-11 shrink-0 rounded-lg bg-slate-100 object-cover" />
+                ) : (
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-sky-50"><QuickIcon k="alumni" size={28} /></span>
+                )}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px]">{p.title}</span>
+                  <span className="block text-xs text-slate-500">{p.sub ? `${p.sub} · ` : ''}{p.author_cohort ? `${p.author_cohort}기 ` : ''}{p.author_name} · {formatDate(p.created_at)}</span>
+                </span>
+              </Link>
+            ))}
+            {data && (data.alumni ?? []).length === 0 && (
+              <Link to="/board/new?category=alumni" className="block py-3 text-sm text-slate-500">아직 소식이 없어요. <b className="text-navy-700">첫 동문 소식 올리기</b></Link>
+            )}
+          </Section>
+        )}
 
-        <HomeBusiness />
+        {menuOn(menus, 'business') && <HomeBusiness />}
       </main>
     </div>
   )
 }
 
-function Section({ title, to, count, children }: { title: string; to: string; count?: number; children: React.ReactNode }) {
+function Section({ title, to, count, badge, children }: { title: string; to: string; count?: number; badge?: string; children: React.ReactNode }) {
   return (
     <Card>
       <div className="mb-1 flex items-center justify-between">
-        <h2 className="font-bold">{title}</h2>
+        <h2 className="flex items-center gap-1.5 font-bold">{title}{badge && <Badge tone="red">{badge}</Badge>}</h2>
         <Link to={to} className="text-xs font-semibold text-slate-500">전체보기{count && count > 3 ? ` (${count})` : ''}</Link>
       </div>
       <div className="divide-y divide-slate-100">{children}</div>
     </Card>
   )
-}
-
-const LETTER_KEY = 'ocs-home-letter'
-
-/** 홈의 '최신 소식지' 카드: 지난번 내용(작은 표지 포함)을 휴대폰에 기억해 두었다가
- *  앱을 열자마자 보여 주고, 새 목록이 오면 바뀐 경우에만 갱신 */
-function useLatestLetter(letters: Newsletter[] | undefined): Newsletter | null {
-  const [saved, setSaved] = useState<Newsletter | null>(() => {
-    try {
-      return JSON.parse(localStorage.getItem(LETTER_KEY) || 'null')
-    } catch {
-      return null
-    }
-  })
-  const latest = letters?.[0]
-  useEffect(() => {
-    if (!letters) return
-    if (!latest) {
-      localStorage.removeItem(LETTER_KEY)
-      setSaved(null)
-      return
-    }
-    // 같은 소식지·같은 표지면 그대로 (작은 표지 다시 만들지 않음)
-    if (saved && saved.id === latest.id && saved.thumb === latest.thumb && saved.title === latest.title) return
-    let alive = true
-    ;(async () => {
-      let thumb_url = ''
-      if (latest.thumb_url) {
-        try {
-          thumb_url = await smallThumb(latest.thumb_url)
-        } catch {
-          thumb_url = ''
-        }
-      }
-      const next = { ...latest, thumb_url: thumb_url || latest.thumb_url }
-      if (!alive) return
-      setSaved(next)
-      // 작은 표지를 만들었을 때만 저장 (바로가기 주소는 1시간 뒤 만료되므로)
-      if (thumb_url) {
-        try {
-          localStorage.setItem(LETTER_KEY, JSON.stringify(next))
-        } catch {
-          /* 저장 공간 부족 등은 무시 */
-        }
-      }
-    })()
-    return () => {
-      alive = false
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [letters])
-  if (letters && !latest) return null
-  if (latest && (!saved || saved.id !== latest.id)) return latest
-  return saved
-}
-
-/** 표지 사진을 홈 카드 크기(작은 JPEG)로 줄여 data 주소로 만듦 */
-async function smallThumb(url: string): Promise<string> {
-  const blob = await (await fetch(url)).blob()
-  const bmp = await createImageBitmap(blob)
-  const w = 144
-  const h = Math.round((bmp.height / bmp.width) * w)
-  const c = document.createElement('canvas')
-  c.width = w
-  c.height = Math.min(h, 240)
-  c.getContext('2d')!.drawImage(bmp, 0, 0, w, h)
-  bmp.close()
-  return c.toDataURL('image/jpeg', 0.8)
 }

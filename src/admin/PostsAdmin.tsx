@@ -15,7 +15,7 @@ export default function PostsAdmin() {
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_380px]">
       <div className="space-y-3">
-        <Tabs<PostCategory> value={tab} onChange={setTab} items={[{ value: 'notice', label: '공지사항' }, { value: 'family', label: '경조사' }]} />
+        <Tabs<PostCategory> value={tab} onChange={setTab} items={[{ value: 'notice', label: '공지사항' }, { value: 'family', label: '경조사' }, { value: 'alumni', label: '동문동정' }, { value: 'job', label: '구인·구직' }]} />
         {data && data.length === 0 && <Empty>글이 없습니다.</Empty>}
         {data && data.length > 0 && (
           <Card className="divide-y divide-slate-100 p-0">

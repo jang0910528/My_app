@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Avatar, Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, Page, Select, Textarea, useLoad } from '../components/ui'
+import { Avatar, Badge, Button, Card, dropLoadCache, Empty, ErrorText, Field, Input, Loading, Page, Select, Textarea, Toggle, useLoad } from '../components/ui'
 import { api } from '../lib/api'
 import { formatPhone, isValidPhone, PHONE_ERROR } from '../lib/phone'
 import { useMe } from '../lib/auth'
@@ -10,13 +10,18 @@ import { chatTitle, EXEC_TITLES, ROLE_LABEL, type Business, type ChatInput, type
 import { Logo, STATUS_LABEL } from './Business'
 import { BroadcastForm } from './Notifications'
 import { Link } from 'react-router-dom'
+import { MENU_LIST, menuOn } from '../lib/menus'
+import { ago } from './News'
+import type { Menus } from '../lib/types'
 
-type Tab = 'approve' | 'members' | 'execs' | 'business' | 'notify' | 'dues' | 'chats' | 'settings'
+type Tab = 'approve' | 'members' | 'execs' | 'business' | 'reports' | 'menus' | 'notify' | 'dues' | 'chats' | 'settings'
 const TABS: { value: Tab; label: string }[] = [
   { value: 'approve', label: '가입 승인' },
   { value: 'members', label: '회원 관리' },
   { value: 'execs', label: '집행부' },
   { value: 'business', label: '비즈니스 승인' },
+  { value: 'reports', label: '신고' },
+  { value: 'menus', label: '메뉴 설정' },
   { value: 'notify', label: '알림 보내기' },
   { value: 'dues', label: '회비 관리' },
   { value: 'chats', label: '단톡방' },
@@ -55,6 +60,8 @@ export default function Admin() {
       {profiles && tab === 'execs' && <ExecsAdmin profiles={profiles} onChange={reload} />}
       {tab === 'business' && <BusinessApprove />}
       {tab === 'notify' && <BroadcastForm />}
+      {tab === 'reports' && <ReportsAdmin profiles={profiles ?? []} />}
+      {tab === 'menus' && <MenusAdmin />}
       {tab === 'settings' && <SettingsAdmin />}
     </Page>
   )
@@ -588,5 +595,75 @@ export function ExecsAdmin({ profiles, onChange }: { profiles: Profile[]; onChan
         {execs.length === 0 && <Empty>지정된 집행부가 없습니다.</Empty>}
       </Card>
     </>
+  )
+}
+
+/** 홈 바로가기·게시판 메뉴 켜기/끄기 (다른 단체에서도 필요한 메뉴만 골라 쓸 수 있게) */
+export function MenusAdmin() {
+  const { data, setData } = useLoad(() => api.getMenus())
+  const [msg, setMsg] = useState('')
+  if (!data) return <Loading />
+  const set = (m: Menus) => {
+    setData(m)
+    setMsg('')
+  }
+  return (
+    <Card className="space-y-3">
+      <h3 className="font-bold">홈 바로가기 메뉴</h3>
+      <p className="text-xs leading-relaxed break-keep text-slate-500">끈 메뉴는 홈 바로가기와 관련 목록(게시판 탭·홈 영역)에서 숨겨져요. 기존 글과 데이터는 그대로 남아 있어 다시 켜면 그대로 보여요.</p>
+      <div className="divide-y divide-slate-100">
+        {MENU_LIST.map((m) => (
+          <div key={m.key} className="py-2">
+            <Toggle checked={menuOn(data, m.key)} onChange={(v) => set({ ...data, [m.key]: v })} label={m.label} />
+          </div>
+        ))}
+      </div>
+      {msg && <p className="text-sm font-semibold text-emerald-700">{msg}</p>}
+      <Button
+        className="w-full"
+        onClick={async () => {
+          await api.saveMenus(data)
+          dropLoadCache('menus')
+          setMsg('저장했습니다. 회원 화면에는 앱을 다시 열면 반영돼요.')
+        }}
+      >
+        저장
+      </Button>
+    </Card>
+  )
+}
+
+/** 게시글·댓글 신고 목록 (관리자만) */
+export function ReportsAdmin({ profiles }: { profiles: Profile[] }) {
+  const { data, error, reload } = useLoad(() => api.listReports())
+  const name = (id: string) => {
+    const p = profiles.find((x) => x.id === id)
+    return p ? `${p.cohort ?? '?'}기 ${p.name}` : '알 수 없음'
+  }
+  return (
+    <div className="space-y-3">
+      <p className="px-1 text-xs leading-relaxed break-keep text-slate-500">회원이 신고한 글·댓글이에요. 글을 열어 확인한 뒤 필요하면 삭제하고, [처리 완료]를 눌러 목록에서 지워 주세요.</p>
+      <ErrorText>{error}</ErrorText>
+      {!data && !error && <Loading />}
+      {data && data.length === 0 && <Empty>접수된 신고가 없습니다.</Empty>}
+      {(data ?? []).map((r) => (
+        <Card key={r.id} className="space-y-2">
+          <p className="flex items-center gap-2 text-sm">
+            <Badge tone="red">{r.kind === 'post' ? '글 신고' : '댓글 신고'}</Badge>
+            <span className="text-xs text-slate-500">{name(r.reporter_id)} · {ago(r.created_at)}</span>
+          </p>
+          <p className="text-[15px] whitespace-pre-line">{r.reason || '(사유 없음)'}</p>
+          <div className="flex gap-2">
+            {r.post_id ? (
+              <Link to={`/board/${r.post_id}`} className="rounded-xl bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-700">글 보기</Link>
+            ) : (
+              <span className="rounded-xl bg-slate-100 px-3 py-2 text-sm text-slate-400">삭제된 글</span>
+            )}
+            <span className="flex-1" />
+            <Button className="px-4 py-2 text-sm" onClick={async () => { await api.deleteReport(r.id); reload() }}>처리 완료</Button>
+          </div>
+        </Card>
+      ))}
+    </div>
   )
 }

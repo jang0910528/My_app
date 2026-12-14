@@ -132,6 +132,7 @@ export default function App() {
         <Route path="/board" element={<Board />} />
         <Route path="/board/new" element={<PostNew />} />
         <Route path="/board/:id" element={<PostDetail />} />
+        <Route path="/board/:id/edit" element={<PostNew />} />
         <Route path="/events" element={<Events />} />
         <Route path="/events/:id" element={<EventRoom />} />
         <Route path="/privacy" element={<Privacy />} />

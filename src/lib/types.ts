@@ -48,7 +48,19 @@ export type DirectoryEntry = Pick<
   'id' | 'name' | 'cohort' | 'branch' | 'region' | 'job_title' | 'bio' | 'role' | 'company' | 'phone' | 'email' | 'avatar' | 'service_status' | 'rank' | 'discharge_year' | 'exec_title' | 'exec_duty' | 'exec_order'
 >
 
-export type PostCategory = 'notice' | 'family'
+export type PostCategory = 'notice' | 'family' | 'alumni' | 'job'
+
+/** 구인·구직 추가 항목 */
+export interface JobMeta {
+  company?: string // 구인: 회사명
+  field?: string // 구인: 모집 분야
+  region?: string // 구인: 근무 지역 / 구직: 희망 근무 지역
+  qualification?: string // 구인: 자격 조건
+  apply?: string // 구인: 지원 방법 / 구직: 연락 방법
+  desired_job?: string // 구직: 희망 직종
+  career?: string // 구직: 주요 경력
+  show_contact?: boolean // 연락처 공개 여부 (작성자가 선택)
+}
 
 export interface Post {
   id: string
@@ -59,7 +71,41 @@ export interface Post {
   author_id: string | null
   author_name: string
   created_at: string
+  /** 세부 분류 (동문동정: 진급·승진 등 / 구인·구직: 구인, 구직) */
+  sub?: string
+  images?: string[]
+  meta?: JobMeta
+  /** 구인 모집 마감일 (YYYY-MM-DD) */
+  deadline?: string | null
+  author_cohort?: number | null
+  updated_at?: string | null
 }
+
+export type PostInput = Pick<Post, 'category' | 'title' | 'body' | 'pinned'> & Partial<Pick<Post, 'sub' | 'images' | 'meta' | 'deadline'>>
+
+export interface PostComment {
+  id: string
+  post_id: string
+  author_id: string | null
+  author_name: string
+  author_cohort: number | null
+  body: string
+  created_at: string
+}
+
+export interface Report {
+  id: string
+  kind: 'post' | 'comment'
+  target_id: string
+  post_id: string | null
+  reporter_id: string
+  reason: string
+  created_at: string
+}
+
+/** 홈 바로가기 메뉴 (관리자가 켜고 끔). 값이 false 인 메뉴만 숨김 */
+export type MenuKey = 'newsletters' | 'chats' | 'events' | 'dues' | 'alumni' | 'family' | 'job' | 'business'
+export type Menus = Partial<Record<MenuKey, boolean>>
 
 export type EventKind = 'official' | 'branch' | 'group'
 
@@ -195,7 +241,7 @@ export type BusinessInput = Pick<
   'name' | 'ceo' | 'category' | 'intro' | 'products' | 'benefit' | 'address' | 'phone' | 'website' | 'logo' | 'images'
 >
 
-export type NotificationType = 'family' | 'notice' | 'signup' | 'business' | 'admin'
+export type NotificationType = 'family' | 'notice' | 'signup' | 'business' | 'admin' | 'comment' | 'report'
 
 export interface AppNotification {
   id: string
@@ -277,8 +323,20 @@ export interface Api {
   // 게시판
   listPosts(category: PostCategory): Promise<Post[]>
   getPost(id: string): Promise<Post | null>
-  createPost(p: Pick<Post, 'category' | 'title' | 'body' | 'pinned'>): Promise<void>
+  createPost(p: PostInput): Promise<string>
+  updatePost(id: string, p: Partial<PostInput>): Promise<void>
   deletePost(id: string): Promise<void>
+  listComments(postId: string): Promise<PostComment[]>
+  addComment(postId: string, body: string): Promise<void>
+  deleteComment(id: string): Promise<void>
+  /** 축하한 회원 id 목록 */
+  listCheers(postId: string): Promise<string[]>
+  setCheer(postId: string, on: boolean): Promise<void>
+  report(kind: Report['kind'], targetId: string, postId: string, reason: string): Promise<void>
+  listReports(): Promise<Report[]>
+  deleteReport(id: string): Promise<void>
+  getMenus(): Promise<Menus>
+  saveMenus(m: Menus): Promise<void>
   // 행사
   listEvents(): Promise<EventItem[]>
   createEvent(e: EventInput & { kind: EventKind; parent_id?: string | null }): Promise<void>

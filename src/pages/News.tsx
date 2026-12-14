@@ -60,7 +60,7 @@ export default function News() {
       <Tabs
         value={tab}
         onChange={(v) => setParams({ tab: v }, { replace: true })}
-        items={(['military', 'ocs', 'org'] as NewsCategory[]).map((v) => ({ value: v, label: v === 'ocs' ? 'OCS 동문' : NEWS_LABEL[v] }))}
+        items={(['military', 'ocs', 'org'] as NewsCategory[]).map((v) => ({ value: v, label: v === 'ocs' ? 'OCS 동문기사' : NEWS_LABEL[v] }))}
       />
       <p className="px-1 text-xs text-slate-500">{NEWS_DESC[tab]} 같은 내용의 기사는 한 번만 보여드려요.</p>
       {tab === 'org' && me.role === 'admin' && (
