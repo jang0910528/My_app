@@ -27,6 +27,12 @@ export default defineConfig({
         importScripts: ['push-sw.js'],
         // 업체 사진·프로필 사진 등 공개 이미지는 한 번 받으면 휴대폰에 저장해 두고 바로 보여 줌
         runtimeCaching: [
+          // 글꼴(Pretendard)은 화면에 필요한 글자 조각만 받아서 휴대폰에 저장
+          {
+            urlPattern: /\.woff2$/,
+            handler: 'CacheFirst',
+            options: { cacheName: 'ocs-fonts', expiration: { maxEntries: 120, maxAgeSeconds: 60 * 60 * 24 * 365 }, cacheableResponse: { statuses: [0, 200] } },
+          },
           {
             urlPattern: /\/storage\/v1\/object\/public\//,
             handler: 'CacheFirst',

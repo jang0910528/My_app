@@ -102,26 +102,26 @@ export default function Me() {
     <Page title="내 정보">
       {pwOnTop && <ChangePasswordCard />}
       <Card className="flex items-center gap-3">
-        <label className="relative cursor-pointer" title="프로필 사진 바꾸기">
+        <label className="relative shrink-0 cursor-pointer" title="프로필 사진 바꾸기">
           <Avatar name={me.name} src={me.avatar} size={64} />
           <span className="absolute -right-1 -bottom-1 flex h-7 w-7 items-center justify-center rounded-full bg-navy-900 text-white ring-2 ring-white">
             <Icon name="camera" size={15} />
           </span>
           <input type="file" accept="image/*" className="hidden" disabled={photoBusy} onChange={(e) => { changePhoto(e.target.files?.[0]); e.target.value = '' }} />
         </label>
-        <div className="flex-1">
-          <p className="flex items-center gap-1.5 text-lg font-bold">
-            {me.name} {me.exec_title && <Badge>{me.exec_title}</Badge>} {me.role !== 'member' && <Badge tone="gold">{me.role === 'admin' ? '관리자' : '운영자'}</Badge>}
+        <div className="min-w-0 flex-1">
+          <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-lg font-bold">
+            <span className="whitespace-nowrap">{me.name}</span> {me.exec_title && <Badge>{me.exec_title}</Badge>} {me.role !== 'member' && <Badge tone="gold">{me.role === 'admin' ? '관리자' : '운영자'}</Badge>}
           </p>
-          <p className="text-sm text-slate-500">해군 OCS {me.cohort}기{(me.rank || me.service_status === 'active') && ` · ${serviceLabel(me)}`}</p>
+          <p className="text-sm break-keep text-slate-500">해군 OCS {me.cohort}기{(me.rank || me.service_status === 'active') && ` · ${serviceLabel(me)}`}</p>
           <p className="text-xs text-slate-400">
             {photoBusy ? '사진 올리는 중…' : '사진을 눌러 프로필 사진 등록'}
             {me.avatar && !photoBusy && (
               <button className="ml-2 text-red-500" onClick={async () => { await api.updateMyProfile({ avatar: '' }); await refresh() }}>삭제</button>
             )}
           </p>
+          <Link to={`/members/${me.id}`} className="mt-1 inline-block text-xs font-semibold text-navy-600">동문에게 보이는 모습 ›</Link>
         </div>
-        <Link to={`/members/${me.id}`} className="text-xs font-semibold text-navy-600">동문에게 보이는 모습</Link>
       </Card>
 
       <Card className="divide-y divide-slate-100 p-0">
@@ -136,10 +136,7 @@ export default function Me() {
         )}
         <MenuLink to="/notifications" icon="bell" label="알림함 · 푸시 알림 설정" />
         <MenuLink to="/install" icon="phone" label="앱 설치 방법 (홈 화면에 추가)" />
-        <MenuLink to="/business" icon="store" label="동문 비즈니스 · 내 업체 등록" />
-        <MenuLink to="/chats" icon="chat" label="단톡방 (중앙회·기수·기타)" />
         <MenuLink to="/dues" icon="won" label="회비 납부 참여·현황" />
-        {me.role !== 'member' && <MenuLink to="/newsletters" icon="book" label="월 소식지 올리기" />}
         <MenuLink to="/privacy" icon="shield" label="개인정보 처리방침 · 동의 관리 · 탈퇴" />
       </Card>
 

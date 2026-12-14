@@ -55,10 +55,10 @@ export function HomeExecutives({ members }: { members: DirectoryEntry[] }) {
       </div>
       <div className="-mx-1 flex gap-1 overflow-x-auto">
         {execs.slice(0, 8).map((m) => (
-          <div key={m.id} className="flex w-[4.5rem] shrink-0 flex-col items-center gap-1 text-center">
-            <Avatar name={m.name} src={m.avatar} size={48} />
-            <span className="w-full truncate text-[11px] font-bold text-sea-600">{m.exec_title}</span>
-            <span className="-mt-1 w-full truncate text-xs">{m.name}</span>
+          <div key={m.id} className="flex w-[4.75rem] shrink-0 flex-col items-center gap-1 text-center">
+            <Avatar name={m.name} src={m.avatar} size={60} />
+            <span className="mt-0.5 w-full truncate text-xs font-bold text-sea-600">{m.exec_title}</span>
+            <span className="-mt-0.5 w-full truncate text-[13px] font-medium">{m.name}</span>
           </div>
         ))}
       </div>

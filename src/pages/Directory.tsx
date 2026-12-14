@@ -79,15 +79,15 @@ export default function Directory() {
         </div>
         <div className="grid grid-cols-3 gap-2">
           <Select value={cohort} onChange={setCohort} className="text-sm">
-            <option value="">전체 기수</option>
+            <option value="">기수</option>
             {options.cohorts.map((c) => <option key={c} value={c}>{c}기</option>)}
           </Select>
           <Select value={region} onChange={setRegion} className="text-sm">
-            <option value="">전체 지역</option>
+            <option value="">지역</option>
             {options.regions.map((r) => <option key={r}>{r}</option>)}
           </Select>
           <Select value={branch} onChange={setBranch} className="text-sm">
-            <option value="">전체 병과</option>
+            <option value="">병과</option>
             {options.branches.map((b) => <option key={b}>{b}</option>)}
           </Select>
         </div>

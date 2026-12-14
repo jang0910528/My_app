@@ -101,7 +101,7 @@ export function Badge({ children, tone = 'navy' }: { children: ReactNode; tone?:
 }
 
 export function Avatar({ name, src, size = 44 }: { name: string; src?: string; size?: number }) {
-  if (src) return <img src={src} alt={name} className="shrink-0 rounded-full object-cover" style={{ width: size, height: size }} />
+  if (src) return <img src={src} alt={name} decoding="async" className="shrink-0 rounded-full bg-slate-100 object-cover ring-1 ring-black/5" style={{ width: size, height: size }} />
   // 사진을 올리기 전 기본 사진: 해군OCS 로고
   return (
     <img

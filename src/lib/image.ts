@@ -1,5 +1,5 @@
 /** 사진을 가운데 기준 정사각형으로 잘라 작은 JPEG 데이터로 만듭니다 (프로필 사진용, 보통 10~20KB) */
-export function resizeImage(file: File, size = 256, quality = 0.82): Promise<string> {
+export function resizeImage(file: File, size = 384, quality = 0.88): Promise<string> {
   return new Promise((resolve, reject) => {
     if (!file.type.startsWith('image/')) return reject(new Error('사진 파일을 선택해 주세요.'))
     const url = URL.createObjectURL(file)
@@ -8,10 +8,24 @@ export function resizeImage(file: File, size = 256, quality = 0.82): Promise<str
       const side = Math.min(img.naturalWidth, img.naturalHeight)
       const sx = (img.naturalWidth - side) / 2
       const sy = (img.naturalHeight - side) / 2
+      // 큰 사진을 한 번에 확 줄이면 흐릿·거칠어지므로 반씩 단계적으로 줄임 (선명하게)
+      let src: CanvasImageSource = img
+      let sxx = sx, syy = sy, cur = side
+      while (cur / 2 >= size) {
+        const step = document.createElement('canvas')
+        step.width = step.height = Math.round(cur / 2)
+        const sc = step.getContext('2d')!
+        sc.imageSmoothingQuality = 'high'
+        sc.drawImage(src, sxx, syy, cur, cur, 0, 0, step.width, step.height)
+        src = step
+        sxx = syy = 0
+        cur = step.width
+      }
       const canvas = document.createElement('canvas')
       canvas.width = canvas.height = size
       const ctx = canvas.getContext('2d')!
-      ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size)
+      ctx.imageSmoothingQuality = 'high'
+      ctx.drawImage(src, sxx, syy, cur, cur, 0, 0, size, size)
       URL.revokeObjectURL(url)
       resolve(canvas.toDataURL('image/jpeg', quality))
     }
