@@ -2,6 +2,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useScrollRestore } from '../lib/scroll'
 import { Badge, Card, Empty, ErrorText, Icon, Loading, Page, Tabs, useLoad } from '../components/ui'
 import { api } from '../lib/api'
+import { useViewStats, viewText } from '../lib/views'
 import { useMe } from '../lib/auth'
 import { formatDate } from '../lib/format'
 import type { PostCategory } from '../lib/types'
@@ -13,6 +14,7 @@ export default function Board() {
   const { data, error } = useLoad(() => api.listPosts(tab), [tab], `board-${tab}`)
   useScrollRestore(`board-${tab}`, !!data)
   const canWrite = tab === 'family' || me.role === 'admin'
+  const { isAdmin, stats } = useViewStats('post')
 
   return (
     <Page
@@ -45,7 +47,10 @@ export default function Board() {
                 {p.pinned && <Badge tone="gold">필독</Badge>}
                 <span className="truncate">{p.title}</span>
               </p>
-              <p className="mt-1 text-xs text-slate-500">{p.author_name} · {formatDate(p.created_at)}</p>
+              <p className="mt-1 text-xs text-slate-500">
+                {p.author_name} · {formatDate(p.created_at)}
+                {isAdmin && <span className="text-slate-400"> · {viewText(stats[p.id], '조회')}</span>}
+              </p>
             </Link>
           ))}
         </Card>

@@ -23,16 +23,17 @@ export function useViewStats(kind: ViewKind) {
   return { isAdmin, stats: (data ?? {}) as Record<string, ViewStat> }
 }
 
-export const viewText = (s?: ViewStat) => (s ? `상세조회 ${s.viewers}명 · 총 ${s.views}회` : '상세조회 0명')
+export const viewText = (s?: ViewStat, label = '상세조회') => (s ? `${label} ${s.viewers}명 · 총 ${s.views}회` : `${label} 0명`)
 
 /** 관리자에게만 보이는 조회수 줄 */
 export function AdminViewCount({ kind, id }: { kind: ViewKind; id: string }) {
+  const label = kind === 'post' ? '조회' : '상세조회'
   const { isAdmin, stats } = useViewStats(kind)
   if (!isAdmin) return null
   return (
     <p className="rounded-xl bg-slate-100 px-3 py-2 text-center text-xs text-slate-600">
-      <b>관리자만 보여요</b> · {viewText(stats[id])}
-      <span className="block text-[11px] text-slate-400">본인과 관리자·운영자의 조회는 세지 않아요</span>
+      <b>관리자만 보여요</b> · {viewText(stats[id], label)}
+      <span className="block text-[11px] text-slate-400">{kind === 'post' ? '글쓴이' : kind === 'business' ? '업주 본인' : '본인'}과 관리자·운영자의 조회는 세지 않아요</span>
     </p>
   )
 }

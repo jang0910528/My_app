@@ -3,12 +3,14 @@ import { Badge, Button, Card, Empty, Loading, Page, useLoad } from '../component
 import { api } from '../lib/api'
 import { useMe } from '../lib/auth'
 import { formatDate } from '../lib/format'
+import { AdminViewCount, useRecordView } from '../lib/views'
 
 export default function PostDetail() {
   const { id = '' } = useParams()
   const me = useMe()
   const nav = useNavigate()
   const { data, error } = useLoad(async () => ({ p: await api.getPost(id) }), [id])
+  useRecordView('post', id, !!data?.p && data.p.author_id !== me.id)
 
   if (error) return <Page title="게시글" back><Empty>{error}</Empty></Page>
   if (!data) return <Page title="게시글" back><Loading /></Page>
@@ -27,6 +29,7 @@ export default function PostDetail() {
         <hr className="border-slate-100" />
         <p className="text-[15px] leading-relaxed whitespace-pre-line">{p.body}</p>
       </Card>
+      <AdminViewCount kind="post" id={p.id} />
       {canDelete && (
         <Button
           variant="danger"

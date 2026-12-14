@@ -233,7 +233,7 @@ export interface SignUpInput {
   privacy_optional: boolean
 }
 
-export type ViewKind = 'member' | 'business'
+export type ViewKind = 'member' | 'business' | 'post'
 export interface ViewStat {
   viewers: number
   views: number

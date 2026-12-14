@@ -2,11 +2,13 @@ import { useState } from 'react'
 import { Badge, Button, Card, Empty, ErrorText, Field, Input, Tabs, Textarea, Toggle, useLoad } from '../components/ui'
 import { api } from '../lib/api'
 import { formatDate } from '../lib/format'
+import { useViewStats, viewText } from '../lib/views'
 import type { Post, PostCategory } from '../lib/types'
 
 export default function PostsAdmin() {
   const [tab, setTab] = useState<PostCategory>('notice')
   const { data, reload } = useLoad(() => api.listPosts(tab), [tab])
+  const { isAdmin, stats } = useViewStats('post')
   const [open, setOpen] = useState<string | null>(null)
   const [confirming, setConfirming] = useState<string | null>(null)
 
@@ -24,7 +26,10 @@ export default function PostsAdmin() {
                     {p.pinned && <Badge tone="gold">필독</Badge>}
                     <span className="truncate">{p.title}</span>
                   </p>
-                  <p className="text-xs text-slate-500">{p.author_name} · {formatDate(p.created_at)}</p>
+                  <p className="text-xs text-slate-500">
+                    {p.author_name} · {formatDate(p.created_at)}
+                    {isAdmin && <span className="text-slate-400"> · {viewText(stats[p.id], '조회')}</span>}
+                  </p>
                 </button>
                 {open === p.id && <p className="mt-2 rounded-xl bg-slate-50 p-3 text-sm whitespace-pre-line">{p.body || '(내용 없음)'}</p>}
                 <div className="mt-2 flex gap-3 text-xs font-semibold">
