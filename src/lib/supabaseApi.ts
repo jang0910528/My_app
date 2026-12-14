@@ -120,6 +120,13 @@ export function createSupabaseApi(url: string, key: string): Api {
       if (error) throw new Error('링크가 만료되었거나 이미 사용되었어요. 비밀번호 찾기를 다시 해 주세요.')
       sessionStorage.setItem(RECOVERY_KEY, '1')
     },
+    async recordView(kind, id) {
+      await sb.rpc('record_view', { p_kind: kind, p_target: id })
+    },
+    async viewStats(kind) {
+      const rows = (check(await sb.rpc('view_stats', { p_kind: kind })) ?? []) as { target_id: string; viewers: number; views: number }[]
+      return Object.fromEntries(rows.map((r) => [r.target_id, { viewers: r.viewers, views: r.views }]))
+    },
     async touchLastSeen() {
       await sb.rpc('touch_last_seen')
     },

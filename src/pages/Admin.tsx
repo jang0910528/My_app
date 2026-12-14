@@ -3,6 +3,7 @@ import { Avatar, Badge, Button, Card, Empty, ErrorText, Field, Input, Loading, P
 import { api } from '../lib/api'
 import { formatPhone, isValidPhone, PHONE_ERROR } from '../lib/phone'
 import { useMe } from '../lib/auth'
+import { useViewStats, viewText } from '../lib/views'
 import { downloadCsv } from '../lib/csv'
 import { formatDate, formatSeen, seenTime, won } from '../lib/format'
 import { chatTitle, EXEC_TITLES, ROLE_LABEL, type Business, type ChatInput, type ChatKind, type ChatRoom, type Dues, type DuesMember, type Profile } from '../lib/types'
@@ -87,14 +88,18 @@ export function Approve({ pending, onChange }: { pending: Profile[]; onChange: (
 export function Members({ profiles, onChange }: { profiles: Profile[]; onChange: () => void }) {
   const me = useMe()
   const [q, setQ] = useState('')
-  const [sort, setSort] = useState<'cohort' | 'seen'>('cohort')
+  const [sort, setSort] = useState<'cohort' | 'seen' | 'views'>('cohort')
+  const { isAdmin, stats } = useViewStats('member')
   const [temp, setTemp] = useState<{ name: string; password: string } | null>(null)
   const [tempError, setTempError] = useState('')
   const [editing, setEditing] = useState<Profile | null>(null)
   const list = profiles
     .filter((p) => p.status !== 'pending')
     .filter((p) => `${p.name} ${p.cohort} ${p.email}`.includes(q.trim()))
-    .sort((a, b) => (sort === 'seen' ? seenTime(b.last_seen_at) - seenTime(a.last_seen_at) : (a.cohort ?? 0) - (b.cohort ?? 0)))
+    .sort((a, b) =>
+      sort === 'seen' ? seenTime(b.last_seen_at) - seenTime(a.last_seen_at)
+      : sort === 'views' ? (stats[b.id]?.viewers ?? 0) - (stats[a.id]?.viewers ?? 0) || (stats[b.id]?.views ?? 0) - (stats[a.id]?.views ?? 0)
+      : (a.cohort ?? 0) - (b.cohort ?? 0))
 
   return (
     <>
@@ -125,6 +130,7 @@ export function Members({ profiles, onChange }: { profiles: Profile[]; onChange:
         <Select value={sort} onChange={(v) => setSort(v as typeof sort)} className="w-32 shrink-0 text-sm">
           <option value="cohort">기수순</option>
           <option value="seen">최근 접속순</option>
+          {isAdmin && <option value="views">상세조회순</option>}
         </Select>
       </div>
       <p className="px-1 text-xs text-slate-500"><b>운영자</b>는 가입 신청·비즈니스 등록 승인만 할 수 있고, <b>관리자</b>는 모든 관리 기능을 쓸 수 있어요. 오른쪽 "관리 ▾"에서 지정하세요.</p>
@@ -142,6 +148,7 @@ export function Members({ profiles, onChange }: { profiles: Profile[]; onChange:
               </p>
               <p className="truncate text-xs text-slate-500">{[p.phone, p.email].filter(Boolean).join(' · ')}</p>
               <p className="truncate text-xs text-slate-400">최근 접속 {formatSeen(p.last_seen_at)}</p>
+              {isAdmin && <p className="truncate text-xs text-slate-400">{viewText(stats[p.id])}</p>}
             </div>
             {p.id !== me.id && (
               <Select
@@ -449,6 +456,7 @@ export function SettingsAdmin() {
 /** 동문 비즈니스 등록 승인/반려 (앱 관리자 화면·관리자 사이트 공용) */
 export function BusinessApprove({ linkBase = '#/business/' }: { linkBase?: string }) {
   const { data, error, reload } = useLoad(() => api.listAllBusinesses())
+  const { isAdmin, stats } = useViewStats('business')
   const [filter, setFilter] = useState<Business['status']>('pending')
   const list = (data ?? []).filter((b) => b.status === filter)
   const count = (s: Business['status']) => (data ?? []).filter((b) => b.status === s).length
@@ -487,6 +495,7 @@ export function BusinessApprove({ linkBase = '#/business/' }: { linkBase?: strin
               {b.benefit && <p className="mt-1 text-sm font-semibold text-amber-700">🎁 {b.benefit}</p>}
               <p className="mt-1 text-xs text-slate-500">{[b.address, b.phone, b.website].filter(Boolean).join(' · ')}</p>
               {b.reject_reason && <p className="mt-1 text-xs text-red-600">반려 사유: {b.reject_reason}</p>}
+              {isAdmin && b.status === 'approved' && <p className="mt-1 text-xs font-semibold text-slate-500">{viewText(stats[b.id])}</p>}
             </div>
           </div>
           {b.images.length > 0 && (

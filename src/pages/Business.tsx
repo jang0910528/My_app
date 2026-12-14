@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { Badge, Button, Card, Empty, ErrorText, Field, Icon, Input, Loading, Page, Select, Textarea, useLoad } from '../components/ui'
 import { api } from '../lib/api'
 import { useMe } from '../lib/auth'
+import { AdminViewCount, useRecordView } from '../lib/views'
 import { formatDate, telHref } from '../lib/format'
 import { shrinkImage } from '../lib/image'
 import { BUSINESS_CATEGORIES, type Business, type BusinessInput } from '../lib/types'
@@ -165,6 +166,7 @@ export function BusinessDetail() {
   const b = res?.b
   const [viewer, setViewer] = useState<number | null>(null)
   const canEdit = b && (b.owner_id === me.id || me.role === 'admin')
+  useRecordView('business', id, b?.status === 'approved' && b.owner_id !== me.id)
 
   return (
     <Page title={b?.name ?? '동문 비즈니스'} back action={canEdit ? <Link to={`/business/${id}/edit`} className="rounded-full bg-white/10 px-3 py-1.5 text-sm font-semibold">수정</Link> : undefined}>
@@ -233,6 +235,7 @@ export function BusinessDetail() {
             <p className="text-xs text-slate-400">등록 {formatDate(b.created_at)}</p>
           </Card>
 
+          <AdminViewCount kind="business" id={b.id} />
           {canEdit && (
             <Button variant="danger" className="w-full" onClick={async () => { if (confirm(`'${b.name}' 업체를 삭제할까요?`)) { await api.deleteBusiness(b.id); nav('/business', { replace: true }) } }}>
               업체 삭제

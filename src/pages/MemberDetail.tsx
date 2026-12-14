@@ -2,6 +2,7 @@ import { hasBasicInfo } from '../lib/basicInfo'
 import { BasicInfoCard } from '../components/BasicInfoPrompt'
 import { useMe } from '../lib/auth'
 import { useParams } from 'react-router-dom'
+import { AdminViewCount, useRecordView } from '../lib/views'
 import { Avatar, Badge, Card, Empty, Icon, Loading, Page, useLoad } from '../components/ui'
 import { api } from '../lib/api'
 import { downloadVCard, serviceLabel, smsHref, telHref } from '../lib/format'
@@ -10,6 +11,7 @@ export default function MemberDetail() {
   const { id = '' } = useParams()
   const me = useMe()
   const { data, error } = useLoad(async () => ({ m: await api.getMember(id) }), [id])
+  useRecordView('member', id, !!data?.m && id !== me.id && hasBasicInfo(me))
   if (!hasBasicInfo(me) && id !== me.id)
     return <Page title="동문 정보" back><BasicInfoCard /></Page>
 
@@ -69,6 +71,7 @@ export default function MemberDetail() {
           </div>
         ))}
       </Card>
+      {m.id !== me.id && <AdminViewCount kind="member" id={m.id} />}
     </Page>
   )
 }

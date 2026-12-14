@@ -233,6 +233,12 @@ export interface SignUpInput {
   privacy_optional: boolean
 }
 
+export type ViewKind = 'member' | 'business'
+export interface ViewStat {
+  viewers: number
+  views: number
+}
+
 export type ProfileUpdate = Partial<Omit<Profile, 'id' | 'created_at' | 'status' | 'role' | 'last_seen_at'>>
 
 export const BUSINESS_CATEGORIES = ['음식·카페', '제조·산업', 'IT·통신', '건설·부동산', '법률·세무·회계', '의료·건강', '금융·보험', '자동차', '교육', '유통·무역', '해운·물류', '서비스', '기타']
@@ -251,6 +257,10 @@ export interface Api {
   mustSetPassword(): Promise<boolean>
   /** 최근 접속 일시 기록 */
   touchLastSeen?(): Promise<void>
+  /** 상세보기 기록 */
+  recordView?(kind: ViewKind, id: string): Promise<void>
+  /** 관리자 전용: 대상별 조회한 사람 수·총 조회수 */
+  viewStats?(kind: ViewKind): Promise<Record<string, ViewStat>>
   hasRecoveryLink?(): boolean
   confirmRecovery?(): Promise<void>
   /** 비밀번호 변경. current 를 주면 지금 비밀번호부터 확인 */
