@@ -5,7 +5,7 @@ import { api } from '../lib/api'
 import { useMe } from '../lib/auth'
 import { isDated, isRoom, startOfToday, upcomingDated, type DatedEvent } from '../lib/events'
 import { dday, formatDateTime } from '../lib/format'
-import type { EventItem, EventKind, Profile } from '../lib/types'
+import type { EventItem, EventKind, PhotoSummary, Profile } from '../lib/types'
 
 export const KIND_LABEL: Record<EventKind, string> = { official: '공식 행사', branch: '지역모임', group: '별도모임' }
 type Filter = 'all' | EventKind
@@ -20,6 +20,7 @@ export default function Events() {
   const [showForm, setShowForm] = useState(false)
   const [showPast, setShowPast] = useState(false)
   const { data, error, reload } = useLoad(() => api.listEvents(), [], 'events')
+  const { data: photos } = useLoad(() => api.eventPhotoSummary().catch(() => ({}) as PhotoSummary), [], 'photo-summary')
 
   const all = data ?? []
   const today = startOfToday()
@@ -57,13 +58,13 @@ export default function Events() {
         <>
           {filter === 'all' && <h2 className="px-1 pt-1 text-sm font-bold text-slate-500">공식 행사</h2>}
           {upcomingOfficial.length === 0 && <Empty>예정된 공식 행사가 없습니다.</Empty>}
-          {upcomingOfficial.map((e) => <ScheduleCard key={e.id} event={e} onChanged={reload} />)}
+          {upcomingOfficial.map((e) => <ScheduleCard key={e.id} event={e} onChanged={reload} photos={photos?.[e.id]} />)}
           {pastOfficial.length > 0 && (
             <button onClick={() => setShowPast((v) => !v)} className="w-full py-1 text-sm font-semibold text-slate-500">
               {showPast ? '지난 행사 접기' : `지난 행사 ${pastOfficial.length}개 보기`}
             </button>
           )}
-          {showPast && pastOfficial.map((e) => <ScheduleCard key={e.id} event={e} onChanged={reload} past />)}
+          {showPast && pastOfficial.map((e) => <ScheduleCard key={e.id} event={e} onChanged={reload} photos={photos?.[e.id]} past />)}
         </>
       )}
 
@@ -119,6 +120,7 @@ export function EventRoom() {
   const { id } = useParams()
   const me = useMe()
   const { data, error, reload } = useLoad(() => api.listEvents(), [id], 'events')
+  const { data: photos } = useLoad(() => api.eventPhotoSummary().catch(() => ({}) as PhotoSummary), [id], 'photo-summary')
   const [editing, setEditing] = useState(false)
   const [adding, setAdding] = useState(false)
   const [showPast, setShowPast] = useState(false)
@@ -166,20 +168,20 @@ export function EventRoom() {
 
       <h3 className="px-1 pt-1 text-sm font-bold text-slate-500">일정</h3>
       {upcoming.length === 0 && <Empty>예정된 일정이 없습니다. ‘일정 만들기’로 모임 날짜를 올려 보세요.</Empty>}
-      {upcoming.map((e) => <ScheduleCard key={e.id} event={e} onChanged={reload} />)}
+      {upcoming.map((e) => <ScheduleCard key={e.id} event={e} onChanged={reload} photos={photos?.[e.id]} />)}
       {past.length > 0 && (
         <button onClick={() => setShowPast((v) => !v)} className="w-full py-1 text-sm font-semibold text-slate-500">
           {showPast ? '지난 일정 접기' : `지난 일정 ${past.length}개 보기`}
         </button>
       )}
-      {showPast && past.map((e) => <ScheduleCard key={e.id} event={e} onChanged={reload} past />)}
+      {showPast && past.map((e) => <ScheduleCard key={e.id} event={e} onChanged={reload} photos={photos?.[e.id]} past />)}
     </Page>
   )
 }
 
 /* ───────────── 일정(공식 행사 포함) 카드 ───────────── */
 
-function ScheduleCard({ event: e, onChanged, past }: { event: DatedEvent; onChanged: () => void; past?: boolean }) {
+function ScheduleCard({ event: e, onChanged, past, photos }: { event: DatedEvent; onChanged: () => void; past?: boolean; photos?: PhotoSummary[string] }) {
   const me = useMe()
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState(false)
@@ -233,6 +235,7 @@ function ScheduleCard({ event: e, onChanged, past }: { event: DatedEvent; onChan
           <p className="text-slate-500"><b>불참:</b> {no.map((r) => r.member_name).join(', ') || '없음'}</p>
         </div>
       )}
+      <GalleryRow eventId={e.id} photos={photos} past={past} />
       {canEditOf(me, e) && (
         <OwnerActions what={e.parent_id ? '일정' : '행사'} onEdit={() => setEditing(true)} onDelete={async () => { await api.deleteEvent(e.id); onChanged() }} />
       )}
@@ -361,5 +364,33 @@ function ScheduleForm({ event, parentId, official, onDone, onCancel }: { event?:
         <Button onClick={submit}>{event ? '저장' : '만들기'}</Button>
       </div>
     </Card>
+  )
+}
+
+/** 행사 카드 안의 갤러리 줄: 미리보기 사진 + 갤러리로 가기 */
+function GalleryRow({ eventId, photos, past }: { eventId: string; photos?: PhotoSummary[string]; past?: boolean }) {
+  if (!photos?.n)
+    return (
+      <Link to={`/events/${eventId}/photos`} className="flex items-center gap-2 rounded-xl bg-sky-50 px-3 py-2.5 text-sm font-semibold text-navy-700">
+        <Icon name="image" size={18} />
+        <span className="flex-1">{past ? '행사 사진 올리기' : '갤러리'}</span>
+        <span className="text-xs font-normal text-slate-500">사진 공유하기 ›</span>
+      </Link>
+    )
+  return (
+    <Link to={`/events/${eventId}/photos`} className="block rounded-xl bg-sky-50 p-2">
+      <div className="grid grid-cols-4 gap-1.5">
+        {photos.thumbs.slice(0, 4).map((src, i) => (
+          <div key={src} className="relative aspect-square overflow-hidden rounded-lg bg-slate-200">
+            <img src={src} alt="" loading="lazy" className="h-full w-full object-cover" />
+            {i === 3 && photos.n > 4 && <span className="absolute inset-0 flex items-center justify-center bg-black/45 text-sm font-bold text-white">+{photos.n - 4}</span>}
+          </div>
+        ))}
+      </div>
+      <p className="mt-1.5 flex items-center justify-between px-1 text-sm font-semibold text-navy-700">
+        <span>📷 갤러리 · 사진 {photos.n}장</span>
+        <span className="text-xs font-normal text-slate-500">전체 보기 ›</span>
+      </p>
+    </Link>
   )
 }

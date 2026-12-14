@@ -1,6 +1,6 @@
 // 체험 모드: Supabase 설정 없이 앱을 둘러볼 수 있도록, 예시 데이터를 이 기기에만 저장합니다.
 import { sortChats } from './types'
-import type { Api, AppNotification, Business, ChatRoom, Dues, EventItem, Menus, Newsletter, NewsItem, NotificationType, Post, PostComment, Profile, Report, Rsvp, Settings } from './types'
+import type { Api, AppNotification, Business, ChatRoom, Dues, EventItem, EventPhoto, Menus, Newsletter, NewsItem, NotificationType, Post, PostComment, Profile, Report, Rsvp, Settings } from './types'
 
 interface Store {
   profiles: Profile[]
@@ -19,10 +19,11 @@ interface Store {
   cheers: { post_id: string; user_id: string }[]
   reports: Report[]
   menus: Menus
+  photos: EventPhoto[]
   currentUserId: string | null
 }
 
-const KEY = 'ocs-alumni-demo-v12'
+const KEY = 'ocs-alumni-demo-v13'
 const memory: { data: string | null } = { data: null }
 
 function load(): string | null {
@@ -286,6 +287,7 @@ function seed(): Store {
     cheers: [],
     reports: [],
     menus: {},
+    photos: [],
     settings: { annual_dues: 50000, dues_account: '하나은행 779-910016-13104', dues_holder: '해군사관후보생장교중앙회', privacy_officer: '(사)해군OCS장교중앙회 사무국' },
     currentUserId: null,
   }
@@ -540,6 +542,30 @@ export function createDemoApi(): Api {
       requireAdmin()
       s.reports = s.reports.filter((r) => r.id !== id)
       commit()
+    },
+    async listEventPhotos(eventId) {
+      return delay(s.photos.filter((p) => p.event_id === eventId).sort((a, b) => b.created_at.localeCompare(a.created_at)))
+    },
+    async addEventPhoto(eventId, full, thumb) {
+      const m = requireMe()
+      const read = (b: Blob) => new Promise<string>((res) => { const r = new FileReader(); r.onload = () => res(r.result as string); r.readAsDataURL(b) })
+      s.photos.push({ id: uuid(), event_id: eventId, url: await read(full), thumb_url: await read(thumb), uploader_id: m.id, uploader_name: m.name, created_at: new Date().toISOString() })
+      commit()
+    },
+    async deleteEventPhoto(p) {
+      const m = requireMe()
+      if (p.uploader_id !== m.id && m.role !== 'admin') throw new Error('이 사진을 지울 권한이 없어요.')
+      s.photos = s.photos.filter((x) => x.id !== p.id)
+      commit()
+    },
+    async eventPhotoSummary() {
+      const out: Record<string, { n: number; thumbs: string[] }> = {}
+      for (const p of [...s.photos].sort((a, b) => b.created_at.localeCompare(a.created_at))) {
+        const o = (out[p.event_id] ??= { n: 0, thumbs: [] })
+        o.n++
+        if (o.thumbs.length < 4) o.thumbs.push(p.thumb_url || p.url)
+      }
+      return delay(out)
     },
     async getMenus() {
       return delay({ ...s.menus })

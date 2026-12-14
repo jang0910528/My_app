@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { Api, AppNotification, Business, ChatRoom, Dues, DuesMember, LinkPreview, Menus, Newsletter, NewsItem, PostComment, Profile, Report, Settings } from './types'
+import type { Api, AppNotification, Business, ChatRoom, Dues, DuesMember, EventPhoto, LinkPreview, Menus, Newsletter, NewsItem, PostComment, Profile, Report, Settings } from './types'
 import { sortChats } from './types'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -227,6 +227,34 @@ export function createSupabaseApi(url: string, key: string): Api {
     },
     async deleteReport(id) {
       check(await sb.from('reports').delete().eq('id', id))
+    },
+    async listEventPhotos(eventId) {
+      return (check(await sb.from('event_photos').select('*').eq('event_id', eventId).order('created_at', { ascending: false })) ?? []) as EventPhoto[]
+    },
+    async addEventPhoto(eventId, full, thumb) {
+      const me = await uid()
+      const base = `${me}/${eventId}/${crypto.randomUUID()}`
+      const up = async (path: string, blob: Blob) => {
+        check(await sb.storage.from('gallery').upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' }))
+        return sb.storage.from('gallery').getPublicUrl(path).data.publicUrl
+      }
+      const url = await up(`${base}.jpg`, full)
+      const thumb_url = await up(`${base}_t.jpg`, thumb)
+      const r = await sb.from('event_photos').insert({ event_id: eventId, url, thumb_url, path: `${base}.jpg`, thumb_path: `${base}_t.jpg`, uploader_id: me })
+      if (r.error) {
+        await sb.storage.from('gallery').remove([`${base}.jpg`, `${base}_t.jpg`])
+        throw new Error(translateError(r.error.message))
+      }
+    },
+    async deleteEventPhoto(p) {
+      const rows = check(await sb.from('event_photos').delete().eq('id', p.id).select('id'))
+      if (!rows?.length) throw new Error('이 사진을 지울 권한이 없어요.')
+      const paths = [p.path, p.thumb_path].filter(Boolean) as string[]
+      if (paths.length) await sb.storage.from('gallery').remove(paths) // 다른 사람 폴더면 조용히 실패 (관리자는 지워짐)
+    },
+    async eventPhotoSummary() {
+      const rows = (check(await sb.rpc('event_photo_summary')) ?? []) as { event_id: string; n: number; thumbs: string[] }[]
+      return Object.fromEntries(rows.map((r) => [r.event_id, { n: r.n, thumbs: r.thumbs ?? [] }]))
     },
     async getMenus() {
       const row = check(await sb.from('settings').select('value').eq('key', 'menus').maybeSingle()) as { value: string } | null

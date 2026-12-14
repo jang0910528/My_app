@@ -126,6 +126,20 @@ export interface EventItem {
   secretary?: string
 }
 
+export interface EventPhoto {
+  id: string
+  event_id: string
+  url: string
+  thumb_url: string
+  path?: string
+  thumb_path?: string
+  uploader_id: string | null
+  uploader_name: string
+  created_at: string
+}
+
+export type PhotoSummary = Record<string, { n: number; thumbs: string[] }>
+
 export type EventInput = Pick<EventItem, 'title' | 'description' | 'location' | 'starts_at' | 'leader' | 'secretary'>
 
 export interface Rsvp {
@@ -335,6 +349,11 @@ export interface Api {
   report(kind: Report['kind'], targetId: string, postId: string, reason: string): Promise<void>
   listReports(): Promise<Report[]>
   deleteReport(id: string): Promise<void>
+  listEventPhotos(eventId: string): Promise<EventPhoto[]>
+  /** 사진 한 장 올리기 (큰 사진·작은 미리보기) */
+  addEventPhoto(eventId: string, full: Blob, thumb: Blob): Promise<void>
+  deleteEventPhoto(p: EventPhoto): Promise<void>
+  eventPhotoSummary(): Promise<PhotoSummary>
   getMenus(): Promise<Menus>
   saveMenus(m: Menus): Promise<void>
   // 행사

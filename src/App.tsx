@@ -24,6 +24,7 @@ import Newsletters from './pages/Newsletters'
 import MemberDetail from './pages/MemberDetail'
 import Pending from './pages/Pending'
 import PostDetail from './pages/PostDetail'
+import Gallery from './pages/Gallery'
 import PostNew from './pages/PostNew'
 
 const tabs = [
@@ -135,6 +136,7 @@ export default function App() {
         <Route path="/board/:id/edit" element={<PostNew />} />
         <Route path="/events" element={<Events />} />
         <Route path="/events/:id" element={<EventRoom />} />
+        <Route path="/events/:id/photos" element={<Gallery />} />
         <Route path="/privacy" element={<Privacy />} />
         <Route path="/install" element={<Install />} />
         <Route path="/news" element={<News />} />
