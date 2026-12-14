@@ -33,9 +33,22 @@ function markActive() {
 function clearActive() {
   try {
     localStorage.removeItem(ACTIVE_KEY)
+    localStorage.removeItem('ocs-seen-sent')
   } catch {
     /* 저장 불가 환경 */
   }
+}
+
+const SEEN_KEY = 'ocs-seen-sent'
+/** 최근 접속 일시를 서버에 기록 (5분에 한 번) */
+function touchSeen() {
+  try {
+    if (Date.now() - Number(localStorage.getItem(SEEN_KEY) || 0) < 5 * 60e3) return
+    localStorage.setItem(SEEN_KEY, String(Date.now()))
+  } catch {
+    /* 저장 불가 환경 */
+  }
+  api.touchLastSeen?.().catch(() => {})
 }
 
 const Ctx = createContext<AuthState>({ profile: null, loading: true, refresh: async () => {} })
@@ -60,7 +73,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return
       }
       // 로그아웃 상태면 기록을 지워서, 다음 로그인 때 바로 끊기지 않게 합니다
-      if (p) markActive()
+      if (p) {
+        markActive()
+        touchSeen()
+      }
       else {
         clearActive()
         clearLoadCache()
@@ -75,7 +91,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     refresh()
-    return api.onAuthChange(() => refresh())
+    const onVisible = () => {
+      if (document.visibilityState === 'visible' && readActive()) touchSeen()
+    }
+    document.addEventListener('visibilitychange', onVisible)
+    const off = api.onAuthChange(() => refresh())
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible)
+      off()
+    }
   }, [refresh])
 
   // 사용 중에는 시간을 계속 연장하고, 앱을 다시 열 때 시간이 지났는지 확인

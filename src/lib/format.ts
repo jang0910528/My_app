@@ -55,3 +55,19 @@ export function serviceLabel(p: { service_status?: string; rank?: string; discha
   const base = ['예비역', p.rank].filter(Boolean).join(' · ')
   return p.discharge_year ? `${base} (${p.discharge_year}년 전역)` : base
 }
+
+/** 최근 접속: "12.14 오후 3:20 · 2시간 전" (기록 없으면 "기록 없음") */
+export function formatSeen(iso?: string | null) {
+  if (!iso) return '기록 없음'
+  const d = new Date(iso)
+  const diff = Date.now() - d.getTime()
+  const min = Math.floor(diff / 60000)
+  const rel = min < 5 ? '방금 전' : min < 60 ? `${min}분 전` : min < 1440 ? `${Math.floor(min / 60)}시간 전` : `${Math.floor(min / 1440)}일 전`
+  const h = d.getHours()
+  const time = `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${String(d.getMinutes()).padStart(2, '0')}`
+  const date = d.getFullYear() === new Date().getFullYear() ? `${d.getMonth() + 1}.${d.getDate()}` : formatDate(iso)
+  return `${date} ${time} · ${rel}`
+}
+
+/** 최근 접속순 정렬용 (기록 없으면 맨 뒤) */
+export const seenTime = (iso?: string | null) => (iso ? new Date(iso).getTime() : 0)

@@ -4,7 +4,7 @@ import { api } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { downloadCsv } from '../lib/csv'
 import { TempPasswordBox } from '../pages/Password'
-import { formatDate, serviceLabel } from '../lib/format'
+import { formatDate, formatSeen, seenTime, serviceLabel } from '../lib/format'
 import { EXEC_TITLES, RANKS, type Profile, type Role, type ServiceStatus, type Status } from '../lib/types'
 
 const STATUS_LABEL: Record<Status, string> = { approved: '승인', pending: '대기', rejected: '정지/거절' }
@@ -14,6 +14,7 @@ export default function MembersAdmin({ profiles, onChange }: { profiles: Profile
   const [status, setStatus] = useState<'all' | Status>('approved')
   const [cohort, setCohort] = useState('')
   const [editing, setEditing] = useState<Profile | null>(null)
+  const [sort, setSort] = useState<'cohort' | 'seen'>('cohort')
 
   const cohorts = useMemo(
     () => [...new Set(profiles.map((p) => p.cohort).filter((c): c is number => !!c))].sort((a, b) => a - b),
@@ -27,13 +28,13 @@ export default function MembersAdmin({ profiles, onChange }: { profiles: Profile
       const hay = `${p.name} ${p.cohort ?? ''} ${p.email} ${p.phone} ${p.company} ${p.region} ${p.branch}`.toLowerCase()
       return words.every((w) => hay.includes(w))
     })
-    .sort((a, b) => (a.cohort ?? 0) - (b.cohort ?? 0) || a.name.localeCompare(b.name, 'ko'))
+    .sort((a, b) => (sort === 'seen' ? seenTime(b.last_seen_at) - seenTime(a.last_seen_at) : (a.cohort ?? 0) - (b.cohort ?? 0) || a.name.localeCompare(b.name, 'ko')))
 
   function exportCsv() {
     downloadCsv(
       `동문명부_${new Date().toISOString().slice(0, 10)}.csv`,
-      ['이름', '기수', '집행부 직책', '담당 역할', '복무', '계급', '전역연도', '병과', '지역', '직장', '직책', '휴대폰', '이메일', '상태', '권한', '가입일'],
-      list.map((p) => [p.name, p.cohort, p.exec_title, p.exec_duty, p.service_status === 'active' ? '현역' : '예비역', p.rank, p.discharge_year ?? '', p.branch, p.region, p.company, p.job_title, p.phone, p.email, STATUS_LABEL[p.status], p.role === 'admin' ? '관리자' : p.role === 'operator' ? '운영자' : '회원', formatDate(p.created_at)]),
+      ['이름', '기수', '집행부 직책', '담당 역할', '복무', '계급', '전역연도', '병과', '지역', '직장', '직책', '휴대폰', '이메일', '상태', '권한', '가입일', '최근 접속'],
+      list.map((p) => [p.name, p.cohort, p.exec_title, p.exec_duty, p.service_status === 'active' ? '현역' : '예비역', p.rank, p.discharge_year ?? '', p.branch, p.region, p.company, p.job_title, p.phone, p.email, STATUS_LABEL[p.status], p.role === 'admin' ? '관리자' : p.role === 'operator' ? '운영자' : '회원', formatDate(p.created_at), p.last_seen_at ? new Date(p.last_seen_at).toLocaleString('ko-KR') : '']),
     )
   }
 
@@ -61,6 +62,14 @@ export default function MembersAdmin({ profiles, onChange }: { profiles: Profile
             </Select>
           </Field>
         </div>
+        <div className="w-36">
+          <Field label="정렬">
+            <Select value={sort} onChange={(v) => setSort(v as typeof sort)}>
+              <option value="cohort">기수순</option>
+              <option value="seen">최근 접속순</option>
+            </Select>
+          </Field>
+        </div>
         <Button variant="secondary" onClick={exportCsv} disabled={list.length === 0}>엑셀(CSV) 내려받기</Button>
       </Card>
 
@@ -73,7 +82,7 @@ export default function MembersAdmin({ profiles, onChange }: { profiles: Profile
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs text-slate-500">
               <tr>
-                {['이름', '기수', '집행부', '복무', '병과', '지역', '직장 / 직책', '휴대폰', '이메일', '상태', '가입일'].map((h) => (
+                {['이름', '기수', '집행부', '복무', '병과', '지역', '직장 / 직책', '휴대폰', '이메일', '상태', '가입일', '최근 접속'].map((h) => (
                   <th key={h} className="px-3 py-2.5 font-semibold whitespace-nowrap">{h}</th>
                 ))}
               </tr>
@@ -94,6 +103,7 @@ export default function MembersAdmin({ profiles, onChange }: { profiles: Profile
                   <td className="px-3 py-2.5">{p.email}</td>
                   <td className="px-3 py-2.5"><StatusBadge s={p.status} /></td>
                   <td className="px-3 py-2.5 whitespace-nowrap text-slate-500">{formatDate(p.created_at)}</td>
+                  <td className="px-3 py-2.5 whitespace-nowrap text-slate-500">{formatSeen(p.last_seen_at)}</td>
                 </tr>
               ))}
             </tbody>
@@ -112,6 +122,7 @@ export default function MembersAdmin({ profiles, onChange }: { profiles: Profile
                 <span className="ml-auto"><StatusBadge s={p.status} /></span>
               </p>
               <p className="truncate text-xs text-slate-500">{[p.phone, p.company, p.region].filter(Boolean).join(' · ')}</p>
+              <p className="truncate text-xs text-slate-400">최근 접속 {formatSeen(p.last_seen_at)}</p>
             </button>
           ))}
         </Card>
@@ -147,8 +158,9 @@ function EditMember({ member, onClose, onSaved }: { member: Profile; onClose: ()
     setBusy(true)
     setError('')
     try {
-      const { id, created_at, status, role, ...rest } = f
+      const { id, created_at, status, role, last_seen_at, ...rest } = f
       void created_at
+      void last_seen_at
       await api.updateMember(id, rest)
       if (!isMe && status !== member.status) await api.setMemberStatus(id, status)
       if (!isMe && role !== member.role) await api.setMemberRole(id, role)

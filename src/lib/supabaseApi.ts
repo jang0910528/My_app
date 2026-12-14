@@ -120,6 +120,9 @@ export function createSupabaseApi(url: string, key: string): Api {
       if (error) throw new Error('링크가 만료되었거나 이미 사용되었어요. 비밀번호 찾기를 다시 해 주세요.')
       sessionStorage.setItem(RECOVERY_KEY, '1')
     },
+    async touchLastSeen() {
+      await sb.rpc('touch_last_seen')
+    },
     async mustSetPassword() {
       if (sessionStorage.getItem(RECOVERY_KEY)) return true
       if (pwChangedNow) return false

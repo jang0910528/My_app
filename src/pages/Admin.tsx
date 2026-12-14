@@ -4,7 +4,7 @@ import { api } from '../lib/api'
 import { formatPhone, isValidPhone, PHONE_ERROR } from '../lib/phone'
 import { useMe } from '../lib/auth'
 import { downloadCsv } from '../lib/csv'
-import { formatDate, won } from '../lib/format'
+import { formatDate, formatSeen, seenTime, won } from '../lib/format'
 import { chatTitle, EXEC_TITLES, ROLE_LABEL, type Business, type ChatInput, type ChatKind, type ChatRoom, type Dues, type DuesMember, type Profile } from '../lib/types'
 import { Logo, STATUS_LABEL } from './Business'
 import { BroadcastForm } from './Notifications'
@@ -87,13 +87,14 @@ export function Approve({ pending, onChange }: { pending: Profile[]; onChange: (
 export function Members({ profiles, onChange }: { profiles: Profile[]; onChange: () => void }) {
   const me = useMe()
   const [q, setQ] = useState('')
+  const [sort, setSort] = useState<'cohort' | 'seen'>('cohort')
   const [temp, setTemp] = useState<{ name: string; password: string } | null>(null)
   const [tempError, setTempError] = useState('')
   const [editing, setEditing] = useState<Profile | null>(null)
   const list = profiles
     .filter((p) => p.status !== 'pending')
     .filter((p) => `${p.name} ${p.cohort} ${p.email}`.includes(q.trim()))
-    .sort((a, b) => (a.cohort ?? 0) - (b.cohort ?? 0))
+    .sort((a, b) => (sort === 'seen' ? seenTime(b.last_seen_at) - seenTime(a.last_seen_at) : (a.cohort ?? 0) - (b.cohort ?? 0)))
 
   return (
     <>
@@ -119,7 +120,13 @@ export function Members({ profiles, onChange }: { profiles: Profile[]; onChange:
         />
       )}
       <ErrorText>{tempError}</ErrorText>
-      <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="이름, 기수, 이메일 검색" />
+      <div className="flex gap-2">
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="이름, 기수, 이메일 검색" />
+        <Select value={sort} onChange={(v) => setSort(v as typeof sort)} className="w-32 shrink-0 text-sm">
+          <option value="cohort">기수순</option>
+          <option value="seen">최근 접속순</option>
+        </Select>
+      </div>
       <p className="px-1 text-xs text-slate-500"><b>운영자</b>는 가입 신청·비즈니스 등록 승인만 할 수 있고, <b>관리자</b>는 모든 관리 기능을 쓸 수 있어요. 오른쪽 "관리 ▾"에서 지정하세요.</p>
       <p className="px-1 text-xs text-slate-500">
         승인 {profiles.filter((p) => p.status === 'approved').length}명 · 거절 {profiles.filter((p) => p.status === 'rejected').length}명
@@ -134,6 +141,7 @@ export function Members({ profiles, onChange }: { profiles: Profile[]; onChange:
                 {p.status === 'rejected' && <Badge tone="red">거절됨</Badge>}
               </p>
               <p className="truncate text-xs text-slate-500">{[p.phone, p.email].filter(Boolean).join(' · ')}</p>
+              <p className="truncate text-xs text-slate-400">최근 접속 {formatSeen(p.last_seen_at)}</p>
             </div>
             {p.id !== me.id && (
               <Select

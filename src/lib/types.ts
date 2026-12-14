@@ -34,6 +34,8 @@ export interface Profile {
   status: Status
   role: Role
   created_at: string
+  /** 최근 접속 일시 (관리자만 봄) */
+  last_seen_at?: string | null
   /** 필수 개인정보 수집·이용 동의 시각 (없으면 동의 화면 표시) */
   privacy_agreed_at?: string | null
   /** 선택 항목 수집·이용 동의 */
@@ -231,7 +233,7 @@ export interface SignUpInput {
   privacy_optional: boolean
 }
 
-export type ProfileUpdate = Partial<Omit<Profile, 'id' | 'created_at' | 'status' | 'role'>>
+export type ProfileUpdate = Partial<Omit<Profile, 'id' | 'created_at' | 'status' | 'role' | 'last_seen_at'>>
 
 export const BUSINESS_CATEGORIES = ['음식·카페', '제조·산업', 'IT·통신', '건설·부동산', '법률·세무·회계', '의료·건강', '금융·보험', '자동차', '교육', '유통·무역', '해운·물류', '서비스', '기타']
 
@@ -247,6 +249,8 @@ export interface Api {
   resetPassword(email: string): Promise<void>
   /** 비밀번호 재설정 링크로 들어왔거나 임시 비밀번호로 로그인해서, 새 비밀번호를 정해야 하는지 */
   mustSetPassword(): Promise<boolean>
+  /** 최근 접속 일시 기록 */
+  touchLastSeen?(): Promise<void>
   hasRecoveryLink?(): boolean
   confirmRecovery?(): Promise<void>
   /** 비밀번호 변경. current 를 주면 지금 비밀번호부터 확인 */
