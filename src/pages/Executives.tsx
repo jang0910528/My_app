@@ -47,20 +47,24 @@ export default function Executives() {
 export function HomeExecutives({ members }: { members: DirectoryEntry[] }) {
   const execs = sortExecs(members)
   if (execs.length === 0) return null
+  const roll = execs.length > 4
   return (
     <Link to="/executives" className="block rounded-2xl bg-white p-4 shadow-sm ring-1 ring-slate-200/70">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="font-bold">집행부</h2>
         <span className="text-xs font-semibold text-slate-500">전체보기</span>
       </div>
-      <div className="-mx-1 flex gap-1 overflow-x-auto">
-        {execs.slice(0, 8).map((m) => (
-          <div key={m.id} className="flex w-[4.75rem] shrink-0 flex-col items-center gap-1 text-center">
+      {/* 4명이 넘으면 옆으로 천천히 흘러가며 모두 보여 줌 (누르고 있으면 멈춤) */}
+      <div className={`-mx-1 overflow-hidden ${roll ? 'exec-roll' : ''}`}>
+      <div className="exec-track flex w-max gap-1" style={roll ? { animationDuration: `${execs.length * 3}s` } : undefined}>
+        {(roll ? [...execs, ...execs] : execs).map((m, i) => (
+          <div key={`${m.id}-${i}`} aria-hidden={i >= execs.length || undefined} className="flex w-[4.75rem] shrink-0 flex-col items-center gap-1 text-center">
             <Avatar name={m.name} src={m.avatar} size={60} />
             <span className="mt-0.5 w-full truncate text-xs font-bold text-sea-600">{m.exec_title}</span>
             <span className="-mt-0.5 w-full truncate text-[13px] font-medium">{m.name}</span>
           </div>
         ))}
+      </div>
       </div>
     </Link>
   )

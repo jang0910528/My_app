@@ -46,3 +46,12 @@ body {
 .overflow-x-auto { overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
 .pb-safe { padding-bottom: env(safe-area-inset-bottom); }
 .pt-safe { padding-top: env(safe-area-inset-top); }
+
+/* 홈 집행부: 옆으로 천천히 흐르기 (같은 목록을 두 번 이어 붙여 끊김 없이 반복) */
+@keyframes exec-roll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.exec-roll .exec-track { animation: exec-roll linear infinite; will-change: transform; }
+.exec-roll:active .exec-track, .exec-roll:hover .exec-track { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) {
+  .exec-roll { overflow-x: auto; }
+  .exec-roll .exec-track { animation: none; }
+}
