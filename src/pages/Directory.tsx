@@ -1,7 +1,7 @@
 import { hasBasicInfo } from '../lib/basicInfo'
 import { BasicInfoModal } from '../components/BasicInfoPrompt'
 import { useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { useScrollRestore } from '../lib/scroll'
 import { Avatar, Badge, Card, Empty, ErrorText, Icon, Input, Loading, Page, Select, useLoad } from '../components/ui'
 import { api } from '../lib/api'
@@ -10,6 +10,7 @@ import { useMe } from '../lib/auth'
 export default function Directory() {
   const me = useMe()
   const [params, setParams] = useSearchParams()
+  const loc = useLocation()
   const [q, setQ] = useState(params.get('q') ?? '')
   const cohort = params.get('cohort') ?? ''
   const region = params.get('region') ?? ''
@@ -21,7 +22,7 @@ export default function Directory() {
       if (value) next.set(key, value)
       else next.delete(key)
       return next
-    }, { replace: true })
+    }, { replace: true, state: loc.state })
   const setCohort = (v: string) => setParam('cohort', v)
   const setRegion = (v: string) => setParam('region', v)
   const setBranch = (v: string) => setParam('branch', v)

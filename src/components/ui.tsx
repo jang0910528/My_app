@@ -1,13 +1,17 @@
 import { useEffect, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type TextareaHTMLAttributes } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 
 export function Page({ title, back, action, children }: { title: string; back?: boolean; action?: ReactNode; children: ReactNode }) {
   const nav = useNavigate()
+  const loc = useLocation()
+  // 아래 탭 메뉴로 바로 연 화면이 아니면(홈 바로가기·전체보기 등으로 들어온 경우) 뒤로 가기 버튼 표시
+  const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0
+  const showBack = back || (idx > 0 && !(loc.state as { tab?: boolean } | null)?.tab)
   return (
     <div className="mx-auto max-w-2xl">
       <header className="pt-safe sticky top-0 z-10 bg-sea-600 text-white shadow-sm">
         <div className="flex h-14 items-center gap-2 px-4">
-          {back && (
+          {showBack && (
             <button onClick={() => nav(-1)} className="-ml-2 rounded-full p-2 hover:bg-white/10" aria-label="뒤로">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M15 18l-6-6 6-6" /></svg>
             </button>

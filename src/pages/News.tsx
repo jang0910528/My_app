@@ -1,6 +1,6 @@
 import { useScrollRestore } from '../lib/scroll'
 import { useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { Button, Card, Empty, ErrorText, Field, Icon, Input, Loading, Page, Tabs, Textarea, useLoad } from '../components/ui'
 import { useMe } from '../lib/auth'
 import { api } from '../lib/api'
@@ -49,6 +49,7 @@ const NEWS_DESC: Record<NewsCategory, string> = {
 export default function News() {
   const me = useMe()
   const [params, setParams] = useSearchParams()
+  const loc = useLocation()
   const p = params.get('tab')
   const tab: NewsCategory = p === 'ocs' || p === 'org' ? p : 'military'
   const { data, error, reload } = useLoad(() => api.listNews(tab), [tab], `news-${tab}`)
@@ -59,7 +60,7 @@ export default function News() {
     <Page title="군 뉴스">
       <Tabs
         value={tab}
-        onChange={(v) => setParams({ tab: v }, { replace: true })}
+        onChange={(v) => setParams({ tab: v }, { replace: true, state: loc.state })}
         items={(['military', 'ocs', 'org'] as NewsCategory[]).map((v) => ({ value: v, label: v === 'ocs' ? 'OCS 동문기사' : NEWS_LABEL[v] }))}
       />
       <p className="px-1 text-xs text-slate-500">{NEWS_DESC[tab]} 같은 내용의 기사는 한 번만 보여드려요.</p>

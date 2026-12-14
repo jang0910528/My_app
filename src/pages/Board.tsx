@@ -1,4 +1,4 @@
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { useScrollRestore } from '../lib/scroll'
 import { Badge, Card, Empty, ErrorText, Icon, Input, Loading, Page, Tabs, useLoad } from '../components/ui'
 import { useMenus, menuOn } from '../lib/menus'
@@ -13,6 +13,7 @@ export default function Board() {
   const me = useMe()
   const menus = useMenus()
   const [params, setParams] = useSearchParams()
+  const loc = useLocation()
   const tabs = (['notice', 'family', 'alumni', 'job'] as PostCategory[]).filter((c) => c === 'notice' || menuOn(menus, c))
   const asked = (params.get('tab') as PostCategory) || 'notice'
   const tab = tabs.includes(asked) ? asked : 'notice'
@@ -22,7 +23,7 @@ export default function Board() {
     const next = new URLSearchParams(params)
     if (v) next.set(k, v)
     else next.delete(k)
-    setParams(next, { replace: true })
+    setParams(next, { replace: true, state: loc.state })
   }
   const { data, error } = useLoad(() => api.listPosts(tab), [tab], `board-${tab}`)
   useScrollRestore(`board-${tab}`, !!data)
@@ -55,7 +56,7 @@ export default function Board() {
     >
       <Tabs<PostCategory>
         value={tab}
-        onChange={(v) => setParams({ tab: v }, { replace: true })}
+        onChange={(v) => setParams({ tab: v }, { replace: true, state: loc.state })}
         items={tabs.map((c) => ({ value: c, label: CATEGORY_LABEL[c] }))}
       />
       {tab === 'family' && <FamilySupportBanner />}
