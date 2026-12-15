@@ -61,6 +61,7 @@ export default function Board() {
       />
       {tab === 'family' && <FamilySupportBanner />}
       {tab === 'alumni' && <AlumniBanner />}
+      {tab === 'job' && <JobBanner />}
       {tab === 'job' && (
         <div className="relative">
           <span className="absolute top-1/2 left-3 -translate-y-1/2 text-slate-400"><Icon name="search" size={18} /></span>
@@ -83,6 +84,12 @@ export default function Board() {
           <span className="text-slate-400"><Icon name="chat" size={36} /></span>
           <p className="mt-3 font-bold text-slate-700">아직 등록된 동문 소식이 없습니다.</p>
           <p className="mt-1 text-sm text-slate-500">첫 번째 소식을 등록해 보세요!</p>
+        </div>
+      ) : tab === 'job' && !data.length ? (
+        <div className="flex flex-col items-center py-12 text-center">
+          <span className="text-slate-400"><Briefcase size={36} /></span>
+          <p className="mt-3 font-bold text-slate-700">아직 등록된 구인·구직 글이 없습니다.</p>
+          <p className="mt-1 text-sm text-slate-500">첫 번째 채용·구직 소식을 등록해 보세요!</p>
         </div>
       ) : (
         <Empty>{data.length ? '조건에 맞는 글이 없습니다.' : '아직 글이 없습니다.'}</Empty>
@@ -160,6 +167,28 @@ function AlumniBanner() {
       <div className="min-w-0">
         <p className="text-[15px] font-bold tracking-tight text-navy-900">동문 여러분의 소식을 들려주세요!</p>
         <p className="mt-1 text-[12.5px] leading-snug tracking-tight text-slate-600">해군 OCS 동문이라면 누구나 작성할 수 있습니다.<br />본인 또는 동문의 기쁜 소식을 함께 나눠주세요.</p>
+      </div>
+    </div>
+  )
+}
+
+function Briefcase({ size = 24 }: { size?: number }) {
+  return (
+    <svg viewBox="0 0 24 24" width={size} height={size} fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <rect x="3" y="7" width="18" height="13" rx="2.5" />
+      <path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7M3 12.5h18M11 12.5v1.5h2v-1.5" />
+    </svg>
+  )
+}
+
+/** 구인·구직 탭 상단 안내 */
+function JobBanner() {
+  return (
+    <div className="flex items-center gap-3.5 rounded-2xl bg-sea-50 px-3.5 py-3.5 ring-1 ring-sea-100">
+      <span className="shrink-0 px-1 text-sea-600"><Briefcase size={40} /></span>
+      <div className="min-w-0">
+        <p className="text-[15px] font-bold tracking-tight text-navy-900">동문과 함께 새로운 기회를 만들어보세요!</p>
+        <p className="mt-1 text-[12.5px] leading-snug tracking-tight text-slate-600">해군 OCS 동문이라면 누구나 작성할 수 있습니다.<br />채용 정보와 구직 소식을 자유롭게 공유해 주세요.</p>
       </div>
     </div>
   )
