@@ -27,7 +27,7 @@ import PostDetail from './pages/PostDetail'
 import Gallery from './pages/Gallery'
 import PostNew from './pages/PostNew'
 import KakaoStart, { LINK_AFTER_LOGIN } from './pages/KakaoStart'
-import { useKakaoGo } from './components/KakaoGuide'
+import { KAKAO_OK, useKakaoGo } from './components/KakaoGuide'
 
 const tabs = [
   { to: '/', label: '홈', icon: 'home' as const, end: true },
@@ -99,6 +99,12 @@ export default function App() {
 
   // 기존 회원이 "이메일로 가입한 적 있어요"를 고른 뒤 이메일로 로그인하면 → 바로 카카오 연결
   // 카카오 연결에서 돌아오면 → 안내 한 번
+  // 카카오가 연결된 회원으로 한 번 들어오면, 이 기기에서는 다음부터 카카오 안내 팝업을 건너뜀
+  useEffect(() => {
+    if (!profile || localStorage.getItem(KAKAO_OK)) return
+    api.loginMethods().then((m) => m.kakao && localStorage.setItem(KAKAO_OK, '1')).catch(() => {})
+  }, [profile?.id])
+
   useEffect(() => {
     if (!profile) return
     if (localStorage.getItem(LINK_AFTER_LOGIN)) {

@@ -3,9 +3,12 @@ import { isStandalone } from '../lib/push'
 
 /** 홈 화면 앱(아이폰)에서는 카카오톡으로 넘어갔다 오는 "카카오톡 확인" 로그인이 끊기기 쉬워서,
  *  카카오 화면으로 가기 전에 "카카오계정(아이디·비밀번호)으로 로그인"을 고르도록 안내함 */
+/** 이 기기에서 카카오 연결이 끝난 회원이면 안내 없이 바로 카카오로 */
+export const KAKAO_OK = 'ocs-kakao-ok'
+
 export function useKakaoGo() {
   const [pending, setPending] = useState<null | (() => void)>(null)
-  const go = (f: () => void) => (isStandalone() ? setPending(() => f) : f())
+  const go = (f: () => void) => (isStandalone() && !localStorage.getItem(KAKAO_OK) ? setPending(() => f) : f())
   const sheet = pending && (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 p-3" onClick={() => setPending(null)}>
       <div className="w-full max-w-md space-y-3 rounded-3xl bg-white p-5 text-left break-keep shadow-xl" onClick={(e) => e.stopPropagation()}>
