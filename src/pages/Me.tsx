@@ -11,6 +11,7 @@ import { resizeImage } from '../lib/image'
 import { EXEC_TITLES, RANKS, type ProfileUpdate } from '../lib/types'
 import { serviceLabel } from '../lib/format'
 import { hasOptionalData } from '../components/Privacy'
+import { useKakaoGo } from '../components/KakaoGuide'
 
 const BRANCHES = ['함정', '항공', '정보', '정보통신', '보급', '조함', '병기', '재정', '공병', '헌병', '정훈', '법무', '의무', '군종', '해병', '기타']
 const REGIONS = ['서울', '경기', '인천', '강원', '대전', '세종', '충북', '충남', '부산', '대구', '울산', '광주', '경북', '경남', '전북', '전남', '제주', '해외']
@@ -285,6 +286,7 @@ function KakaoLinkCard() {
   const [m, setM] = useState<{ kakao: boolean; email: boolean } | null>(null)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
+  const kakao = useKakaoGo()
   useEffect(() => {
     api.loginMethods().then(setM).catch(() => setM({ kakao: false, email: true }))
   }, [])
@@ -325,7 +327,7 @@ function KakaoLinkCard() {
           <p className="text-sm text-slate-600">카카오 계정을 연결하면 다음부터 비밀번호 없이 "카카오로 시작하기"로 로그인할 수 있어요.</p>
           <button
             disabled={busy}
-            onClick={() => run(() => api.linkKakao())}
+            onClick={() => kakao.go(() => run(() => api.linkKakao()))}
             className="w-full rounded-xl bg-[#FEE500] py-3 text-base font-semibold text-[#191919] disabled:opacity-60"
           >
             카카오 계정 연결
@@ -333,6 +335,7 @@ function KakaoLinkCard() {
         </>
       )}
       <ErrorText>{err}</ErrorText>
+      {kakao.sheet}
     </Card>
   )
 }

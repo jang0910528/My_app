@@ -27,6 +27,7 @@ import PostDetail from './pages/PostDetail'
 import Gallery from './pages/Gallery'
 import PostNew from './pages/PostNew'
 import KakaoStart, { LINK_AFTER_LOGIN } from './pages/KakaoStart'
+import { useKakaoGo } from './components/KakaoGuide'
 
 const tabs = [
   { to: '/', label: '홈', icon: 'home' as const, end: true },
@@ -94,6 +95,7 @@ export default function App() {
   const { profile, loading } = useAuth()
   const [recovery, setRecovery] = useState(() => api.hasRecoveryLink?.() ?? false)
   const [linkMsg, setLinkMsg] = useState('')
+  const kakao = useKakaoGo()
 
   // 기존 회원이 "이메일로 가입한 적 있어요"를 고른 뒤 이메일로 로그인하면 → 바로 카카오 연결
   // 카카오 연결에서 돌아오면 → 안내 한 번
@@ -101,7 +103,7 @@ export default function App() {
     if (!profile) return
     if (localStorage.getItem(LINK_AFTER_LOGIN)) {
       localStorage.removeItem(LINK_AFTER_LOGIN)
-      api.linkKakao().catch((e: Error) => setLinkMsg(e.message))
+      kakao.go(() => api.linkKakao().catch((e: Error) => setLinkMsg(e.message)))
       return
     }
     if (sessionStorage.getItem('ocs-linking')) {
@@ -152,6 +154,7 @@ export default function App() {
   return (
     <div className="min-h-full">
       <DemoBanner />
+      {kakao.sheet}
       {linkMsg && (
         <button onClick={() => setLinkMsg('')} className="fixed inset-x-4 top-4 z-50 mx-auto max-w-md rounded-2xl bg-navy-900 px-4 py-3 text-left text-sm font-semibold break-keep text-white shadow-xl">
           {linkMsg} <span className="ml-1 text-xs font-normal text-white/60">닫기</span>

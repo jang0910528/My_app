@@ -4,6 +4,7 @@ import { api, kakaoEnabled } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { formatPhone, isValidPhone, PHONE_ERROR } from '../lib/phone'
 import { LINK_AFTER_LOGIN } from './KakaoStart'
+import { useKakaoGo } from '../components/KakaoGuide'
 import { ConsentChecks, PrivacyPolicy, type ConsentState } from '../components/Privacy'
 
 type Mode = 'login' | 'signup' | 'reset'
@@ -26,6 +27,7 @@ export default function Login() {
   const [info, setInfo] = useState('')
   const [busy, setBusy] = useState(false)
   const [linking, setLinking] = useState(() => !!localStorage.getItem(LINK_AFTER_LOGIN))
+  const kakao = useKakaoGo()
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -163,7 +165,7 @@ export default function Login() {
 
           {kakaoEnabled && mode !== 'reset' && !linking && (
             <button
-              onClick={() => api.signInWithKakao().catch((e: Error) => setError(e.message))}
+              onClick={() => kakao.go(() => api.signInWithKakao().catch((e: Error) => setError(e.message)))}
               className="w-full rounded-xl bg-[#FEE500] py-3 text-base font-semibold text-[#191919]"
             >
               <span className="inline-flex items-center gap-2">
@@ -172,6 +174,7 @@ export default function Login() {
               </span>
             </button>
           )}
+          {kakao.sheet}
 
           <div className="text-center text-sm">
             {mode === 'login' && (
