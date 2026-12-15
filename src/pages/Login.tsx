@@ -3,6 +3,7 @@ import { Button, ErrorText, Field, Input, Tabs } from '../components/ui'
 import { api, kakaoEnabled } from '../lib/api'
 import { useAuth } from '../lib/auth'
 import { formatPhone, isValidPhone, PHONE_ERROR } from '../lib/phone'
+import { LINK_AFTER_LOGIN } from './KakaoStart'
 import { ConsentChecks, PrivacyPolicy, type ConsentState } from '../components/Privacy'
 
 type Mode = 'login' | 'signup' | 'reset'
@@ -24,6 +25,7 @@ export default function Login() {
   })
   const [info, setInfo] = useState('')
   const [busy, setBusy] = useState(false)
+  const [linking, setLinking] = useState(() => !!localStorage.getItem(LINK_AFTER_LOGIN))
 
   async function submit(e: FormEvent) {
     e.preventDefault()
@@ -70,6 +72,21 @@ export default function Login() {
         </div>
 
         <div className="space-y-4 rounded-3xl bg-white p-5 shadow-xl">
+          {linking && (
+            <div className="rounded-2xl border border-amber-300 bg-amber-50 p-3.5 text-sm break-keep text-amber-900">
+              <p className="font-bold">카카오 계정 연결 중</p>
+              <p className="mt-1">기존에 쓰던 <b>이메일·비밀번호로 로그인</b>하면 카카오 계정이 자동으로 연결돼요. 다음부터는 "카카오로 시작하기"만 누르면 돼요.</p>
+              <button
+                onClick={() => {
+                  localStorage.removeItem(LINK_AFTER_LOGIN)
+                  setLinking(false)
+                }}
+                className="mt-2 text-xs text-amber-700 underline"
+              >
+                연결 취소
+              </button>
+            </div>
+          )}
           {mode !== 'reset' && (
             <Tabs<Mode>
               value={mode}
@@ -144,12 +161,15 @@ export default function Login() {
             </Button>
           </form>
 
-          {kakaoEnabled && mode !== 'reset' && (
+          {kakaoEnabled && mode !== 'reset' && !linking && (
             <button
               onClick={() => api.signInWithKakao().catch((e: Error) => setError(e.message))}
               className="w-full rounded-xl bg-[#FEE500] py-3 text-base font-semibold text-[#191919]"
             >
-              카카오로 시작하기
+              <span className="inline-flex items-center gap-2">
+                <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden><path fill="#191919" d="M12 3C6.48 3 2 6.5 2 10.82c0 2.8 1.88 5.25 4.7 6.63l-1 3.62c-.09.33.28.6.57.41l4.3-2.85c.47.05.95.08 1.43.08 5.52 0 10-3.5 10-7.89S17.52 3 12 3z"/></svg>
+                카카오로 시작하기
+              </span>
             </button>
           )}
 

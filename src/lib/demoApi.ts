@@ -330,6 +330,9 @@ export function createDemoApi(): Api {
   const raw = load()
   let s: Store = raw ? (JSON.parse(raw) as Store) : seed()
   const listeners = new Set<() => void>()
+  // 체험 모드에서 카카오가 연결된 계정 (새로고침하면 처음으로)
+  const kakaoOf = new Set<string>(JSON.parse(sessionStorage.getItem('ocs-demo-kakao') || '[]'))
+  const saveKakao = () => sessionStorage.setItem('ocs-demo-kakao', JSON.stringify([...kakaoOf]))
 
   const commit = () => save(s)
   const notify = () => listeners.forEach((l) => l())
@@ -418,8 +421,47 @@ export function createDemoApi(): Api {
       commit()
       notify()
     },
+    // 체험 모드: 카카오 로그인 화면 흐름만 미리 보기 (실제 카카오로 가지 않음)
     async signInWithKakao() {
-      throw new Error('체험 모드에서는 카카오 로그인을 쓸 수 없습니다.')
+      const id = 'kakao-' + uuid().slice(0, 6)
+      s.profiles.push({ ...s.profiles.find((p) => p.id === 'member')!, id, name: '카카오닉네임', email: '', phone: '', cohort: null, status: 'pending', role: 'member', exec_title: '', exec_duty: '', avatar: '', branch: '', region: '', company: '', job_title: '', bio: '', privacy_agreed_at: null, created_at: new Date().toISOString() } as Profile)
+      kakaoOf.add(id)
+      saveKakao()
+      s.currentUserId = id
+      commit()
+      notify()
+    },
+    async loginMethods() {
+      const m = requireMe()
+      return delay({ kakao: kakaoOf.has(m.id), email: !m.id.startsWith('kakao-') })
+    },
+    async linkKakao() {
+      kakaoOf.add(requireMe().id)
+      saveKakao()
+      sessionStorage.setItem('ocs-linking', '1')
+      setTimeout(() => location.reload(), 300)
+    },
+    async unlinkKakao() {
+      const m = requireMe()
+      if (m.id.startsWith('kakao-')) throw new Error('카카오로만 가입한 계정은 연결을 끊을 수 없어요.')
+      kakaoOf.delete(m.id)
+      saveKakao()
+    },
+    async discardKakaoTemp() {
+      const m = requireMe()
+      if (!m.id.startsWith('kakao-')) throw new Error('이 계정은 지울 수 없어요.')
+      s.profiles = s.profiles.filter((p) => p.id !== m.id)
+      s.currentUserId = null
+      commit()
+      notify()
+    },
+    async existingAccountHint(phone) {
+      const m = requireMe()
+      const d = phone.replace(/\D/g, '')
+      const e = s.profiles.find((p) => p.id !== m.id && p.phone.replace(/\D/g, '') === d && p.email)?.email
+      if (!e) return null
+      const [u, dom] = e.split('@')
+      return `${u.slice(0, 2)}${'*'.repeat(Math.max(u.length - 2, 2))}@${dom}`
     },
     async resetPassword() {
       throw new Error('체험 모드에서는 비밀번호 재설정을 쓸 수 없습니다. 비밀번호는 demo1234 입니다.')

@@ -20,7 +20,32 @@ function translateError(msg: string): string {
 }
 
 export function createSupabaseApi(url: string, key: string): Api {
-  const sb: SupabaseClient = createClient(url, key)
+  // pkce: 카카오 로그인 후 돌아올 때 ?code= 로 받음 (주소의 # 은 화면 이동에 쓰므로)
+  const sb: SupabaseClient = createClient(url, key, { auth: { flowType: 'pkce' } })
+  const REDIRECT = window.location.origin + window.location.pathname
+
+  // 카카오 로그인·연결에서 돌아온 경우: 오류 안내, 끝나면 주소의 code 정리
+  {
+    const q = new URLSearchParams(window.location.search)
+    const err = q.get('error_description') || q.get('error')
+    if (err) {
+      const msg = /already linked|identity_already_exists/i.test(err)
+        ? '이 카카오 계정은 이미 다른 동문수첩 계정에 연결돼 있어요. 그 계정으로 카카오 로그인해 주세요.'
+        : /access_denied|cancel/i.test(err)
+          ? '카카오 로그인을 취소했어요.'
+          : '카카오 로그인 중 문제가 생겼어요. 잠시 후 다시 해 주세요.'
+      sessionStorage.setItem('ocs-auth-error', msg)
+      sessionStorage.removeItem('ocs-linking')
+    }
+    if (err || q.get('code')) {
+      sb.auth.getSession().finally(() => {
+        const keep = new URLSearchParams(window.location.search)
+        for (const k of ['code', 'error', 'error_code', 'error_description', 'state']) keep.delete(k)
+        const qs = keep.toString()
+        history.replaceState(null, '', window.location.pathname + (qs ? `?${qs}` : '') + window.location.hash)
+      })
+    }
+  }
 
   // 비밀번호 재설정 메일의 링크로 들어온 경우 표시 (새 비밀번호 화면을 띄우기 위해)
   const RECOVERY_KEY = 'ocs-pw-recovery'
@@ -94,12 +119,44 @@ export function createSupabaseApi(url: string, key: string): Api {
       )
     },
     async signInWithKakao() {
-      check(
-        await sb.auth.signInWithOAuth({
-          provider: 'kakao',
-          options: { redirectTo: window.location.origin + window.location.pathname },
-        }),
-      )
+      check(await sb.auth.signInWithOAuth({ provider: 'kakao', options: { redirectTo: REDIRECT } }))
+    },
+    async loginMethods() {
+      const { data } = await sb.auth.getUserIdentities()
+      const ps = (data?.identities ?? []).map((i) => i.provider)
+      return { kakao: ps.includes('kakao'), email: ps.includes('email') }
+    },
+    async linkKakao() {
+      sessionStorage.setItem('ocs-linking', '1')
+      const r = await sb.auth.linkIdentity({ provider: 'kakao', options: { redirectTo: REDIRECT } })
+      if (r.error) {
+        sessionStorage.removeItem('ocs-linking')
+        throw new Error(/manual linking/i.test(r.error.message) ? '아직 카카오 연결 기능이 켜지지 않았어요. 관리자에게 알려 주세요.' : translateError(r.error.message))
+      }
+    },
+    async unlinkKakao() {
+      const { data } = await sb.auth.getUserIdentities()
+      const ids = data?.identities ?? []
+      const k = ids.find((i) => i.provider === 'kakao')
+      if (!k) return
+      if (ids.length < 2) throw new Error('카카오로만 가입한 계정은 연결을 끊을 수 없어요.')
+      check(await sb.auth.unlinkIdentity(k))
+    },
+    async discardKakaoTemp() {
+      const r = await sb.functions.invoke('discard-kakao-temp', { body: {} })
+      if (r.error) {
+        let msg = '잠시 후 다시 해 주세요.'
+        try {
+          msg = (await (r.error as { context?: Response }).context?.json())?.error ?? msg
+        } catch {
+          /* 기본 안내 */
+        }
+        throw new Error(msg)
+      }
+      await sb.auth.signOut({ scope: 'local' })
+    },
+    async existingAccountHint(phone) {
+      return (check(await sb.rpc('existing_account_hint', { p_phone: phone })) as string | null) ?? null
     },
     async resetPassword(email) {
       check(

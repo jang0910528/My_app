@@ -312,6 +312,15 @@ export interface Api {
   signIn(email: string, password: string): Promise<void>
   signUp(input: SignUpInput): Promise<void>
   signInWithKakao(): Promise<void>
+  /** 내 로그인 수단 (카카오 연결 여부, 이메일·비밀번호 여부) */
+  loginMethods(): Promise<{ kakao: boolean; email: boolean }>
+  /** 로그인한 상태에서 카카오 계정 연결 (카카오 화면으로 이동했다가 돌아옴) */
+  linkKakao(): Promise<void>
+  unlinkKakao(): Promise<void>
+  /** 카카오로 처음 와서 임시로 생긴 계정 지우기 (기존 이메일 회원이 연결하려는 경우) */
+  discardKakaoTemp(): Promise<void>
+  /** 이 휴대폰 번호로 이미 가입된 계정의 가린 이메일 (없으면 null) */
+  existingAccountHint(phone: string): Promise<string | null>
   resetPassword(email: string): Promise<void>
   /** 비밀번호 재설정 링크로 들어왔거나 임시 비밀번호로 로그인해서, 새 비밀번호를 정해야 하는지 */
   mustSetPassword(): Promise<boolean>

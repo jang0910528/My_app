@@ -26,6 +26,7 @@ import Pending from './pages/Pending'
 import PostDetail from './pages/PostDetail'
 import Gallery from './pages/Gallery'
 import PostNew from './pages/PostNew'
+import KakaoStart, { LINK_AFTER_LOGIN } from './pages/KakaoStart'
 
 const tabs = [
   { to: '/', label: '홈', icon: 'home' as const, end: true },
@@ -92,6 +93,28 @@ function TypingWatcher() {
 export default function App() {
   const { profile, loading } = useAuth()
   const [recovery, setRecovery] = useState(() => api.hasRecoveryLink?.() ?? false)
+  const [linkMsg, setLinkMsg] = useState('')
+
+  // 기존 회원이 "이메일로 가입한 적 있어요"를 고른 뒤 이메일로 로그인하면 → 바로 카카오 연결
+  // 카카오 연결에서 돌아오면 → 안내 한 번
+  useEffect(() => {
+    if (!profile) return
+    if (localStorage.getItem(LINK_AFTER_LOGIN)) {
+      localStorage.removeItem(LINK_AFTER_LOGIN)
+      api.linkKakao().catch((e: Error) => setLinkMsg(e.message))
+      return
+    }
+    if (sessionStorage.getItem('ocs-linking')) {
+      sessionStorage.removeItem('ocs-linking')
+      api.loginMethods().then((m) => setLinkMsg(m.kakao ? '카카오 계정이 연결됐어요. 다음부터는 "카카오로 시작하기"로 로그인하세요.' : '카카오 연결을 마치지 못했어요. 내 정보에서 다시 연결해 주세요.')).catch(() => {})
+    }
+  }, [profile?.id])
+
+  useEffect(() => {
+    if (!linkMsg) return
+    const t = setTimeout(() => setLinkMsg(''), 8000)
+    return () => clearTimeout(t)
+  }, [linkMsg])
 
   if (recovery) return <RecoveryConfirm onDone={() => setRecovery(false)} />
   if (loading) return <Loading />
@@ -100,6 +123,14 @@ export default function App() {
       <>
         <DemoBanner />
         <Login />
+      </>
+    )
+  // 카카오로 처음 온 사람 (기수·연락처가 아직 없음): 기존 회원인지 먼저 확인
+  if (profile.status === 'pending' && (!profile.cohort || !profile.phone))
+    return (
+      <>
+        <DemoBanner />
+        <KakaoStart />
       </>
     )
   if (!profile.privacy_agreed_at)
@@ -121,6 +152,11 @@ export default function App() {
   return (
     <div className="min-h-full">
       <DemoBanner />
+      {linkMsg && (
+        <button onClick={() => setLinkMsg('')} className="fixed inset-x-4 top-4 z-50 mx-auto max-w-md rounded-2xl bg-navy-900 px-4 py-3 text-left text-sm font-semibold break-keep text-white shadow-xl">
+          {linkMsg} <span className="ml-1 text-xs font-normal text-white/60">닫기</span>
+        </button>
+      )}
       <ScrollToTop />
       <TypingWatcher />
       <TempPasswordRedirect />

@@ -3,7 +3,7 @@ import { ChangePasswordCard } from './Password'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Avatar, Badge, Button, Card, dropLoadCache, ErrorText, Field, Icon, Input, Page, Select, Textarea, Toggle } from '../components/ui'
 import { hasBasicInfo } from '../lib/basicInfo'
-import { api } from '../lib/api'
+import { api, kakaoEnabled } from '../lib/api'
 import { formatPhone, isValidPhone, PHONE_ERROR } from '../lib/phone'
 import { useAuth, useMe } from '../lib/auth'
 import { resetDemo } from '../lib/demoApi'
@@ -248,6 +248,8 @@ export default function Me() {
 
       {api.mode === 'supabase' && !pwOnTop && <ChangePasswordCard />}
 
+      {kakaoEnabled && <KakaoLinkCard />}
+
       <Card className="divide-y divide-slate-100 p-0">
         <button onClick={() => api.signOut()} className="flex w-full items-center gap-3 px-4 py-3.5 text-left text-slate-700">
           <Icon name="logout" /> 로그아웃
@@ -275,5 +277,62 @@ function MenuLink({ to, icon, label, highlight }: { to: string; icon: 'shield' |
       <span className="flex-1">{label}</span>
       <span className="text-slate-300"><Icon name="chevron" size={18} /></span>
     </Link>
+  )
+}
+
+// 간편 로그인: 이메일 계정에 카카오 계정을 연결하면 다음부터 카카오로 바로 로그인
+function KakaoLinkCard() {
+  const [m, setM] = useState<{ kakao: boolean; email: boolean } | null>(null)
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    api.loginMethods().then(setM).catch(() => setM({ kakao: false, email: true }))
+  }, [])
+  if (!m) return null
+  async function run(f: () => Promise<void>) {
+    setErr('')
+    setBusy(true)
+    try {
+      await f()
+      setM(await api.loginMethods())
+    } catch (e) {
+      setErr((e as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <Card className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-bold text-navy-900">간편 로그인</h2>
+        {m.kakao && <Badge tone="green">카카오 연결됨</Badge>}
+      </div>
+      {m.kakao ? (
+        <>
+          <p className="text-sm text-slate-600">"카카오로 시작하기"로 바로 로그인할 수 있어요.{m.email && ' 이메일·비밀번호 로그인도 그대로 쓸 수 있어요.'}</p>
+          {m.email && (
+            <button
+              disabled={busy}
+              onClick={() => confirm('카카오 연결을 해제할까요? 이후엔 이메일·비밀번호로만 로그인돼요.') && run(() => api.unlinkKakao())}
+              className="text-sm text-slate-500 underline"
+            >
+              연결 해제
+            </button>
+          )}
+        </>
+      ) : (
+        <>
+          <p className="text-sm text-slate-600">카카오 계정을 연결하면 다음부터 비밀번호 없이 "카카오로 시작하기"로 로그인할 수 있어요.</p>
+          <button
+            disabled={busy}
+            onClick={() => run(() => api.linkKakao())}
+            className="w-full rounded-xl bg-[#FEE500] py-3 text-base font-semibold text-[#191919] disabled:opacity-60"
+          >
+            카카오 계정 연결
+          </button>
+        </>
+      )}
+      <ErrorText>{err}</ErrorText>
+    </Card>
   )
 }
