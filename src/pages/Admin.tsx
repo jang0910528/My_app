@@ -6,7 +6,7 @@ import { useMe } from '../lib/auth'
 import { useViewStats, viewText } from '../lib/views'
 import { downloadCsv } from '../lib/csv'
 import { formatDate, formatSeen, seenTime, won } from '../lib/format'
-import { chatTitle, EXEC_TITLES, ROLE_LABEL, type Business, type ChatInput, type ChatKind, type ChatRoom, type Dues, type DuesMember, type Profile } from '../lib/types'
+import { chatTitle, isPendingSignup, isUnfinishedSignup, EXEC_TITLES, ROLE_LABEL, type Business, type ChatInput, type ChatKind, type ChatRoom, type Dues, type DuesMember, type Profile } from '../lib/types'
 import { Logo, STATUS_LABEL } from './Business'
 import { BroadcastForm } from './Notifications'
 import { Link } from 'react-router-dom'
@@ -34,7 +34,8 @@ export default function Admin() {
   const tabs = operator ? TABS.filter((t) => t.value === 'approve' || t.value === 'business' || t.value === 'dues') : TABS
   const [tab, setTab] = useState<Tab>('approve')
   const { data: profiles, error, reload } = useLoad(() => api.listAllProfiles())
-  const pending = (profiles ?? []).filter((p) => p.status === 'pending')
+  const pending = (profiles ?? []).filter(isPendingSignup)
+  const unfinished = (profiles ?? []).filter(isUnfinishedSignup).length
 
   return (
     <Page title={operator ? '승인·회비 관리' : '관리자'} back>
@@ -53,7 +54,7 @@ export default function Admin() {
       </div>
       <ErrorText>{error}</ErrorText>
       {!profiles && !error && <Loading />}
-      {profiles && tab === 'approve' && <Approve pending={pending} onChange={reload} />}
+      {profiles && tab === 'approve' && <Approve pending={pending} unfinished={unfinished} onChange={reload} />}
       {profiles && tab === 'members' && <Members profiles={profiles} onChange={reload} />}
       {tab === 'dues' && <DuesTab />}
       {profiles && tab === 'chats' && <ChatsAdmin profiles={profiles} />}
@@ -67,8 +68,11 @@ export default function Admin() {
   )
 }
 
-export function Approve({ pending, onChange }: { pending: Profile[]; onChange: () => void }) {
-  if (pending.length === 0) return <Empty>대기 중인 가입 신청이 없습니다.</Empty>
+export function Approve({ pending, unfinished = 0, onChange }: { pending: Profile[]; unfinished?: number; onChange: () => void }) {
+  const note = unfinished > 0 && (
+    <p className="px-1 text-xs text-slate-400">카카오로 들어온 뒤 기수·연락처를 아직 입력하지 않은 분이 {unfinished}명 있어요. 입력을 마치면 여기에 나타나요.</p>
+  )
+  if (pending.length === 0) return <><Empty>대기 중인 가입 신청이 없습니다.</Empty>{note}</>
   return (
     <>
       <p className="px-1 text-xs text-slate-500">기수·이름·연락처로 동문 여부를 확인한 뒤 승인해 주세요.</p>
@@ -88,6 +92,7 @@ export function Approve({ pending, onChange }: { pending: Profile[]; onChange: (
           </div>
         </Card>
       ))}
+      {note}
     </>
   )
 }

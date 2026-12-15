@@ -423,3 +423,8 @@ export interface Api {
   setMemberRole(id: string, role: Role): Promise<void>
   updateMember(id: string, patch: ProfileUpdate): Promise<void>
 }
+
+/** 카카오로 들어왔지만 기수·연락처를 아직 입력하지 않은 임시 가입 */
+export const isUnfinishedSignup = (p: { status: string; cohort: number | null; phone: string }) => p.status === 'pending' && (!p.cohort || !p.phone)
+/** 관리자가 심사할 가입 신청 (정보 입력을 마친 대기자) */
+export const isPendingSignup = (p: { status: string; cohort: number | null; phone: string }) => p.status === 'pending' && !!p.cohort && !!p.phone

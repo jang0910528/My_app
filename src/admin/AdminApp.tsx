@@ -1,3 +1,4 @@
+import { isPendingSignup, isUnfinishedSignup } from '../lib/types'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { NavLink, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom'
 import { Button, Card, ErrorText, Field, Icon, Input, Loading, useLoad } from '../components/ui'
@@ -39,7 +40,8 @@ function Shell() {
   const loc = useLocation()
   const nav = useNavigate()
   const { data: profiles, reload } = useLoad(() => api.listAllProfiles(), [loc.pathname])
-  const pending = (profiles ?? []).filter((p) => p.status === 'pending')
+  const pending = (profiles ?? []).filter(isPendingSignup)
+  const unfinished = (profiles ?? []).filter(isUnfinishedSignup).length
   const current = MENU.find((m) => (m.to === '/' ? loc.pathname === '/' : loc.pathname.startsWith(m.to)))
 
   return (
@@ -110,7 +112,7 @@ function Shell() {
           ) : (
             <Routes>
               <Route path="/" element={<Dashboard profiles={profiles} />} />
-              <Route path="/approve" element={<Narrow><Approve pending={pending} onChange={reload} /></Narrow>} />
+              <Route path="/approve" element={<Narrow><Approve pending={pending} unfinished={unfinished} onChange={reload} /></Narrow>} />
               <Route path="/members" element={<MembersAdmin profiles={profiles} onChange={reload} />} />
  <Route path="/execs" element={<Narrow><ExecsAdmin profiles={profiles} onChange={reload} /></Narrow>} />
               <Route path="/business" element={<Narrow><BusinessApprove linkBase="../#/business/" /></Narrow>} />

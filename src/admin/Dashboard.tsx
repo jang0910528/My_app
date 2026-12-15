@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { Card, useLoad } from '../components/ui'
 import { api } from '../lib/api'
 import { dday, formatDate, formatDateTime, won } from '../lib/format'
-import type { Profile } from '../lib/types'
+import { isPendingSignup, type Profile } from '../lib/types'
 import { upcomingDated } from '../lib/events'
 
 export default function Dashboard({ profiles }: { profiles: Profile[] }) {
@@ -18,7 +18,7 @@ export default function Dashboard({ profiles }: { profiles: Profile[] }) {
   })
 
   const approved = profiles.filter((p) => p.status === 'approved')
-  const pending = profiles.filter((p) => p.status === 'pending')
+  const pending = profiles.filter(isPendingSignup)
   const weekAgo = Date.now() - 7 * 864e5
   const newThisWeek = approved.filter((p) => new Date(p.created_at).getTime() > weekAgo).length
   const paidIds = new Set((data?.dues ?? []).filter((d) => d.paid_at).map((d) => d.member_id))
