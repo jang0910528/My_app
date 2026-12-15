@@ -60,7 +60,7 @@ export default function Board() {
         items={tabs.map((c) => ({ value: c, label: CATEGORY_LABEL[c] }))}
       />
       {tab === 'family' && <FamilySupportBanner />}
-      {tab === 'alumni' && <p className="px-1 text-xs leading-relaxed break-keep text-slate-500">진급·취임·개업·수상 등 동문 소식을 직접 올리고 함께 축하해요.</p>}
+      {tab === 'alumni' && <AlumniBanner />}
       {tab === 'job' && (
         <div className="relative">
           <span className="absolute top-1/2 left-3 -translate-y-1/2 text-slate-400"><Icon name="search" size={18} /></span>
@@ -78,7 +78,15 @@ export default function Board() {
       )}
       <ErrorText>{error}</ErrorText>
       {!data && !error && <Loading />}
-      {data && list.length === 0 && <Empty>{data.length ? '조건에 맞는 글이 없습니다.' : '아직 글이 없습니다.'}</Empty>}
+      {data && list.length === 0 && (tab === 'alumni' && !data.length ? (
+        <div className="flex flex-col items-center py-12 text-center">
+          <span className="text-slate-400"><Icon name="chat" size={36} /></span>
+          <p className="mt-3 font-bold text-slate-700">아직 등록된 동문 소식이 없습니다.</p>
+          <p className="mt-1 text-sm text-slate-500">첫 번째 소식을 등록해 보세요!</p>
+        </div>
+      ) : (
+        <Empty>{data.length ? '조건에 맞는 글이 없습니다.' : '아직 글이 없습니다.'}</Empty>
+      ))}
       {data && list.length > 0 && (
         <Card className="divide-y divide-slate-100 p-0">
           {list.map((p) => {
@@ -133,6 +141,25 @@ function FamilySupportBanner() {
       <div className="mt-3 flex items-center justify-between gap-2 border-t border-sea-100 pt-3">
         <p className="text-xs text-slate-600">경조사 소식은 <b>회비 납부와 관계없이 누구나</b> 올릴 수 있어요.</p>
         <Link to="/dues" className="shrink-0 rounded-full bg-white px-3 py-1 text-xs font-semibold text-sea-700 ring-1 ring-sea-100">회비 납부</Link>
+      </div>
+    </div>
+  )
+}
+
+/** 동문동정 탭 상단 안내 */
+function AlumniBanner() {
+  return (
+    <div className="flex items-center gap-3 rounded-2xl bg-sea-50 px-3.5 py-3.5 ring-1 ring-sea-100">
+      <svg viewBox="4 8 42 32" className="h-10 w-12 shrink-0" aria-hidden>
+        <path d="M8 19h7l16-9v28l-16-9H8a3 3 0 0 1-3-3v-4a3 3 0 0 1 3-3z" fill="#1d4ed8" />
+        <path d="M15 29l3 9a2 2 0 0 0 2 1.4h2.5L19 29z" fill="#1e3a8a" />
+        <rect x="31" y="10" width="3.5" height="28" rx="1.75" fill="#1e40af" />
+        <path d="M39 17l4-3M40 24h5M39 31l4 3" stroke="#3b82f6" strokeWidth="2.4" strokeLinecap="round" />
+      </svg>
+      <div className="h-12 w-px shrink-0 bg-sea-600/20" />
+      <div className="min-w-0">
+        <p className="text-[15px] font-bold tracking-tight text-navy-900">동문 여러분의 소식을 들려주세요!</p>
+        <p className="mt-1 text-[12.5px] leading-snug tracking-tight text-slate-600">해군 OCS 동문이라면 누구나 작성할 수 있습니다.<br />본인 또는 동문의 기쁜 소식을 함께 나눠주세요.</p>
       </div>
     </div>
   )
