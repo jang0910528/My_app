@@ -102,7 +102,12 @@ export default function App() {
   // 카카오가 연결된 회원으로 한 번 들어오면, 이 기기에서는 다음부터 카카오 안내 팝업을 건너뜀
   useEffect(() => {
     if (!profile || localStorage.getItem(KAKAO_OK)) return
-    api.loginMethods().then((m) => m.kakao && localStorage.setItem(KAKAO_OK, '1')).catch(() => {})
+    const ck = `ocs-kakao-checked-${profile.id}`
+    if (localStorage.getItem(ck)) return // 이미 확인한 회원은 매번 서버에 묻지 않음
+    api.loginMethods().then((m) => {
+      localStorage.setItem(ck, '1')
+      if (m.kakao) localStorage.setItem(KAKAO_OK, '1')
+    }).catch(() => {})
   }, [profile?.id])
 
   useEffect(() => {
@@ -114,7 +119,7 @@ export default function App() {
     }
     if (sessionStorage.getItem('ocs-linking')) {
       sessionStorage.removeItem('ocs-linking')
-      api.loginMethods().then((m) => setLinkMsg(m.kakao ? '카카오 계정이 연결됐어요. 다음부터는 "카카오로 시작하기"로 로그인하세요.' : '카카오 연결을 마치지 못했어요. 내 정보에서 다시 연결해 주세요.')).catch(() => {})
+      api.loginMethods().then((m) => (m.kakao && localStorage.setItem(KAKAO_OK, '1'), m)).then((m) => setLinkMsg(m.kakao ? '카카오 계정이 연결됐어요. 다음부터는 "카카오로 시작하기"로 로그인하세요.' : '카카오 연결을 마치지 못했어요. 내 정보에서 다시 연결해 주세요.')).catch(() => {})
     }
   }, [profile?.id])
 

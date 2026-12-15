@@ -152,6 +152,27 @@ export function Tabs<T extends string>({ value, onChange, items }: { value: T; o
 
 /** 비동기 데이터를 불러오는 간단한 훅. reload() 로 다시 불러올 수 있습니다. */
 const loadCache = new Map<string, unknown>()
+// 홈 화면 목록은 휴대폰에 저장해 두고, 앱을 열면 바로 보여 준 뒤 뒤에서 새로 받음
+const PERSIST: Record<string, string> = { home: 'ocs-cache-home' }
+try {
+  if (localStorage.getItem('ocs-profile-cache'))
+    for (const [k, sk] of Object.entries(PERSIST)) {
+      const s = localStorage.getItem(sk)
+      if (s) loadCache.set(k, JSON.parse(s))
+    }
+} catch {
+  /* 저장 불가 환경 */
+}
+function persist(key: string, v: unknown) {
+  const sk = PERSIST[key]
+  if (!sk) return
+  try {
+    if (v == null) localStorage.removeItem(sk)
+    else localStorage.setItem(sk, JSON.stringify(v))
+  } catch {
+    /* 저장 공간 부족 등: 저장 없이 계속 */
+  }
+}
 /** 이미 받아 둔 데이터를 다른 화면용으로 미리 넣어 둠 (그 탭을 처음 열 때도 바로 보이게) */
 export function primeLoadCache(key: string, value: unknown) {
   if (!loadCache.has(key)) loadCache.set(key, value)
@@ -164,11 +185,13 @@ export function prefetchLoadCache(key: string, fn: () => Promise<unknown>) {
 /** 기억해 둔 목록 하나를 지움 (다음에 열 때 새로 받음) */
 export function dropLoadCache(key: string) {
   loadCache.delete(key)
+  persist(key, null)
 }
 /** 로그아웃 때 기억해 둔 목록을 지움 */
 export function clearLoadCache() {
   loadCache.clear()
   localStorage.removeItem('ocs-home-letter')
+  for (const sk of Object.values(PERSIST)) localStorage.removeItem(sk)
 }
 
 /** 불러오기. cacheKey 를 주면 마지막 결과를 기억해 두었다가 다시 열 때 바로 보여 주고 뒤에서 새로 불러옴 */
@@ -177,7 +200,10 @@ export function useLoad<T>(fn: () => Promise<T>, deps: unknown[] = [], cacheKey?
   const setData = (d: T | null | ((prev: T | null) => T | null)) =>
     setDataState((prev) => {
       const v = typeof d === 'function' ? (d as (p: T | null) => T | null)(prev) : d
-      if (cacheKey) loadCache.set(cacheKey, v)
+      if (cacheKey) {
+        loadCache.set(cacheKey, v)
+        persist(cacheKey, v)
+      }
       return v
     })
   const [error, setError] = useState('')

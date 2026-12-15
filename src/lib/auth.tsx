@@ -51,11 +51,32 @@ function touchSeen() {
   api.touchLastSeen?.().catch(() => {})
 }
 
+// 내 정보를 휴대폰에 저장해 두고, 앱을 열면 서버 응답을 기다리지 않고 바로 화면을 보여 줌 (뒤에서 새로 받아 갱신)
+const PROFILE_CACHE = 'ocs-profile-cache'
+function readCachedProfile(): Profile | null {
+  try {
+    const last = readActive()
+    if (!last || Date.now() - last > SESSION_HOURS * 3600e3) return null
+    const s = localStorage.getItem(PROFILE_CACHE)
+    return s ? (JSON.parse(s) as Profile) : null
+  } catch {
+    return null
+  }
+}
+function writeCachedProfile(p: Profile | null) {
+  try {
+    if (p) localStorage.setItem(PROFILE_CACHE, JSON.stringify(p))
+    else localStorage.removeItem(PROFILE_CACHE)
+  } catch {
+    /* 저장 불가 환경 */
+  }
+}
+
 const Ctx = createContext<AuthState>({ profile: null, loading: true, refresh: async () => {} })
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [profile, setProfile] = useState<Profile | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [profile, setProfile] = useState<Profile | null>(() => (api.mode === 'supabase' ? readCachedProfile() : null))
+  const [loading, setLoading] = useState(() => !(api.mode === 'supabase' && readCachedProfile()))
   const [mustSetPassword, setMustSetPassword] = useState(false)
 
   const refresh = useCallback(async () => {
@@ -68,6 +89,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // 로그인 상태가 남아 있어도 마지막 사용 후 SESSION_HOURS 가 지났으면 자동 로그아웃
       if (p && last && Date.now() - last > SESSION_HOURS * 3600e3) {
         clearActive()
+        writeCachedProfile(null)
         await api.signOut()
         setProfile(null)
         return
@@ -81,9 +103,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         clearActive()
         clearLoadCache()
       }
+      writeCachedProfile(p)
       setProfile(p ? { ...p } : null)
-    } catch {
-      setProfile(null)
+    } catch (e) {
+      // 인터넷이 잠깐 끊긴 경우엔 저장해 둔 정보로 계속 보여 줌. 그 밖의 오류(로그인 만료 등)는 로그아웃 상태로
+      const offline = !navigator.onLine || /fetch|network|load failed/i.test((e as Error)?.message ?? '')
+      if (!offline) {
+        writeCachedProfile(null)
+        setProfile(null)
+      }
     } finally {
       setLoading(false)
     }

@@ -24,6 +24,8 @@ export default defineConfig({
       // 관리자 사이트 주소는 회원 앱으로 바꿔치기하지 않습니다.
       workbox: {
         navigateFallbackDenylist: [/\/admin/],
+        // PDF 보기(소식지)용 큰 파일은 처음 볼 때만 받음 → 새 버전 올릴 때 받는 양이 줄어 앱이 빨리 열림
+        globIgnores: ['**/pdf-*.js'],
         importScripts: ['push-sw.js'],
         // 업체 사진·프로필 사진 등 공개 이미지는 한 번 받으면 휴대폰에 저장해 두고 바로 보여 줌
         runtimeCaching: [
@@ -32,6 +34,11 @@ export default defineConfig({
             urlPattern: /\.woff2$/,
             handler: 'CacheFirst',
             options: { cacheName: 'ocs-fonts', expiration: { maxEntries: 120, maxAgeSeconds: 60 * 60 * 24 * 365 }, cacheableResponse: { statuses: [0, 200] } },
+          },
+          {
+            urlPattern: /\/assets\/pdf-[\w-]+\.js$/,
+            handler: 'CacheFirst',
+            options: { cacheName: 'ocs-pdf', expiration: { maxEntries: 4 } },
           },
           {
             urlPattern: /\/storage\/v1\/object\/public\//,

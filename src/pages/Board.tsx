@@ -85,7 +85,15 @@ export default function Board() {
           <p className="mt-3 font-bold text-slate-700">아직 등록된 동문 소식이 없습니다.</p>
           <p className="mt-1 text-sm text-slate-500">첫 번째 소식을 등록해 보세요!</p>
         </div>
-      ) : tab === 'job' && !data.length ? (
+      ) : tab === 'family' && !data.length ? (
+        <div className="flex flex-col items-center py-12 text-center">
+          <svg viewBox="0 0 24 24" className="h-9 w-9 text-slate-400" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinejoin="round" aria-hidden>
+            <path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.4 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10z" />
+          </svg>
+          <p className="mt-3 font-bold text-slate-700">아직 등록된 경조사 소식이 없습니다.</p>
+          <p className="mt-1 text-sm text-slate-500">동문의 기쁨과 슬픔을 함께 나눠주세요.</p>
+        </div>
+) : tab === 'job' && !data.length ? (
         <div className="flex flex-col items-center py-12 text-center">
           <span className="text-slate-400"><Briefcase size={36} /></span>
           <p className="mt-3 font-bold text-slate-700">아직 등록된 구인·구직 글이 없습니다.</p>
@@ -128,28 +136,40 @@ export default function Board() {
 /** 경조사 탭 상단: 경조사 지원 안내 */
 function FamilySupportBanner() {
   return (
-    <div className="rounded-2xl bg-sea-50 p-4 ring-1 ring-sea-100">
-      <p className="flex items-center gap-1.5 font-bold text-navy-900">
-        <span className="text-sea-600"><Icon name="gift" size={18} /></span>
-        경조사 지원 안내
-      </p>
-      <p className="mt-1.5 text-sm leading-relaxed text-slate-700">
-        <b>회비 납부 동문</b> 본인·직계가족 경조사 시 <b>축하화환·근조화환·근조기</b>를 지원해요.
-      </p>
-      <p className="mt-1 text-xs text-slate-500">※ 회비 미납 동문은 지원 대상에서 제외돼요.</p>
-      <a href="tel:01045318219" className="mt-3 flex items-center gap-2 rounded-xl bg-white px-3 py-2.5 ring-1 ring-sea-100">
-        <span className="text-sea-600"><Icon name="phone" size={18} /></span>
-        <span className="flex-1 text-sm">
-          <span className="block text-xs text-slate-500">화환·근조기 신청</span>
-          <b className="text-navy-900">양재준 국장</b> <span className="text-slate-700">010-4531-8219</span>
-        </span>
-        <span className="text-xs font-semibold text-sea-700">전화하기</span>
-      </a>
-      <div className="mt-3 flex items-center justify-between gap-2 border-t border-sea-100 pt-3">
-        <p className="text-xs text-slate-600">경조사 소식은 <b>회비 납부와 관계없이 누구나</b> 올릴 수 있어요.</p>
-        <Link to="/dues" className="shrink-0 rounded-full bg-white px-3 py-1 text-xs font-semibold text-sea-700 ring-1 ring-sea-100">회비 납부</Link>
+    <>
+      <div className="rounded-2xl bg-sea-50 p-3.5 ring-1 ring-sea-100">
+        <div className="flex items-start gap-3">
+          <svg viewBox="0 0 40 40" className="mt-0.5 h-11 w-11 shrink-0 text-sea-600" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path d="M20 17.5c-1.6-3-6.5-2.6-6.5 1 0 2.6 3.4 4.8 6.5 7.2 3.1-2.4 6.5-4.6 6.5-7.2 0-3.6-4.9-4-6.5-1z" />
+            <path d="M4 22l4.5-6.5c.8-1.2 2.5-1.4 3.5-.4l.6.6M4 22l7 9h8M4 22v-6" />
+            <path d="M36 22l-4.5-6.5c-.8-1.2-2.5-1.4-3.5-.4l-.6.6M36 22l-7 9h-8M36 22v-6" />
+          </svg>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[17px] font-bold tracking-tight text-navy-900">경조사 지원 안내</p>
+              <Link to="/dues" className="shrink-0 rounded-full border border-sea-600 bg-white px-3 py-1 text-xs font-bold text-sea-700">회비 납부</Link>
+            </div>
+            <p className="mt-1 text-[13px] leading-snug tracking-tight text-slate-700">회비 납부 동문 본인 및 직계가족에 한해<br />축하화환·근조화환·근조기를 지원합니다.</p>
+          </div>
+        </div>
+        <a href="tel:01045318219" className="mt-3 flex items-center gap-2.5 rounded-xl bg-white px-3 py-3">
+          <span className="text-sea-600"><Icon name="phone" size={22} /></span>
+          <span className="h-8 w-px bg-slate-200" />
+          <span className="min-w-0 flex-1">
+            <span className="block text-xs text-slate-500">화환·근조기 신청</span>
+            <span className="flex flex-wrap gap-x-1.5 text-[15px] font-bold tracking-tight text-navy-900"><span className="whitespace-nowrap">양재준 국장</span><span className="whitespace-nowrap">010-4531-8219</span></span>
+          </span>
+          <span className="shrink-0 rounded-full bg-sea-600 px-3 py-1.5 text-xs font-bold text-white">전화하기</span>
+        </a>
       </div>
-    </div>
+      <p className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-[12.5px] tracking-tight text-slate-700">
+        <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 text-sea-600" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden>
+          <circle cx="12" cy="12" r="9" />
+          <path d="M12 11v5M12 7.5v.01" />
+        </svg>
+        경조사 소식은 회비 납부와 관계없이 누구나 등록할 수 있습니다.
+      </p>
+    </>
   )
 }
 
