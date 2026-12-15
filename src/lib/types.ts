@@ -314,6 +314,8 @@ export interface Api {
   signInWithKakao(): Promise<void>
   /** 내 로그인 수단 (카카오 연결 여부, 이메일·비밀번호 여부) */
   loginMethods(): Promise<{ kakao: boolean; email: boolean }>
+  /** 카카오 연결 회원: 카카오 프로필 사진 (대상이 아니면 null, 카카오 미연결이면 undefined) */
+  kakaoAvatar(): Promise<Blob | null | undefined>
   /** 로그인한 상태에서 카카오 계정 연결 (카카오 화면으로 이동했다가 돌아옴) */
   linkKakao(): Promise<void>
   unlinkKakao(): Promise<void>

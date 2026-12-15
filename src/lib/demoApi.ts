@@ -431,6 +431,9 @@ export function createDemoApi(): Api {
       commit()
       notify()
     },
+    async kakaoAvatar() {
+      return undefined
+    },
     async loginMethods() {
       const m = requireMe()
       return delay({ kakao: kakaoOf.has(m.id), email: !m.id.startsWith('kakao-') })

@@ -121,6 +121,12 @@ export function createSupabaseApi(url: string, key: string): Api {
     async signInWithKakao() {
       check(await sb.auth.signInWithOAuth({ provider: 'kakao', options: { redirectTo: REDIRECT } }))
     },
+    async kakaoAvatar() {
+      const user = await sessionUser()
+      if (!user?.identities?.some((i) => i.provider === 'kakao')) return undefined
+      const r = await sb.functions.invoke('kakao-avatar', { body: {} })
+      return r.data instanceof Blob && r.data.size > 0 ? r.data : null
+    },
     async loginMethods() {
       const { data } = await sb.auth.getUserIdentities()
       const ps = (data?.identities ?? []).map((i) => i.provider)

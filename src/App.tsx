@@ -28,6 +28,7 @@ import Gallery from './pages/Gallery'
 import PostNew from './pages/PostNew'
 import KakaoStart, { LINK_AFTER_LOGIN } from './pages/KakaoStart'
 import { KAKAO_OK, useKakaoGo } from './components/KakaoGuide'
+import { resizeImage } from './lib/image'
 
 const tabs = [
   { to: '/', label: '홈', icon: 'home' as const, end: true },
@@ -92,7 +93,7 @@ function TypingWatcher() {
 }
 
 export default function App() {
-  const { profile, loading } = useAuth()
+  const { profile, loading, refresh } = useAuth()
   const [recovery, setRecovery] = useState(() => api.hasRecoveryLink?.() ?? false)
   const [linkMsg, setLinkMsg] = useState('')
   const kakao = useKakaoGo()
@@ -109,6 +110,21 @@ export default function App() {
       if (m.kakao) localStorage.setItem(KAKAO_OK, '1')
     }).catch(() => {})
   }, [profile?.id])
+
+  // 카카오 연결 회원: [선택] 동의를 했고 사진이 없으면 카카오 프로필 사진을 가져와 프로필 사진으로 (한 번만 시도)
+  useEffect(() => {
+    if (!profile || profile.avatar || !profile.privacy_optional || api.mode !== 'supabase') return
+    const key = `ocs-kakao-avatar-${profile.id}`
+    if (localStorage.getItem(key)) return
+    api.kakaoAvatar().then(async (blob) => {
+      if (blob === undefined) return // 카카오 미연결: 나중에 연결하면 그때 시도
+      localStorage.setItem(key, '1')
+      if (!blob) return
+      const avatar = await resizeImage(new File([blob], 'kakao.jpg', { type: 'image/jpeg' }))
+      await api.updateMyProfile({ avatar })
+      await refresh()
+    }).catch(() => {})
+  }, [profile?.id, profile?.avatar, profile?.privacy_optional])
 
   useEffect(() => {
     if (!profile) return
