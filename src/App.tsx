@@ -28,7 +28,7 @@ import Gallery from './pages/Gallery'
 import PostNew from './pages/PostNew'
 import KakaoStart, { LINK_AFTER_LOGIN } from './pages/KakaoStart'
 import { KAKAO_OK, useKakaoGo } from './components/KakaoGuide'
-import { resizeImage } from './lib/image'
+import { isPlainImage, resizeImage } from './lib/image'
 
 const tabs = [
   { to: '/', label: '홈', icon: 'home' as const, end: true },
@@ -119,7 +119,7 @@ export default function App() {
     api.kakaoAvatar().then(async (blob) => {
       if (blob === undefined) return // 카카오 미연결: 나중에 연결하면 그때 시도
       localStorage.setItem(key, '1')
-      if (!blob) return
+      if (!blob || (await isPlainImage(blob))) return // 사진이 없거나(기본 그림) 못 가져오면 OCS 로고 그대로
       const avatar = await resizeImage(new File([blob], 'kakao.jpg', { type: 'image/jpeg' }))
       await api.updateMyProfile({ avatar })
       await refresh()

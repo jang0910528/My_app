@@ -62,3 +62,27 @@ export function shrinkImage(file: File, maxSide = 1280, quality = 0.82): Promise
     img.src = url
   })
 }
+
+/** 색이 몇 가지뿐인 단순한 그림인지 (카카오 기본 프로필 그림 같은 것) — 실제 사진은 색이 아주 많음 */
+export function isPlainImage(blob: Blob): Promise<boolean> {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(blob)
+    const img = new Image()
+    img.onload = () => {
+      const c = document.createElement('canvas')
+      c.width = c.height = 32
+      const ctx = c.getContext('2d')!
+      ctx.drawImage(img, 0, 0, 32, 32)
+      const d = ctx.getImageData(0, 0, 32, 32).data
+      const colors = new Set<number>()
+      for (let i = 0; i < d.length; i += 4) colors.add(((d[i] >> 4) << 8) | ((d[i + 1] >> 4) << 4) | (d[i + 2] >> 4))
+      URL.revokeObjectURL(url)
+      resolve(colors.size < 24)
+    }
+    img.onerror = () => {
+      URL.revokeObjectURL(url)
+      resolve(true) // 열 수 없는 그림은 쓰지 않음
+    }
+    img.src = url
+  })
+}
