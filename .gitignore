@@ -161,3 +161,4 @@ dist
 dev-dist
 .env
 .env.local
+kakao-app-icon.png
