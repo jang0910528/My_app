@@ -11,7 +11,7 @@ export const LINK_AFTER_LOGIN = 'ocs-link-kakao'
 export default function KakaoStart() {
   const { profile, refresh } = useAuth()
   const [step, setStep] = useState<'choose' | 'existing' | 'new'>('choose')
-  const [name, setName] = useState(profile?.name ?? '')
+  const [name, setName] = useState('') // 카카오 닉네임은 쓰지 않고 실명을 직접 입력
   const [cohort, setCohort] = useState('')
   const [phone, setPhone] = useState('')
   const [hint, setHint] = useState<string | null>(null)
@@ -98,7 +98,7 @@ export default function KakaoStart() {
               <h2 className="text-lg font-bold">가입 정보 입력</h2>
               <div className="grid grid-cols-3 gap-2">
                 <div className="col-span-2">
-                  <Field label="이름"><Input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" /></Field>
+                  <Field label="이름"><Input value={name} onChange={(e) => setName(e.target.value)} autoComplete="name" placeholder="실명" /></Field>
                 </div>
                 <Field label="기수"><Input value={cohort} inputMode="numeric" onChange={(e) => setCohort(e.target.value.replace(/\D/g, ''))} placeholder="예) 112" /></Field>
               </div>
