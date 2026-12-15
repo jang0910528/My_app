@@ -105,7 +105,20 @@ export function Badge({ children, tone = 'navy' }: { children: ReactNode; tone?:
 }
 
 export function Avatar({ name, src, size = 44 }: { name: string; src?: string; size?: number }) {
-  if (src) return <img src={src} alt={name} decoding="async" className="shrink-0 rounded-full bg-slate-100 object-cover ring-1 ring-black/5" style={{ width: size, height: size }} />
+  const [failed, setFailed] = useState<string | null>(null)
+  if (src && failed !== src)
+    return (
+      <img
+        src={src}
+        alt={name}
+        decoding="async"
+        // CORS로 받아야 서비스워커가 온전히 받은 사진(200)만 저장해요. 중간에 끊긴 사진이 남지 않게.
+        crossOrigin={/^https?:/.test(src) ? 'anonymous' : undefined}
+        onError={() => setFailed(src)}
+        className="shrink-0 rounded-full bg-slate-100 object-cover ring-1 ring-black/5"
+        style={{ width: size, height: size }}
+      />
+    )
   // 사진을 올리기 전 기본 사진: 해군OCS 로고
   return (
     <img

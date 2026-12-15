@@ -9,6 +9,8 @@ import './index.css'
 
 // 다른 페이지 안(미리보기 등)에서는 오프라인 기능을 켜지 않습니다.
 if (window.self === window.top) {
+  // 예전 사진 캐시에는 중간에 끊긴 사진이 남아 있을 수 있어 지웁니다.
+  if ('caches' in window) caches.delete('ocs-images').catch(() => {})
   try {
     registerSW({
       immediate: true,

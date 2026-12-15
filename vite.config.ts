@@ -48,9 +48,9 @@ export default defineConfig({
             urlPattern: /\/storage\/v1\/object\/public\//,
             handler: 'CacheFirst',
             options: {
-              cacheName: 'ocs-images',
+              cacheName: 'ocs-images-v2',
               expiration: { maxEntries: 400, maxAgeSeconds: 60 * 60 * 24 * 30 },
-              cacheableResponse: { statuses: [0, 200] },
+              cacheableResponse: { statuses: [200] },
             },
           },
         ],
