@@ -77,6 +77,13 @@ export function createSupabaseApi(url: string, key: string): Api {
   // 방금 비밀번호를 바꿨으면 저장된 세션 정보가 늦게 바뀌어도 '바꿔야 함' 안내를 바로 끔
   let pwChangedNow = false
 
+  /** 내 프로필 사진 폴더에서 keep 말고 나머지 파일을 지움 */
+  async function removeAvatarFiles(id: string, keep: string) {
+    const { data } = await sb.storage.from('avatars').list(id, { limit: 100 })
+    const paths = (data ?? []).map((f) => `${id}/${f.name}`).filter((x) => x !== keep)
+    if (paths.length) await sb.storage.from('avatars').remove(paths)
+  }
+
   async function uid(): Promise<string> {
     const user = await sessionUser()
     if (!user) throw new Error('로그인이 필요합니다.')
@@ -225,9 +232,21 @@ export function createSupabaseApi(url: string, key: string): Api {
       await sb.auth.signOut()
     },
     async updateMyProfile(patch) {
-      check(await sb.from('profiles').update(patch).eq('id', await uid()))
+      const me = await uid()
+      // 프로필 사진은 사진 저장소에 올리고 주소만 저장 (회원 목록이 가벼워짐)
+      let keep = ''
+      if (typeof patch.avatar === 'string' && patch.avatar.startsWith('data:')) {
+        const blob = await (await fetch(patch.avatar)).blob()
+        keep = `${me}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`
+        check(await sb.storage.from('avatars').upload(keep, blob, { contentType: 'image/jpeg', cacheControl: '31536000' }))
+        patch = { ...patch, avatar: sb.storage.from('avatars').getPublicUrl(keep).data.publicUrl }
+      }
+      check(await sb.from('profiles').update(patch).eq('id', me))
+      // 사진을 바꾸거나 지웠으면 예전 사진 파일은 삭제
+      if (typeof patch.avatar === 'string') await removeAvatarFiles(me, keep).catch(() => {})
     },
     async deleteMyAccount() {
+      await removeAvatarFiles(await uid(), '').catch(() => {})
       check(await sb.rpc('delete_my_account'))
       await sb.auth.signOut()
     },
