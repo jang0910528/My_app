@@ -19,9 +19,35 @@ function translateError(msg: string): string {
   return msg
 }
 
+/** 응답 없는 요청을 일정 시간 뒤 끊음.
+ *  (아이폰 홈 화면 앱을 뒤로 보냈다 열면 진행 중이던 요청이 영영 안 끝나는 경우가 있고,
+ *   로그인 갱신 요청이 그렇게 멈추면 뒤의 모든 요청이 줄 서서 기다려 화면이 안 열림) */
+function fetchWithTimeout(input: RequestInfo | URL, init?: RequestInit): Promise<Response> {
+  const u = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+  const ms = /\/(storage|functions)\/v1\//.test(u) ? 60_000 : /\/auth\/v1\/token/.test(u) ? 8_000 : 15_000 // 로그인 갱신은 짧게, 사진 올리기 등은 넉넉히
+  const ctrl = new AbortController()
+  const outer = init?.signal
+  if (outer) {
+    if (outer.aborted) ctrl.abort()
+    else outer.addEventListener('abort', () => ctrl.abort(), { once: true })
+  }
+  let timedOut = false
+  const timer = setTimeout(() => {
+    timedOut = true
+    ctrl.abort()
+  }, ms)
+  return fetch(input, { ...init, signal: ctrl.signal })
+    .catch((e) => {
+      // 시간 초과는 '인터넷 연결 문제'로 알려 줌 (로그아웃시키지 않고 다시 시도하게)
+      if (timedOut) throw new TypeError('Failed to fetch (응답이 없어 다시 시도해 주세요)')
+      throw e
+    })
+    .finally(() => clearTimeout(timer))
+}
+
 export function createSupabaseApi(url: string, key: string): Api {
   // pkce: 카카오 로그인 후 돌아올 때 ?code= 로 받음 (주소의 # 은 화면 이동에 쓰므로)
-  const sb: SupabaseClient = createClient(url, key, { auth: { flowType: 'pkce' } })
+  const sb: SupabaseClient = createClient(url, key, { auth: { flowType: 'pkce' }, global: { fetch: fetchWithTimeout } })
   const REDIRECT = window.location.origin + window.location.pathname
 
   // 카카오 로그인·연결에서 돌아온 경우: 오류 안내, 끝나면 주소의 code 정리
@@ -70,7 +96,9 @@ export function createSupabaseApi(url: string, key: string): Api {
   // 로그인 정보는 휴대폰에 저장된 세션에서 바로 읽음 (매번 서버에 묻지 않아 빠름.
   //  실제 권한은 서버의 RLS 가 토큰으로 다시 확인)
   async function sessionUser() {
-    const { data } = await sb.auth.getSession()
+    const { data, error } = await sb.auth.getSession()
+    // 인터넷 문제로 로그인 갱신을 못 한 경우: 로그아웃으로 처리하지 않고 오류로 알림
+    if (!data.session && error && /fetch|network|abort|timeout/i.test(`${error.name} ${error.message}`)) throw new Error('Failed to fetch')
     return data.session?.user ?? null
   }
 

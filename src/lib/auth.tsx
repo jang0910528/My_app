@@ -107,7 +107,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setProfile(p ? { ...p } : null)
     } catch (e) {
       // 인터넷이 잠깐 끊긴 경우엔 저장해 둔 정보로 계속 보여 줌. 그 밖의 오류(로그인 만료 등)는 로그아웃 상태로
-      const offline = !navigator.onLine || /fetch|network|load failed/i.test((e as Error)?.message ?? '')
+      const offline = !navigator.onLine || /fetch|network|load failed|abort|timeout/i.test((e as Error)?.message ?? '')
       if (!offline) {
         writeCachedProfile(null)
         setProfile(null)
