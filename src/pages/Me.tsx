@@ -267,6 +267,7 @@ export default function Me() {
           </button>
         )}
       </Card>
+      <p className="text-center text-[11px] text-slate-400">앱 버전 {__BUILD__}</p>
     </Page>
   )
 }

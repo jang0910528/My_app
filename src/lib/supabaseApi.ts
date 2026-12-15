@@ -37,6 +37,11 @@ function fetchWithTimeout(input: RequestInfo | URL, init?: RequestInit): Promise
     ctrl.abort()
   }, ms)
   return fetch(input, { ...init, signal: ctrl.signal })
+    // 응답 내용까지 다 받을 때까지 시간 제한 적용 (내용 받는 중에 멈추는 경우도 끊음)
+    .then(async (res) => {
+      const body = res.status === 204 || res.status === 304 ? null : await res.arrayBuffer()
+      return new Response(body, { status: res.status, statusText: res.statusText, headers: res.headers })
+    })
     .catch((e) => {
       // 시간 초과는 '인터넷 연결 문제'로 알려 줌 (로그아웃시키지 않고 다시 시도하게)
       if (timedOut) throw new TypeError('Failed to fetch (응답이 없어 다시 시도해 주세요)')

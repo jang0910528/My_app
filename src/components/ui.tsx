@@ -122,9 +122,23 @@ export function Empty({ children }: { children: ReactNode }) {
 }
 
 export function Loading() {
+  // 너무 오래 걸리면 새로고침 버튼 (멈춘 연결을 버리고 새로 시작)
+  const [slow, setSlow] = useState(false)
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(true), 10_000)
+    return () => clearTimeout(t)
+  }, [])
   return (
-    <div className="flex justify-center py-12">
+    <div className="flex flex-col items-center gap-3 py-12">
       <div className="h-7 w-7 animate-spin rounded-full border-[3px] border-navy-100 border-t-navy-600" />
+      {slow && (
+        <div className="text-center">
+          <p className="text-sm text-slate-500">응답이 늦어지고 있어요.</p>
+          <button onClick={() => location.reload()} className="mt-2 rounded-full bg-navy-900 px-4 py-2 text-sm font-bold text-white">
+            새로고침
+          </button>
+        </div>
+      )}
     </div>
   )
 }

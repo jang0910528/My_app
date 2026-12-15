@@ -5,8 +5,12 @@ import { VitePWA } from 'vite-plugin-pwa'
 import { resolve } from 'node:path'
 
 // base: './' 로 두면 어느 주소(하위 경로 포함)에 올려도 동작합니다.
+// 앱 버전(배포 시각, 한국 시간) — 내 정보 맨 아래에 작게 표시해 휴대폰이 최신 버전인지 확인
+const BUILD = new Date(Date.now() + 9 * 3600e3).toISOString().slice(5, 16).replace('T', ' ')
+
 export default defineConfig({
   base: './',
+  define: { __BUILD__: JSON.stringify(BUILD) },
   build: {
     rollupOptions: {
       // 회원 앱(/)과 관리자 사이트(/admin/) 두 페이지를 함께 만듭니다.
