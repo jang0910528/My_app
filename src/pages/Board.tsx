@@ -68,9 +68,9 @@ export default function Board() {
         </div>
       )}
       {subs.length > 0 && (
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none]">
           {['', ...subs].map((c) => (
-            <button key={c || 'all'} onClick={() => setParam('sub', c)} className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold ${sub === c ? 'bg-navy-900 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200'}`}>
+            <button key={c || 'all'} onClick={() => setParam('sub', c)} className={`shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-semibold ${sub === c ? 'border-navy-900 bg-navy-900 text-white' : 'border-slate-300 bg-white text-slate-600'}`}>
               {c || '전체'}
             </button>
           ))}

@@ -123,12 +123,12 @@ export default function BusinessList() {
         <span className="absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-400"><Icon name="search" size={20} /></span>
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="업체명, 상품, 지역, 동문 이름 검색" className="pl-11" />
       </div>
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none]">
         {['', ...cats].map((c) => (
           <button
             key={c || 'all'}
             onClick={() => setCat(c)}
-            className={`shrink-0 rounded-full px-3.5 py-1.5 text-sm font-semibold ${cat === c ? 'bg-navy-900 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200'}`}
+            className={`shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-semibold ${cat === c ? 'border-navy-900 bg-navy-900 text-white' : 'border-slate-300 bg-white text-slate-600'}`}
           >
             {c || '전체'}
           </button>

@@ -39,12 +39,12 @@ export default function Admin() {
   return (
     <Page title={operator ? '승인·회비 관리' : '관리자'} back>
       {operator && <p className="px-1 text-xs text-slate-500">운영자는 가입 신청·동문 비즈니스 승인과 회비 입금 확인을 할 수 있어요.</p>}
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none]">
         {tabs.map((t) => (
           <button
             key={t.value}
             onClick={() => setTab(t.value)}
-            className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold ${tab === t.value ? 'bg-navy-900 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200'}`}
+            className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold ${tab === t.value ? 'border-navy-900 bg-navy-900 text-white' : 'border-slate-300 bg-white text-slate-600'}`}
           >
             {t.label}
             {t.value === 'approve' && pending.length > 0 && <span className="ml-1.5 rounded-full bg-red-500 px-1.5 text-xs text-white">{pending.length}</span>}
@@ -483,7 +483,7 @@ export function BusinessApprove({ linkBase = '#/business/' }: { linkBase?: strin
     <div className="space-y-3">
       <div className="flex gap-2">
         {(['pending', 'approved', 'rejected'] as const).map((s) => (
-          <button key={s} onClick={() => setFilter(s)} className={`rounded-full px-3.5 py-1.5 text-sm font-semibold ${filter === s ? 'bg-navy-900 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200'}`}>
+          <button key={s} onClick={() => setFilter(s)} className={`rounded-full border px-3.5 py-1.5 text-sm font-semibold ${filter === s ? 'border-navy-900 bg-navy-900 text-white' : 'border-slate-300 bg-white text-slate-600'}`}>
             {STATUS_LABEL[s]} {count(s)}
           </button>
         ))}

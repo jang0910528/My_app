@@ -40,12 +40,12 @@ export default function Events() {
       }
     >
       {showForm && <NewForm isAdmin={me.role === 'admin'} onDone={() => { setShowForm(false); reload() }} onCancel={() => setShowForm(false)} />}
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4">
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none]">
         {(['all', 'official', 'branch', 'group'] as Filter[]).map((f) => (
           <button
             key={f}
             onClick={() => setFilter(f)}
-            className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold ${filter === f ? 'bg-navy-900 text-white' : 'bg-white text-slate-600 ring-1 ring-slate-200'}`}
+            className={`shrink-0 rounded-full border px-4 py-2 text-sm font-semibold ${filter === f ? 'border-navy-900 bg-navy-900 text-white' : 'border-slate-300 bg-white text-slate-600'}`}
           >
             {f === 'all' ? '전체' : KIND_LABEL[f]}
           </button>
