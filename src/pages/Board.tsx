@@ -27,7 +27,7 @@ export default function Board() {
   }
   const { data, error } = useLoad(() => api.listPosts(tab), [tab], `board-${tab}`)
   useScrollRestore(`board-${tab}`, !!data)
-  const canWrite = tab !== 'notice' || me.role === 'admin'
+  const canWrite = tab !== 'notice' || me.role === 'admin' || me.role === 'operator'
   const { isAdmin, stats } = useViewStats('post')
 
   const subs = tab === 'alumni' ? ALUMNI_SUBS : tab === 'job' ? JOB_SUBS : []

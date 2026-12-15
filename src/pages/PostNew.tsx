@@ -19,10 +19,10 @@ export default function PostNew() {
   const menus = useMenus()
   const { id } = useParams()
   const [params] = useSearchParams()
-  const isAdmin = me.role === 'admin'
-  const allowed = (['notice', 'family', 'alumni', 'job'] as PostCategory[]).filter((c) => (c === 'notice' ? isAdmin : menuOn(menus, c)))
+  const canNotice = me.role === 'admin' || me.role === 'operator' // 공지 작성 가능 (운영진 포함)
+  const allowed = (['notice', 'family', 'alumni', 'job'] as PostCategory[]).filter((c) => (c === 'notice' ? canNotice : menuOn(menus, c)))
   const asked = params.get('category') as PostCategory | null
-  const [category, setCategory] = useState<PostCategory>(asked && (asked !== 'notice' || isAdmin) ? asked : isAdmin ? 'notice' : 'family')
+  const [category, setCategory] = useState<PostCategory>(asked && (asked !== 'notice' || canNotice) ? asked : canNotice ? 'notice' : 'family')
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
   const [pinned, setPinned] = useState(false)

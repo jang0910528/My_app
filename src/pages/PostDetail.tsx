@@ -28,7 +28,7 @@ export default function PostDetail() {
 
   const mine = !!p.author_id && p.author_id === me.id
   const isAdmin = me.role === 'admin'
-  const canEdit = isAdmin || (mine && p.category !== 'notice')
+  const canEdit = isAdmin || (mine && (p.category !== 'notice' || me.role === 'operator'))
   const canDelete = mine || isAdmin
   const social = p.category === 'alumni' || p.category === 'job'
   const images = p.images ?? []

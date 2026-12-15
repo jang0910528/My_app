@@ -529,7 +529,7 @@ export function createDemoApi(): Api {
     },
     async createPost(p) {
       const m = requireMe()
-      if (p.category === 'notice' && m.role !== 'admin') throw new Error('공지는 관리자만 작성할 수 있습니다.')
+      if (p.category === 'notice' && m.role !== 'admin' && m.role !== 'operator') throw new Error('공지는 관리자·운영진만 작성할 수 있습니다.')
       const id = uuid()
       s.posts.push({ images: [], meta: {}, sub: '', deadline: null, ...p, id, author_id: m.id, author_name: m.name, author_cohort: m.cohort, created_at: new Date().toISOString() })
       if (p.category === 'notice' || p.category === 'family') {
