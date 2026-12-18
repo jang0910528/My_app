@@ -10,6 +10,11 @@ import type { EventItem, EventKind, PhotoSummary, Profile } from '../lib/types'
 export const KIND_LABEL: Record<EventKind, string> = { official: '공식 행사', branch: '지역모임', group: '별도모임' }
 type Filter = 'all' | EventKind
 
+const RECENT_DAYS = 7
+const ROOM_PREVIEW = 3
+const WEEK = ['일', '월', '화', '수', '목', '금', '토']
+const shortDate = (iso: string) => { const d = new Date(iso); return `${d.getMonth() + 1}.${d.getDate()}(${WEEK[d.getDay()]})` }
+
 const canEditOf = (me: Profile, e: EventItem) => me.role === 'admin' || e.created_by === me.id
 
 /* ───────────── 모임 목록 ───────────── */
@@ -19,6 +24,7 @@ export default function Events() {
   const [filter, setFilter] = useState<Filter>('all')
   const [showForm, setShowForm] = useState(false)
   const [showPast, setShowPast] = useState(false)
+  const [showAllRooms, setShowAllRooms] = useState(false)
   const { data, error, reload } = useLoad(() => api.listEvents(), [], 'events')
   const { data: photos } = useLoad(() => api.eventPhotoSummary().catch(() => ({}) as PhotoSummary), [], 'photo-summary')
 
@@ -27,6 +33,8 @@ export default function Events() {
   const officials = all.filter((e) => e.kind === 'official').filter(isDated)
   const upcomingOfficial = officials.filter((e) => new Date(e.starts_at) >= today).sort((a, b) => a.starts_at.localeCompare(b.starts_at))
   const pastOfficial = officials.filter((e) => new Date(e.starts_at) < today).sort((a, b) => b.starts_at.localeCompare(a.starts_at))
+  // 끝난 지 7일이 안 된 공식 행사는 대표 사진과 함께 따로 보여 줘요.
+  const recentOfficial = pastOfficial.filter((e) => today.getTime() - new Date(e.starts_at).getTime() < RECENT_DAYS * 864e5)
   const rooms = all.filter(isRoom).filter((r) => filter === 'all' || r.kind === filter)
   const showOfficial = filter === 'all' || filter === 'official'
 
@@ -56,27 +64,88 @@ export default function Events() {
 
       {data && showOfficial && (
         <>
-          {filter === 'all' && <h2 className="px-1 pt-1 text-sm font-bold text-slate-500">공식 행사</h2>}
-          {upcomingOfficial.length === 0 && <Empty>예정된 공식 행사가 없습니다.</Empty>}
-          {upcomingOfficial.map((e) => <ScheduleCard key={e.id} event={e} onChanged={reload} photos={photos?.[e.id]} />)}
-          {pastOfficial.length > 0 && (
-            <button onClick={() => setShowPast((v) => !v)} className="w-full py-1 text-sm font-semibold text-slate-500">
-              {showPast ? '지난 행사 접기' : `지난 행사 ${pastOfficial.length}개 보기`}
-            </button>
+          <SectionHead
+            title="공식 행사"
+            more={pastOfficial.length > 0 ? (showPast ? '지난 행사 접기' : '지난 행사 전체보기') : undefined}
+            onMore={() => setShowPast((v) => !v)}
+          />
+          {upcomingOfficial.length === 0 && (
+            <Card className="flex items-center gap-3 !py-3">
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-500"><Icon name="calendar" size={20} /></span>
+              <span className="border-l border-slate-200 pl-3 text-sm text-slate-500">예정된 공식 행사가 없습니다</span>
+            </Card>
           )}
-          {showPast && pastOfficial.map((e) => <ScheduleCard key={e.id} event={e} onChanged={reload} photos={photos?.[e.id]} past />)}
+          {upcomingOfficial.map((e) => <ScheduleCard key={e.id} event={e} onChanged={reload} photos={photos?.[e.id]} />)}
+          {recentOfficial.length > 0 && (
+            <>
+              <SectionHead title="최근 종료된 행사" />
+              {recentOfficial.map((e) => <RecentCard key={e.id} event={e} photos={photos?.[e.id]} />)}
+            </>
+          )}
+          {showPast && (
+            <>
+              <SectionHead title="지난 행사" />
+              {pastOfficial.map((e) => <ScheduleCard key={e.id} event={e} onChanged={reload} photos={photos?.[e.id]} past />)}
+            </>
+          )}
         </>
       )}
 
       {data && filter !== 'official' && (
         <>
-          <h2 className="px-1 pt-2 text-sm font-bold text-slate-500">{filter === 'all' ? '지역모임 · 별도모임' : KIND_LABEL[filter]}</h2>
-          <p className="-mt-2 px-1 text-xs text-slate-500">누구나 모임방을 만들 수 있고, 방 안에서 일정을 올리고 참여 신청해요.</p>
+          <SectionHead
+            title={filter === 'all' ? '지역모임 · 별도모임' : KIND_LABEL[filter]}
+            more={filter === 'all' && rooms.length > ROOM_PREVIEW ? (showAllRooms ? '접기' : '전체보기') : undefined}
+            onMore={() => setShowAllRooms((v) => !v)}
+          />
           {rooms.length === 0 && <Empty>아직 모임방이 없습니다. 첫 모임을 만들어 보세요!</Empty>}
-          {rooms.map((r) => <RoomCard key={r.id} room={r} schedules={all.filter((e) => e.parent_id === r.id)} />)}
+          {(filter === 'all' && !showAllRooms ? rooms.slice(0, ROOM_PREVIEW) : rooms).map((r) => (
+            <RoomCard key={r.id} room={r} schedules={all.filter((e) => e.parent_id === r.id)} />
+          ))}
         </>
       )}
     </Page>
+  )
+}
+
+function SectionHead({ title, more, onMore }: { title: string; more?: string; onMore?: () => void }) {
+  return (
+    <div className="flex items-center justify-between px-1 pt-2">
+      <h2 className="text-lg font-bold text-navy-900">{title}</h2>
+      {more && (
+        <button onClick={onMore} className="flex items-center text-sm text-slate-500">
+          {more} <Icon name="chevron" size={16} />
+        </button>
+      )}
+    </div>
+  )
+}
+
+/** 최근 종료된 공식 행사: 대표 사진 + 사진·후기 바로가기 */
+function RecentCard({ event: e, photos }: { event: DatedEvent; photos?: PhotoSummary[string] }) {
+  const cover = photos?.thumbs[0]
+  return (
+    <>
+      <Link to={`/events/${e.id}/photos`} className="block">
+        <Card className="flex items-center gap-3 !p-3 active:bg-slate-50">
+          <div className="aspect-[4/3] w-[45%] shrink-0 overflow-hidden rounded-xl bg-navy-900">
+            {cover ? (
+              <img src={cover} alt="" loading="lazy" className="h-full w-full object-cover" />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center"><img src="./logo.png" alt="" className="h-14 w-14 rounded-full bg-white p-0.5" /></div>
+            )}
+          </div>
+          <div className="min-w-0 flex-1 space-y-1">
+            <Badge tone="gray">행사 종료</Badge>
+            <h3 className="text-base leading-snug font-bold break-keep">{e.title}</h3>
+            <p className="text-sm text-slate-500">{shortDate(e.starts_at)}{e.location && <> · {e.location}</>}</p>
+          </div>
+        </Card>
+      </Link>
+      <Link to={`/events/${e.id}/photos`} className="flex items-center justify-center gap-0.5 py-1 text-sm font-bold text-sea-600">
+        행사 사진·후기 보기 <Icon name="chevron" size={16} />
+      </Link>
+    </>
   )
 }
 
@@ -84,31 +153,27 @@ function RoomCard({ room: r, schedules }: { room: EventItem; schedules: EventIte
   const next = upcomingDated(schedules)[0]
   return (
     <Link to={`/events/${r.id}`} className="block">
-      <Card className="space-y-2 active:bg-slate-50">
-        <div className="flex items-start gap-2">
-          <div className="min-w-0 flex-1">
-            <p className={`text-xs font-bold ${r.kind === 'branch' ? 'text-emerald-700' : 'text-amber-700'}`}>{KIND_LABEL[r.kind]}</p>
-            <h3 className="text-lg font-bold">{r.title}</h3>
-            {(r.leader || r.secretary) && (
-              <p className="text-sm text-slate-600">
-                {r.leader && <>모임장 {r.leader}</>}
-                {r.leader && r.secretary && ' · '}
-                {r.secretary && <>총무 {r.secretary}</>}
-              </p>
-            )}
-          </div>
-          <span className="pt-5 text-slate-300">›</span>
-        </div>
-        <div className="rounded-xl bg-slate-50 px-3 py-2 text-sm">
-          {next ? (
-            <p className="flex items-center gap-2">
-              <span className="shrink-0 whitespace-nowrap"><Badge tone="navy">{dday(next.starts_at)}</Badge></span>
-              <span className="min-w-0 truncate"><b>{next.title}</b> · {formatDateTime(next.starts_at)}</span>
+      <Card className="flex items-center gap-2 !py-3 active:bg-slate-50">
+        <div className="min-w-0 flex-1 space-y-0.5">
+          <span className={`inline-block rounded-md px-1.5 py-0.5 text-xs font-bold ${r.kind === 'branch' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{KIND_LABEL[r.kind]}</span>
+          <h3 className="truncate text-base font-bold">{r.title}</h3>
+          {(r.leader || r.secretary) && (
+            <p className="truncate text-sm text-slate-600">
+              {r.leader && <>모임장 {r.leader}</>}
+              {r.leader && r.secretary && ' · '}
+              {r.secretary && <>총무 {r.secretary}</>}
             </p>
-          ) : (
-            <p className="text-slate-500">예정된 일정이 없습니다</p>
           )}
+          <p className="flex items-center gap-1.5 text-sm text-slate-500">
+            <span className="shrink-0"><Icon name="calendar" size={15} /></span>
+            {next ? (
+              <span className="min-w-0 truncate"><b className="text-navy-700">{dday(next.starts_at)}</b> · {next.title} · {shortDate(next.starts_at)}</span>
+            ) : (
+              <span>예정된 일정 없음</span>
+            )}
+          </p>
         </div>
+        <span className="shrink-0 text-slate-300"><Icon name="chevron" size={20} /></span>
       </Card>
     </Link>
   )
