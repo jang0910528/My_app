@@ -127,18 +127,18 @@ function RecentCard({ event: e, photos }: { event: DatedEvent; photos?: PhotoSum
   return (
     <>
       <Link to={`/events/${e.id}/photos`} className="block">
-        <Card className="flex items-center gap-3 !p-3 active:bg-slate-50">
-          <div className="aspect-[4/3] w-[45%] shrink-0 overflow-hidden rounded-xl bg-navy-900">
+        <Card className="flex items-center gap-3 !p-2.5 active:bg-slate-50">
+          <div className="aspect-[16/10] w-[36%] shrink-0 overflow-hidden rounded-lg bg-navy-900">
             {cover ? (
               <img src={cover} alt="" loading="lazy" className="h-full w-full object-cover" />
             ) : (
-              <div className="flex h-full w-full items-center justify-center"><img src="./logo.png" alt="" className="h-14 w-14 rounded-full bg-white p-0.5" /></div>
+              <div className="flex h-full w-full items-center justify-center"><img src="./logo.png" alt="" className="h-10 w-10 rounded-full bg-white p-0.5" /></div>
             )}
           </div>
-          <div className="min-w-0 flex-1 space-y-1">
+          <div className="min-w-0 flex-1 space-y-0.5">
             <Badge tone="gray">행사 종료</Badge>
-            <h3 className="text-base leading-snug font-bold break-keep">{e.title}</h3>
-            <p className="text-sm text-slate-500">{shortDate(e.starts_at)}{e.location && <> · {e.location}</>}</p>
+            <h3 className="line-clamp-2 text-[15px] leading-snug font-bold break-keep">{e.title}</h3>
+            <p className="truncate text-xs text-slate-500">{shortDate(e.starts_at)}{e.location && <> · {e.location}</>}</p>
           </div>
         </Card>
       </Link>
