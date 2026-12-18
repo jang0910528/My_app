@@ -14,7 +14,8 @@ export const STATUS_LABEL = { pending: '승인 대기', approved: '게시 중', 
 const STATUS_TONE = { pending: 'gold', approved: 'green', rejected: 'red' } as const
 
 export function Logo({ b, size = 56 }: { b: Pick<Business, 'logo' | 'name'>; size?: number }) {
-  if (b.logo) return <img src={b.logo} alt="" className="shrink-0 rounded-2xl bg-white object-cover ring-1 ring-slate-200" style={{ width: size, height: size }} />
+  // 로고는 잘리지 않게 칸 안에 통째로 맞춰 넣어요.
+  if (b.logo) return <img src={b.logo} alt="" className="shrink-0 rounded-2xl bg-white object-contain ring-1 ring-slate-200" style={{ width: size, height: size, padding: Math.max(2, Math.round(size * 0.08)) }} />
   return (
     <div className="flex shrink-0 items-center justify-center rounded-2xl bg-navy-900 font-extrabold text-gold-400" style={{ width: size, height: size, fontSize: size * 0.38 }}>
       {b.name.trim().slice(0, 1) || '?'}
