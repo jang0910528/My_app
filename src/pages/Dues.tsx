@@ -1,9 +1,12 @@
 import { useState } from 'react'
-import { Badge, Button, Card, Empty, ErrorText, Input, Loading, Page, useLoad } from '../components/ui'
+import { Badge, Button, Card, Empty, ErrorText, Icon, Input, Loading, Page, useLoad } from '../components/ui'
 import { api } from '../lib/api'
 import { useAuth, useMe } from '../lib/auth'
 import { formatDate, won } from '../lib/format'
 import { DUES_PERIOD_LABEL, type DuesPeriod } from '../lib/types'
+
+/** 효성CMS 자동이체 간편 동의(정기 납부 신청) */
+const CMS_URL = 'https://view.hyosungcms.co.kr/simple-agreement/payer-regist'
 
 const PRESETS: Record<DuesPeriod, number[]> = {
   month: [10000, 20000, 30000, 50000, 100000],
@@ -115,6 +118,20 @@ export default function DuesPage() {
           ) : thisYear ? <Badge tone="green">납부 확인 · {formatDate(thisYear.paid_at!)}</Badge> : <Badge tone="gold">입금 확인 전</Badge>}
         </Card>
       )}
+
+      <Card className="space-y-2">
+        <h2 className="font-bold">자동이체 정기 납부</h2>
+        <p className="text-sm text-slate-600">매달 직접 입금하지 않아도 정해진 날 자동으로 납부돼요. 효성CMS 간편 동의 화면에서 신청해 주세요.</p>
+        <a
+          href={CMS_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex w-full items-center justify-center gap-1 rounded-xl bg-navy-900 py-3 text-sm font-bold text-white"
+        >
+          자동이체 신청하기 <Icon name="external" size={16} />
+        </a>
+        <p className="text-xs text-slate-500">신청 화면은 효성CMS에서 열려요. 신청 후에는 위에서 납부 방식과 금액도 맞춰 저장해 주세요.</p>
+      </Card>
 
       {data.settings.dues_account && (
         <Card className="space-y-2">
