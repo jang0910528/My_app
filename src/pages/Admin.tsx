@@ -258,6 +258,7 @@ export function DuesAdmin({ profiles }: { profiles: DuesMember[] }) {
   const [group, setGroup] = useState<'in' | 'out'>('in')
   const [filter, setFilter] = useState<'all' | 'paid' | 'unpaid'>('all')
   const [month, setMonth] = useState(0) // 0 = 전체(연간)
+  const [showUnpaid, setShowUnpaid] = useState(false)
   const [busy, setBusy] = useState('')
   const { data, reload } = useLoad(async () => {
     const [dues, months] = await Promise.all([api.listDuesByYear(year), api.listDuesMonthsByYear(year)])
@@ -290,7 +291,15 @@ export function DuesAdmin({ profiles }: { profiles: DuesMember[] }) {
   const paidIn = (p: DuesMember) => !!monthsOf.get(p.id)?.has(month)
   const monthPaid = monthlyJoined.filter(paidIn)
   const monthExpected = monthlyJoined.reduce((s, p) => s + (p.dues_amount || 0), 0)
-  const monthCollected = (data?.months ?? []).filter((d) => d.paid_at && d.month === month).reduce((s, d) => s + d.amount, 0)
+  // 그 달에 낸 사람: 월 납부(그 달분) + 연 납부(입금일이 그 달)
+  const inMonth = (iso: string | null) => !!iso && Number(iso.slice(5, 7)) === month && Number(iso.slice(0, 4)) === year
+  const nameOf = new Map(profiles.map((p) => [p.id, p]))
+  const monthPayers = [
+    ...(data?.months ?? []).filter((d) => d.paid_at && d.month === month).map((d) => ({ p: nameOf.get(d.member_id), amount: d.amount, paid_at: d.paid_at!, kind: 'month' as const })),
+    ...(dues ?? []).filter((d) => inMonth(d.paid_at)).map((d) => ({ p: nameOf.get(d.member_id), amount: d.amount, paid_at: d.paid_at!, kind: 'year' as const })),
+  ].filter((x): x is { p: DuesMember; amount: number; paid_at: string; kind: 'month' | 'year' } => !!x.p).sort((a, b) => (a.p.cohort ?? 0) - (b.p.cohort ?? 0))
+  const monthCollected = monthPayers.reduce((s, x) => s + x.amount, 0)
+  const monthUnpaid = monthlyJoined.filter((p) => !paidIn(p))
 
   const base = month ? monthlyJoined : group === 'in' ? joined : notJoined
   const list = base
@@ -347,24 +356,15 @@ export function DuesAdmin({ profiles }: { profiles: DuesMember[] }) {
             return <option key={y} value={y}>{y}년</option>
           })}
         </Select>
+        <Select value={String(month)} onChange={(v) => { setMonth(Number(v)); setShowUnpaid(false) }} className="w-28">
+          <option value="0">전체</option>
+          {Array.from({ length: 12 }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}월</option>)}
+        </Select>
         <Button variant="secondary" className="ml-auto" onClick={exportCsv}>엑셀(CSV)</Button>
       </div>
-      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none]">
-        {Array.from({ length: 13 }, (_, i) => i).map((m) => (
-          <button
-            key={m}
-            onClick={() => { setMonth(m); setFilter('all') }}
-            className={`shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-semibold ${month === m ? 'border-navy-900 bg-navy-900 text-white' : 'border-slate-300 bg-white text-slate-600'}`}
-          >
-            {m === 0 ? '전체' : `${m}월`}
-          </button>
-        ))}
-      </div>
       {month ? (
-        <Card className="grid grid-cols-2 gap-y-3 text-center sm:grid-cols-4">
-          <div><p className="text-xs text-slate-500">{month}월 납부 대상</p><p className="text-xl font-extrabold">{monthlyJoined.length}명</p></div>
-          <div><p className="text-xs text-slate-500">{month}월 납부 완료</p><p className="text-xl font-extrabold">{monthPaid.length}/{monthlyJoined.length}</p></div>
-          <div><p className="text-xs text-slate-500">약정 합계(월)</p><p className="text-lg font-extrabold">{won(monthExpected)}</p></div>
+        <Card className="grid grid-cols-2 text-center">
+          <div><p className="text-xs text-slate-500">{month}월 납부 인원</p><p className="text-xl font-extrabold">{monthPayers.length}명</p></div>
           <div><p className="text-xs text-slate-500">{month}월 모인 회비</p><p className="text-lg font-extrabold text-navy-700">{won(monthCollected)}</p></div>
         </Card>
       ) : (
@@ -375,12 +375,52 @@ export function DuesAdmin({ profiles }: { profiles: DuesMember[] }) {
           <div><p className="text-xs text-slate-500">모인 회비</p><p className="text-lg font-extrabold text-navy-700">{won(collected)}</p></div>
         </Card>
       )}
+      {month > 0 && (
+        <>
+          {monthPayers.length === 0 && <Empty>{month}월에 납부한 회원이 없습니다.</Empty>}
+          {monthPayers.length > 0 && (
+            <Card className="divide-y divide-slate-100 p-0">
+              {monthPayers.map((x) => (
+                <div key={`${x.kind}-${x.p.id}`} className="flex items-center gap-3 px-4 py-3">
+                  <div className="flex-1">
+                    <p className="font-semibold">{x.p.name} <span className="text-sm font-normal text-slate-500">{x.p.cohort}기</span></p>
+                    <p className="text-xs text-slate-500">{x.kind === 'month' ? `월 납부 · ${month}월분` : '연 납부'} · {won(x.amount)} · {formatDate(x.paid_at)} 확인</p>
+                  </div>
+                  {x.kind === 'month' && (
+                    <button disabled={busy === `${x.p.id}-${month}`} onClick={() => toggleMonth(x.p, month)} className="text-xs font-semibold text-slate-400">취소</button>
+                  )}
+                </div>
+              ))}
+            </Card>
+          )}
+          {monthUnpaid.length > 0 && (
+            <>
+              <button onClick={() => setShowUnpaid((v) => !v)} className="w-full py-1 text-sm font-semibold text-slate-500">
+                {showUnpaid ? '접기' : `${month}월분 입금 확인 전 월 납부 회원 ${monthUnpaid.length}명 보기`}
+              </button>
+              {showUnpaid && (
+                <Card className="divide-y divide-slate-100 p-0">
+                  {monthUnpaid.map((p) => (
+                    <div key={p.id} className="flex items-center gap-3 px-4 py-3">
+                      <div className="flex-1">
+                        <p className="font-semibold">{p.name} <span className="text-sm font-normal text-slate-500">{p.cohort}기</span></p>
+                        <p className="text-xs text-slate-500">월 {won(p.dues_amount)} · {month}월분 입금 확인 전</p>
+                      </div>
+                      <Button disabled={busy === `${p.id}-${month}`} className="px-3 py-1.5 text-xs" onClick={() => toggleMonth(p, month)}>납부 확인</Button>
+                    </div>
+                  ))}
+                </Card>
+              )}
+            </>
+          )}
+        </>
+      )}
       {!month && <div className="flex gap-1 rounded-xl bg-slate-200/70 p-1">
         {([['in', `납부 참여 ${joined.length}`], ['out', `미참여·미선택 ${notJoined.length}`]] as const).map(([v, l]) => (
           <button key={v} onClick={() => setGroup(v)} className={`flex-1 rounded-lg py-2 text-sm font-semibold ${group === v ? 'bg-white text-navy-900 shadow-sm' : 'text-slate-600'}`}>{l}</button>
         ))}
       </div>}
-      {(month || group === 'in') && (
+      {!month && group === 'in' && (
         <>
           <Select value={filter} onChange={(v) => setFilter(v as typeof filter)}>
             <option value="all">납부 상태: 모두</option>
@@ -391,8 +431,8 @@ export function DuesAdmin({ profiles }: { profiles: DuesMember[] }) {
           {!month && joined.some(isMonthly) && <p className="px-1 text-xs text-slate-500">월 납부 회원의 지난달 입금은 위에서 해당 월을 골라 확인해 주세요.</p>}
         </>
       )}
-      {list.length === 0 && <Empty>{month ? '해당하는 월 납부 회원이 없습니다.' : group === 'in' ? '해당하는 회원이 없습니다.' : '미참여 회원이 없습니다.'}</Empty>}
-      {list.length > 0 && (
+      {!month && list.length === 0 && <Empty>{month ? '해당하는 월 납부 회원이 없습니다.' : group === 'in' ? '해당하는 회원이 없습니다.' : '미참여 회원이 없습니다.'}</Empty>}
+      {!month && list.length > 0 && (
         <Card className="divide-y divide-slate-100 p-0">
           {list.map((p) => {
             const d = byMember.get(p.id)
