@@ -15,8 +15,8 @@ export default function DuesPage() {
   const { refresh } = useAuth()
   const year = new Date().getFullYear()
   const { data } = useLoad(async () => {
-    const [settings, dues] = await Promise.all([api.getSettings(), api.listMyDues()])
-    return { settings, dues }
+    const [settings, dues, months] = await Promise.all([api.getSettings(), api.listMyDues(), api.listMyDuesMonths().catch(() => [])])
+    return { settings, dues, months }
   })
   const [optIn, setOptIn] = useState(me.dues_opt_in)
   const [period, setPeriod] = useState<DuesPeriod>(me.dues_opt_in ? (me.dues_period ?? 'year') : 'month')
@@ -27,6 +27,17 @@ export default function DuesPage() {
 
   if (!data) return <Page title="회비" back><Loading /></Page>
   const thisYear = data.dues.find((d) => d.year === year && d.paid_at)
+  const myMonths = new Set(data.months.filter((m) => m.year === year && m.paid_at).map((m) => m.month))
+  const monthly = me.dues_period === 'month'
+  const curMonth = new Date().getMonth() + 1
+  // 내 납부 내역: 연 납부 기록 + 월 납부 기록(연도별로 묶음)
+  const history = [
+    ...data.dues.map((d) => ({ year: d.year, amount: d.amount, sub: `${d.paid_at ? formatDate(d.paid_at) : '미납'}${d.note ? ` · ${d.note}` : ''}` })),
+    ...[...new Set(data.months.filter((m) => m.paid_at).map((m) => m.year))].map((y) => {
+      const ms = data.months.filter((m) => m.year === y && m.paid_at).sort((a, b) => a.month - b.month)
+      return { year: y, amount: ms.reduce((s, m) => s + m.amount, 0), sub: `월 납부 ${ms.length}개월 (${ms.map((m) => m.month).join('·')}월)` }
+    }),
+  ].sort((a, b) => b.year - a.year)
   const changed = optIn !== me.dues_opt_in || Number(amount || 0) !== me.dues_amount || (optIn && period !== (me.dues_period ?? 'year'))
 
   async function save() {
@@ -89,10 +100,19 @@ export default function DuesPage() {
       </Card>
 
       {me.dues_opt_in && (
-        <Card className={`space-y-1 text-center ${thisYear ? 'bg-emerald-50 ring-emerald-200' : 'bg-amber-50 ring-amber-200'}`}>
+        <Card className={`space-y-1 text-center ${(monthly ? myMonths.size >= curMonth : thisYear) ? 'bg-emerald-50 ring-emerald-200' : 'bg-amber-50 ring-amber-200'}`}>
           <p className="text-sm text-slate-600">{year}년 내 회비</p>
           <p className="text-3xl font-extrabold"><span className="mr-1 text-lg font-bold text-slate-500">{me.dues_period === 'month' ? '매월' : '연'}</span>{won(me.dues_amount)}</p>
-          {thisYear ? <Badge tone="green">납부 확인 · {formatDate(thisYear.paid_at!)}</Badge> : <Badge tone="gold">입금 확인 전</Badge>}
+          {monthly ? (
+            <>
+              <Badge tone={myMonths.size >= curMonth ? 'green' : myMonths.size ? 'navy' : 'gold'}>{myMonths.size ? `${myMonths.size}개월 납부 확인` : '입금 확인 전'}</Badge>
+              <div className="grid grid-cols-6 gap-1 pt-2">
+                {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+                  <span key={m} className={`rounded-md py-1 text-xs font-semibold ${myMonths.has(m) ? 'bg-navy-900 text-white' : 'bg-white text-slate-400 ring-1 ring-slate-200'}`}>{m}월</span>
+                ))}
+              </div>
+            </>
+          ) : thisYear ? <Badge tone="green">납부 확인 · {formatDate(thisYear.paid_at!)}</Badge> : <Badge tone="gold">입금 확인 전</Badge>}
         </Card>
       )}
 
@@ -115,14 +135,14 @@ export default function DuesPage() {
 
       <Card>
         <h2 className="mb-2 font-bold">내 납부 내역</h2>
-        {data.dues.length === 0 && <Empty>납부 내역이 없습니다.</Empty>}
+        {history.length === 0 && <Empty>납부 내역이 없습니다.</Empty>}
         <div className="divide-y divide-slate-100">
-          {data.dues.map((d) => (
-            <div key={d.year} className="flex items-center justify-between py-2.5 text-[15px]">
+          {history.map((d, i) => (
+            <div key={`${d.year}-${i}`} className="flex items-center justify-between py-2.5 text-[15px]">
               <span>{d.year}년</span>
               <span className="text-right">
                 {won(d.amount)}
-                <span className="block text-xs text-slate-500">{d.paid_at ? formatDate(d.paid_at) : '미납'}{d.note && ` · ${d.note}`}</span>
+                <span className="block text-xs text-slate-500">{d.sub}</span>
               </span>
             </div>
           ))}

@@ -8,23 +8,24 @@ import { upcomingDated } from '../lib/events'
 export default function Dashboard({ profiles }: { profiles: Profile[] }) {
   const year = new Date().getFullYear()
   const { data } = useLoad(async () => {
-    const [dues, events, notices, family] = await Promise.all([
+    const [dues, months, events, notices, family] = await Promise.all([
       api.listDuesByYear(year),
+      api.listDuesMonthsByYear(year).catch(() => []),
       api.listEvents(),
       api.listPosts('notice'),
       api.listPosts('family'),
     ])
-    return { dues, events, notices, family }
+    return { dues, months, events, notices, family }
   })
 
   const approved = profiles.filter((p) => p.status === 'approved')
   const pending = profiles.filter(isPendingSignup)
   const weekAgo = Date.now() - 7 * 864e5
   const newThisWeek = approved.filter((p) => new Date(p.created_at).getTime() > weekAgo).length
-  const paidIds = new Set((data?.dues ?? []).filter((d) => d.paid_at).map((d) => d.member_id))
+  const paidIds = new Set([...(data?.dues ?? []), ...(data?.months ?? [])].filter((d) => d.paid_at).map((d) => d.member_id))
   const joined = approved.filter((p) => p.dues_opt_in)
   const paidCount = joined.filter((p) => paidIds.has(p.id)).length
-  const total = (data?.dues ?? []).filter((d) => d.paid_at).reduce((s, d) => s + d.amount, 0)
+  const total = [...(data?.dues ?? []), ...(data?.months ?? [])].filter((d) => d.paid_at).reduce((s, d) => s + d.amount, 0)
   const upcoming = upcomingDated(data?.events ?? []).slice(0, 4)
 
   const byCohort = new Map<number, number>()

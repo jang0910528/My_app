@@ -6,7 +6,7 @@ import { useMe } from '../lib/auth'
 import { useViewStats, viewText } from '../lib/views'
 import { downloadCsv } from '../lib/csv'
 import { formatDate, formatSeen, seenTime, won } from '../lib/format'
-import { chatTitle, DUES_PERIOD_LABEL, yearlyDues, isPendingSignup, isUnfinishedSignup, EXEC_TITLES, ROLE_LABEL, type Business, type ChatInput, type ChatKind, type ChatRoom, type Dues, type DuesMember, type Profile } from '../lib/types'
+import { chatTitle, DUES_PERIOD_LABEL, yearlyDues, isPendingSignup, isUnfinishedSignup, EXEC_TITLES, ROLE_LABEL, type Business, type ChatInput, type ChatKind, type ChatRoom, type Dues, type DuesMember, type DuesMonth, type Profile } from '../lib/types'
 import { Logo, STATUS_LABEL } from './Business'
 import { BroadcastForm } from './Notifications'
 import { Link } from 'react-router-dom'
@@ -257,36 +257,75 @@ export function DuesAdmin({ profiles }: { profiles: DuesMember[] }) {
   const [year, setYear] = useState(new Date().getFullYear())
   const [group, setGroup] = useState<'in' | 'out'>('in')
   const [filter, setFilter] = useState<'all' | 'paid' | 'unpaid'>('all')
-  const { data: dues, reload } = useLoad(() => api.listDuesByYear(year), [year])
+  const [busy, setBusy] = useState('')
+  const { data, reload } = useLoad(async () => {
+    const [dues, months] = await Promise.all([api.listDuesByYear(year), api.listDuesMonthsByYear(year)])
+    return { dues, months }
+  }, [year])
+  const dues = data?.dues
   const byMember = useMemo(() => new Map((dues ?? []).map((d) => [d.member_id, d])), [dues])
+  const monthsOf = useMemo(() => {
+    const m = new Map<string, Map<number, DuesMonth>>()
+    for (const d of data?.months ?? []) if (d.paid_at) (m.get(d.member_id) ?? m.set(d.member_id, new Map()).get(d.member_id)!).set(d.month, d)
+    return m
+  }, [data?.months])
+  // 올해는 이번 달까지, 지난해는 12개월을 내야 할 달로 봐요.
+  const now = new Date()
+  const dueMonths = year < now.getFullYear() ? 12 : year > now.getFullYear() ? 0 : now.getMonth() + 1
+  const isMonthly = (p: DuesMember) => p.dues_period === 'month'
+  const paidMonths = (p: DuesMember) => monthsOf.get(p.id)?.size ?? 0
+  const isPaid = (p: DuesMember) => (isMonthly(p) ? dueMonths > 0 && paidMonths(p) >= dueMonths : !!byMember.get(p.id)?.paid_at)
 
   const joined = profiles.filter((p) => p.dues_opt_in)
   const notJoined = profiles.filter((p) => !p.dues_opt_in)
-  const paid = joined.filter((p) => byMember.get(p.id)?.paid_at)
+  const paid = joined.filter(isPaid)
   const expected = joined.reduce((s, p) => s + yearlyDues(p), 0)
-  const collected = (dues ?? []).filter((d) => d.paid_at).reduce((s, d) => s + d.amount, 0)
+  const collected =
+    (dues ?? []).filter((d) => d.paid_at).reduce((s, d) => s + d.amount, 0) +
+    (data?.months ?? []).filter((d) => d.paid_at).reduce((s, d) => s + d.amount, 0)
 
   const base = group === 'in' ? joined : notJoined
   const list = base
-    .filter((p) => (group === 'out' || filter === 'all' ? true : filter === 'paid' ? byMember.get(p.id)?.paid_at : !byMember.get(p.id)?.paid_at))
+    .filter((p) => (group === 'out' || filter === 'all' ? true : filter === 'paid' ? isPaid(p) : !isPaid(p)))
     .sort((a, b) => (a.cohort ?? 0) - (b.cohort ?? 0))
 
   async function toggle(p: DuesMember) {
     const cur = byMember.get(p.id)
     const d: Dues = cur?.paid_at
       ? { ...cur, paid_at: null }
-      : { member_id: p.id, year, amount: yearlyDues(p) || cur?.amount || 0, paid_at: new Date().toISOString().slice(0, 10), note: cur?.note ?? '' }
+      : { member_id: p.id, year, amount: p.dues_amount || cur?.amount || 0, paid_at: new Date().toISOString().slice(0, 10), note: cur?.note ?? '' }
     await api.setDues(d)
     reload()
+  }
+
+  async function toggleMonth(p: DuesMember, month: number) {
+    const key = `${p.id}-${month}`
+    if (busy) return
+    const cur = monthsOf.get(p.id)?.get(month)
+    if (cur && !confirm(`${p.name} 님의 ${month}월 납부 확인을 취소할까요?`)) return
+    setBusy(key)
+    try {
+      await api.setDuesMonth({ member_id: p.id, year, month, amount: cur ? cur.amount : p.dues_amount, paid_at: cur ? null : new Date().toISOString().slice(0, 10) })
+      await reload()
+    } finally {
+      setBusy('')
+    }
   }
 
   function exportCsv() {
     downloadCsv(
       `회비_${year}.csv`,
-      ['이름', '기수', '참여', '납부 방식', '약정 금액', '연 환산', '납부 금액', '납부일'],
+      ['이름', '기수', '참여', '납부 방식', '약정 금액', '연 환산', '납부 금액', '납부일', ...Array.from({ length: 12 }, (_, i) => `${i + 1}월`)],
       [...joined, ...notJoined].map((p) => {
         const d = byMember.get(p.id)
-        return [p.name, p.cohort, p.dues_opt_in ? '참여' : '미참여', p.dues_opt_in ? DUES_PERIOD_LABEL[p.dues_period ?? 'year'] : '', p.dues_opt_in ? p.dues_amount : '', p.dues_opt_in ? yearlyDues(p) : '', d?.paid_at ? d.amount : '', d?.paid_at ?? '']
+        const ms = monthsOf.get(p.id)
+        const monthPaid = [...(ms?.values() ?? [])].reduce((s, x) => s + x.amount, 0)
+        return [
+          p.name, p.cohort, p.dues_opt_in ? '참여' : '미참여',
+          p.dues_opt_in ? DUES_PERIOD_LABEL[p.dues_period ?? 'year'] : '', p.dues_opt_in ? p.dues_amount : '', p.dues_opt_in ? yearlyDues(p) : '',
+          (d?.paid_at ? d.amount : 0) + monthPaid || '', d?.paid_at ?? '',
+          ...Array.from({ length: 12 }, (_, i) => ms?.get(i + 1)?.paid_at ?? ''),
+        ]
       }),
     )
   }
@@ -314,25 +353,61 @@ export function DuesAdmin({ profiles }: { profiles: DuesMember[] }) {
         ))}
       </div>
       {group === 'in' && (
-        <Select value={filter} onChange={(v) => setFilter(v as typeof filter)}>
-          <option value="all">전체</option>
-          <option value="paid">납부 완료</option>
-          <option value="unpaid">입금 확인 전</option>
-        </Select>
+        <>
+          <Select value={filter} onChange={(v) => setFilter(v as typeof filter)}>
+            <option value="all">전체</option>
+            <option value="paid">납부 완료</option>
+            <option value="unpaid">입금 확인 전 · 밀린 달 있음</option>
+          </Select>
+          {joined.some(isMonthly) && <p className="px-1 text-xs text-slate-500">월 납부 회원은 입금된 달을 눌러 확인해 주세요. 한 번 더 누르면 취소돼요.</p>}
+        </>
       )}
       {list.length === 0 && <Empty>{group === 'in' ? '해당하는 회원이 없습니다.' : '미참여 회원이 없습니다.'}</Empty>}
       {list.length > 0 && (
         <Card className="divide-y divide-slate-100 p-0">
           {list.map((p) => {
             const d = byMember.get(p.id)
+            const ms = monthsOf.get(p.id)
+            if (group === 'in' && isMonthly(p)) {
+              const n = paidMonths(p)
+              const behind = Math.max(0, dueMonths - n)
+              return (
+                <div key={p.id} className="space-y-2 px-4 py-3">
+                  <div>
+                    <p className="font-semibold">{p.name} <span className="text-sm font-normal text-slate-500">{p.cohort}기</span></p>
+                    <p className="text-xs text-slate-500">
+                      월 {won(p.dues_amount)} (연 {won(yearlyDues(p))}) · {n}개월 납부
+                      {behind > 0 ? <span className="font-semibold text-amber-700"> · {behind}개월 확인 전</span> : dueMonths > 0 && <span className="font-semibold text-emerald-700"> · {dueMonths}월까지 완료</span>}
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-6 gap-1.5">
+                    {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => {
+                      const on = ms?.has(m)
+                      const late = !on && m <= dueMonths
+                      return (
+                        <button
+                          key={m}
+                          disabled={busy === `${p.id}-${m}`}
+                          onClick={() => toggleMonth(p, m)}
+                          title={on ? `${formatDate(ms!.get(m)!.paid_at!)} 확인` : undefined}
+                          className={`rounded-lg border py-1.5 text-xs font-semibold ${on ? 'border-navy-900 bg-navy-900 text-white' : late ? 'border-amber-300 bg-amber-50 text-amber-800' : 'border-slate-200 bg-white text-slate-400'} disabled:opacity-50`}
+                        >
+                          {on ? '✓' : ''}{m}월
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )
+            }
             return (
               <div key={p.id} className="flex items-center gap-3 px-4 py-3">
                 <div className="flex-1">
                   <p className="font-semibold">{p.name} <span className="text-sm font-normal text-slate-500">{p.cohort}기</span></p>
                   <p className="text-xs text-slate-500">
                     {group === 'in'
-                      ? `${p.dues_period === 'month' ? `월 ${won(p.dues_amount)} (연 ${won(yearlyDues(p))})` : `연 ${won(p.dues_amount)}`} · ${d?.paid_at ? `${won(d.amount)} 납부 (${formatDate(d.paid_at)})` : '입금 확인 전'}`
-                      : d?.paid_at ? `${won(d.amount)} 납부 기록 있음` : '회비 납부 미참여'}
+                      ? `연 ${won(p.dues_amount)} · ${d?.paid_at ? `${won(d.amount)} 납부 (${formatDate(d.paid_at)})` : '입금 확인 전'}`
+                      : d?.paid_at || ms?.size ? '납부 기록 있음' : '회비 납부 미참여'}
                   </p>
                 </div>
                 {group === 'in' && (

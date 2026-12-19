@@ -1,6 +1,6 @@
 // 체험 모드: Supabase 설정 없이 앱을 둘러볼 수 있도록, 예시 데이터를 이 기기에만 저장합니다.
 import { sortChats } from './types'
-import type { Api, AppNotification, Business, ChatRoom, Dues, EventItem, EventPhoto, Menus, Newsletter, NewsItem, NotificationType, Post, PostComment, Profile, Report, Rsvp, Settings } from './types'
+import type { Api, AppNotification, Business, ChatRoom, Dues, DuesMonth, EventItem, EventPhoto, Menus, Newsletter, NewsItem, NotificationType, Post, PostComment, Profile, Report, Rsvp, Settings } from './types'
 
 interface Store {
   profiles: Profile[]
@@ -14,6 +14,7 @@ interface Store {
   businesses: Business[]
   notifications: (AppNotification & { user_id: string })[]
   dues: Dues[]
+  duesMonths?: DuesMonth[]
   settings: Settings
   comments: PostComment[]
   cheers: { post_id: string; user_id: string }[]
@@ -872,6 +873,20 @@ export function createDemoApi(): Api {
     async setDues(d) {
       requireApprover()
       s.dues = s.dues.filter((x) => !(x.member_id === d.member_id && x.year === d.year)).concat(d)
+      commit()
+    },
+    async listMyDuesMonths() {
+      const m = requireMe()
+      return delay((s.duesMonths ?? []).filter((d) => d.member_id === m.id))
+    },
+    async listDuesMonthsByYear(year) {
+      requireApprover()
+      return delay((s.duesMonths ?? []).filter((d) => d.year === year))
+    },
+    async setDuesMonth(d) {
+      requireApprover()
+      s.duesMonths = (s.duesMonths ?? []).filter((x) => !(x.member_id === d.member_id && x.year === d.year && x.month === d.month))
+      if (d.paid_at) s.duesMonths.push(d)
       commit()
     },
     async duesRoster() {

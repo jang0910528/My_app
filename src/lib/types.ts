@@ -279,6 +279,15 @@ export interface Dues {
   note: string
 }
 
+/** 월 납부 회원의 월별 입금 기록 */
+export interface DuesMonth {
+  member_id: string
+  year: number
+  month: number
+  amount: number
+  paid_at: string | null
+}
+
 export interface Settings {
   annual_dues: number
   dues_account: string
@@ -417,6 +426,9 @@ export interface Api {
   listMyDues(): Promise<Dues[]>
   listDuesByYear(year: number): Promise<Dues[]>
   setDues(d: Dues): Promise<void>
+  listMyDuesMonths(): Promise<DuesMonth[]>
+  listDuesMonthsByYear(year: number): Promise<DuesMonth[]>
+  setDuesMonth(d: DuesMonth): Promise<void>
   /** 관리자·운영자: 회비 관리용 승인 회원 목록 (이름·기수·참여·금액만) */
   duesRoster(): Promise<DuesMember[]>
   // 관리자

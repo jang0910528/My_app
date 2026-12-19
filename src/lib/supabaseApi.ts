@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { Api, AppNotification, Business, ChatRoom, Dues, DuesMember, EventPhoto, LinkPreview, Menus, Newsletter, NewsItem, PostComment, Profile, Report, Settings } from './types'
+import type { Api, AppNotification, Business, ChatRoom, Dues, DuesMember, DuesMonth, EventPhoto, LinkPreview, Menus, Newsletter, NewsItem, PostComment, Profile, Report, Settings } from './types'
 import { sortChats } from './types'
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -609,6 +609,17 @@ export function createSupabaseApi(url: string, key: string): Api {
     },
     async setDues(d) {
       check(await sb.from('dues').upsert(d))
+    },
+    async listMyDuesMonths() {
+      const res = await sb.from('dues_months').select('*').eq('member_id', await uid()).order('year', { ascending: false }).order('month')
+      return (check(res) ?? []) as DuesMonth[]
+    },
+    async listDuesMonthsByYear(year) {
+      return (check(await sb.from('dues_months').select('*').eq('year', year)) ?? []) as DuesMonth[]
+    },
+    async setDuesMonth(d) {
+      if (d.paid_at) check(await sb.from('dues_months').upsert(d))
+      else check(await sb.from('dues_months').delete().match({ member_id: d.member_id, year: d.year, month: d.month }))
     },
     async duesRoster() {
       return (check(await sb.rpc('dues_roster')) ?? []) as DuesMember[]
