@@ -6,7 +6,7 @@ import { useMe } from '../lib/auth'
 import { useViewStats, viewText } from '../lib/views'
 import { downloadCsv } from '../lib/csv'
 import { formatDate, formatSeen, seenTime, won } from '../lib/format'
-import { chatTitle, isPendingSignup, isUnfinishedSignup, EXEC_TITLES, ROLE_LABEL, type Business, type ChatInput, type ChatKind, type ChatRoom, type Dues, type DuesMember, type Profile } from '../lib/types'
+import { chatTitle, DUES_PERIOD_LABEL, yearlyDues, isPendingSignup, isUnfinishedSignup, EXEC_TITLES, ROLE_LABEL, type Business, type ChatInput, type ChatKind, type ChatRoom, type Dues, type DuesMember, type Profile } from '../lib/types'
 import { Logo, STATUS_LABEL } from './Business'
 import { BroadcastForm } from './Notifications'
 import { Link } from 'react-router-dom'
@@ -263,7 +263,7 @@ export function DuesAdmin({ profiles }: { profiles: DuesMember[] }) {
   const joined = profiles.filter((p) => p.dues_opt_in)
   const notJoined = profiles.filter((p) => !p.dues_opt_in)
   const paid = joined.filter((p) => byMember.get(p.id)?.paid_at)
-  const expected = joined.reduce((s, p) => s + (p.dues_amount || 0), 0)
+  const expected = joined.reduce((s, p) => s + yearlyDues(p), 0)
   const collected = (dues ?? []).filter((d) => d.paid_at).reduce((s, d) => s + d.amount, 0)
 
   const base = group === 'in' ? joined : notJoined
@@ -275,7 +275,7 @@ export function DuesAdmin({ profiles }: { profiles: DuesMember[] }) {
     const cur = byMember.get(p.id)
     const d: Dues = cur?.paid_at
       ? { ...cur, paid_at: null }
-      : { member_id: p.id, year, amount: p.dues_amount || cur?.amount || 0, paid_at: new Date().toISOString().slice(0, 10), note: cur?.note ?? '' }
+      : { member_id: p.id, year, amount: yearlyDues(p) || cur?.amount || 0, paid_at: new Date().toISOString().slice(0, 10), note: cur?.note ?? '' }
     await api.setDues(d)
     reload()
   }
@@ -283,10 +283,10 @@ export function DuesAdmin({ profiles }: { profiles: DuesMember[] }) {
   function exportCsv() {
     downloadCsv(
       `회비_${year}.csv`,
-      ['이름', '기수', '참여', '약정 금액', '납부 금액', '납부일'],
+      ['이름', '기수', '참여', '납부 방식', '약정 금액', '연 환산', '납부 금액', '납부일'],
       [...joined, ...notJoined].map((p) => {
         const d = byMember.get(p.id)
-        return [p.name, p.cohort, p.dues_opt_in ? '참여' : '미참여', p.dues_opt_in ? p.dues_amount : '', d?.paid_at ? d.amount : '', d?.paid_at ?? '']
+        return [p.name, p.cohort, p.dues_opt_in ? '참여' : '미참여', p.dues_opt_in ? DUES_PERIOD_LABEL[p.dues_period ?? 'year'] : '', p.dues_opt_in ? p.dues_amount : '', p.dues_opt_in ? yearlyDues(p) : '', d?.paid_at ? d.amount : '', d?.paid_at ?? '']
       }),
     )
   }
@@ -305,7 +305,7 @@ export function DuesAdmin({ profiles }: { profiles: DuesMember[] }) {
       <Card className="grid grid-cols-2 gap-y-3 text-center sm:grid-cols-4">
         <div><p className="text-xs text-slate-500">납부 참여</p><p className="text-xl font-extrabold">{joined.length}명</p></div>
         <div><p className="text-xs text-slate-500">납부 완료</p><p className="text-xl font-extrabold">{paid.length}/{joined.length}</p></div>
-        <div><p className="text-xs text-slate-500">약정 합계</p><p className="text-lg font-extrabold">{won(expected)}</p></div>
+        <div><p className="text-xs text-slate-500">약정 합계(연)</p><p className="text-lg font-extrabold">{won(expected)}</p></div>
         <div><p className="text-xs text-slate-500">모인 회비</p><p className="text-lg font-extrabold text-navy-700">{won(collected)}</p></div>
       </Card>
       <div className="flex gap-1 rounded-xl bg-slate-200/70 p-1">
@@ -331,7 +331,7 @@ export function DuesAdmin({ profiles }: { profiles: DuesMember[] }) {
                   <p className="font-semibold">{p.name} <span className="text-sm font-normal text-slate-500">{p.cohort}기</span></p>
                   <p className="text-xs text-slate-500">
                     {group === 'in'
-                      ? `약정 ${won(p.dues_amount)} · ${d?.paid_at ? `${won(d.amount)} 납부 (${formatDate(d.paid_at)})` : '입금 확인 전'}`
+                      ? `${p.dues_period === 'month' ? `월 ${won(p.dues_amount)} (연 ${won(yearlyDues(p))})` : `연 ${won(p.dues_amount)}`} · ${d?.paid_at ? `${won(d.amount)} 납부 (${formatDate(d.paid_at)})` : '입금 확인 전'}`
                       : d?.paid_at ? `${won(d.amount)} 납부 기록 있음` : '회비 납부 미참여'}
                   </p>
                 </div>

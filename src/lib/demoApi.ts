@@ -82,6 +82,7 @@ function person(
     avatar: '',
     dues_opt_in: false,
     dues_amount: 0,
+    dues_period: 'year',
     push_enabled: true,
     service_status: 'reserve',
     rank: '대위',
@@ -875,7 +876,7 @@ export function createDemoApi(): Api {
     },
     async duesRoster() {
       requireApprover()
-      return delay(s.profiles.filter((p) => p.status === 'approved').map(({ id, name, cohort, dues_opt_in, dues_amount }) => ({ id, name, cohort, dues_opt_in, dues_amount })))
+      return delay(s.profiles.filter((p) => p.status === 'approved').map(({ id, name, cohort, dues_opt_in, dues_amount, dues_period }) => ({ id, name, cohort, dues_opt_in, dues_amount, dues_period: dues_period ?? 'year' })))
     },
 
     async listAllProfiles() {

@@ -3,8 +3,12 @@ import { Badge, Button, Card, Empty, ErrorText, Input, Loading, Page, useLoad } 
 import { api } from '../lib/api'
 import { useAuth, useMe } from '../lib/auth'
 import { formatDate, won } from '../lib/format'
+import { DUES_PERIOD_LABEL, type DuesPeriod } from '../lib/types'
 
-const PRESETS = [30000, 50000, 100000, 200000]
+const PRESETS: Record<DuesPeriod, number[]> = {
+  month: [10000, 20000, 30000, 50000, 100000],
+  year: [200000, 300000],
+}
 
 export default function DuesPage() {
   const me = useMe()
@@ -15,6 +19,7 @@ export default function DuesPage() {
     return { settings, dues }
   })
   const [optIn, setOptIn] = useState(me.dues_opt_in)
+  const [period, setPeriod] = useState<DuesPeriod>(me.dues_opt_in ? (me.dues_period ?? 'year') : 'month')
   const [amount, setAmount] = useState(me.dues_amount ? String(me.dues_amount) : '')
   const [msg, setMsg] = useState('')
   const [error, setError] = useState('')
@@ -22,7 +27,7 @@ export default function DuesPage() {
 
   if (!data) return <Page title="회비" back><Loading /></Page>
   const thisYear = data.dues.find((d) => d.year === year && d.paid_at)
-  const changed = optIn !== me.dues_opt_in || Number(amount || 0) !== me.dues_amount
+  const changed = optIn !== me.dues_opt_in || Number(amount || 0) !== me.dues_amount || (optIn && period !== (me.dues_period ?? 'year'))
 
   async function save() {
     setError('')
@@ -30,9 +35,9 @@ export default function DuesPage() {
     const n = Number(amount.replace(/\D/g, '') || 0)
     if (optIn && n <= 0) return setError('납부할 금액을 입력해 주세요.')
     try {
-      await api.updateMyProfile({ dues_opt_in: optIn, dues_amount: optIn ? n : 0 })
+      await api.updateMyProfile({ dues_opt_in: optIn, dues_amount: optIn ? n : 0, dues_period: period })
       await refresh()
-      setMsg(optIn ? '회비 납부 참여로 저장했습니다.' : '회비 납부 미참여로 저장했습니다.')
+      setMsg(optIn ? `회비 ${DUES_PERIOD_LABEL[period]} ${won(n)}으로 저장했습니다.` : '회비 납부 미참여로 저장했습니다.')
     } catch (e) {
       setError((e as Error).message)
     }
@@ -55,11 +60,23 @@ export default function DuesPage() {
         </div>
         {optIn && (
           <div className="space-y-2">
-            <label className="block text-sm font-medium text-slate-700">연 납부 금액 (원)</label>
-            <Input value={amount ? Number(amount).toLocaleString('ko-KR') : ''} inputMode="numeric" placeholder="예: 50,000" onChange={(e) => setAmount(e.target.value.replace(/\D/g, ''))} />
+            <label className="block text-sm font-medium text-slate-700">납부 방식</label>
+            <div className="flex gap-1 rounded-xl bg-slate-100 p-1">
+              {(['month', 'year'] as DuesPeriod[]).map((v) => (
+                <button
+                  key={v}
+                  onClick={() => { if (v !== period) { setPeriod(v); setAmount('') } }}
+                  className={`flex-1 rounded-lg py-2 text-sm font-semibold ${period === v ? 'bg-white text-navy-900 shadow-sm' : 'text-slate-500'}`}
+                >
+                  {DUES_PERIOD_LABEL[v]}
+                </button>
+              ))}
+            </div>
+            <label className="block pt-1 text-sm font-medium text-slate-700">{period === 'month' ? '매월 납부 금액 (원)' : '연 납부 금액 (원)'}</label>
+            <Input value={amount ? Number(amount).toLocaleString('ko-KR') : ''} inputMode="numeric" placeholder={period === 'month' ? '예: 20,000' : '예: 200,000'} onChange={(e) => setAmount(e.target.value.replace(/\D/g, ''))} />
             <div className="flex flex-wrap gap-2">
-              {PRESETS.map((p) => (
-                <button key={p} onClick={() => setAmount(String(p))} className={`rounded-full px-3 py-1.5 text-sm ring-1 ${Number(amount) === p ? 'bg-navy-50 font-bold text-navy-900 ring-navy-600' : 'bg-white ring-slate-200'}`}>
+              {PRESETS[period].map((p) => (
+                <button key={p} onClick={() => setAmount(String(p))} className={`rounded-full border px-3 py-1.5 text-sm ${Number(amount) === p ? 'border-navy-600 bg-navy-50 font-bold text-navy-900' : 'border-slate-200 bg-white'}`}>
                   {won(p)}
                 </button>
               ))}
@@ -74,7 +91,7 @@ export default function DuesPage() {
       {me.dues_opt_in && (
         <Card className={`space-y-1 text-center ${thisYear ? 'bg-emerald-50 ring-emerald-200' : 'bg-amber-50 ring-amber-200'}`}>
           <p className="text-sm text-slate-600">{year}년 내 회비</p>
-          <p className="text-3xl font-extrabold">{won(me.dues_amount)}</p>
+          <p className="text-3xl font-extrabold"><span className="mr-1 text-lg font-bold text-slate-500">{me.dues_period === 'month' ? '매월' : '연'}</span>{won(me.dues_amount)}</p>
           {thisYear ? <Badge tone="green">납부 확인 · {formatDate(thisYear.paid_at!)}</Badge> : <Badge tone="gold">입금 확인 전</Badge>}
         </Card>
       )}

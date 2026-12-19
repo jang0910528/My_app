@@ -24,6 +24,8 @@ export interface Profile {
   avatar: string
   dues_opt_in: boolean
   dues_amount: number
+  /** 회비 납부 방식: 월 납부 / 연 납부 */
+  dues_period: DuesPeriod
   push_enabled: boolean
   service_status: ServiceStatus
   rank: string
@@ -267,7 +269,7 @@ export interface AppNotification {
   created_at: string
 }
 
-export type DuesMember = Pick<Profile, 'id' | 'name' | 'cohort' | 'dues_opt_in' | 'dues_amount'>
+export type DuesMember = Pick<Profile, 'id' | 'name' | 'cohort' | 'dues_opt_in' | 'dues_amount' | 'dues_period'>
 
 export interface Dues {
   member_id: string
@@ -428,3 +430,8 @@ export interface Api {
 export const isUnfinishedSignup = (p: { status: string; cohort: number | null; phone: string }) => p.status === 'pending' && (!p.cohort || !p.phone)
 /** 관리자가 심사할 가입 신청 (정보 입력을 마친 대기자) */
 export const isPendingSignup = (p: { status: string; cohort: number | null; phone: string }) => p.status === 'pending' && !!p.cohort && !!p.phone
+
+export type DuesPeriod = 'month' | 'year'
+export const DUES_PERIOD_LABEL: Record<DuesPeriod, string> = { month: '월 납부', year: '연 납부' }
+/** 1년 기준 약정 금액 (월 납부는 ×12) */
+export const yearlyDues = (p: { dues_amount: number; dues_period?: DuesPeriod }) => (p.dues_amount || 0) * (p.dues_period === 'month' ? 12 : 1)
