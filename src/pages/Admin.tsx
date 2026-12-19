@@ -347,11 +347,18 @@ export function DuesAdmin({ profiles }: { profiles: DuesMember[] }) {
             return <option key={y} value={y}>{y}년</option>
           })}
         </Select>
-        <Select value={String(month)} onChange={(v) => setMonth(Number(v))} className="w-28">
-          <option value="0">전체</option>
-          {Array.from({ length: 12 }, (_, i) => <option key={i + 1} value={i + 1}>{i + 1}월</option>)}
-        </Select>
         <Button variant="secondary" className="ml-auto" onClick={exportCsv}>엑셀(CSV)</Button>
+      </div>
+      <div className="-mx-4 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none]">
+        {Array.from({ length: 13 }, (_, i) => i).map((m) => (
+          <button
+            key={m}
+            onClick={() => { setMonth(m); setFilter('all') }}
+            className={`shrink-0 rounded-full border px-3.5 py-1.5 text-sm font-semibold ${month === m ? 'border-navy-900 bg-navy-900 text-white' : 'border-slate-300 bg-white text-slate-600'}`}
+          >
+            {m === 0 ? '전체' : `${m}월`}
+          </button>
+        ))}
       </div>
       {month ? (
         <Card className="grid grid-cols-2 gap-y-3 text-center sm:grid-cols-4">
@@ -381,7 +388,7 @@ export function DuesAdmin({ profiles }: { profiles: DuesMember[] }) {
             <option value="unpaid">{month ? `${month}월 입금 확인 전` : '입금 확인 전 · 밀린 달 있음'}</option>
           </Select>
           {month > 0 && <p className="px-1 text-xs text-slate-500">월 납부 회원만 보여요. 연 납부 회원은 ‘전체’에서 확인해 주세요.</p>}
-          {!month && joined.some(isMonthly) && <p className="px-1 text-xs text-slate-500">월 납부 회원은 입금된 달을 눌러 확인해 주세요. 한 번 더 누르면 취소돼요.</p>}
+          {!month && joined.some(isMonthly) && <p className="px-1 text-xs text-slate-500">월 납부 회원의 지난달 입금은 위에서 해당 월을 골라 확인해 주세요.</p>}
         </>
       )}
       {list.length === 0 && <Empty>{month ? '해당하는 월 납부 회원이 없습니다.' : group === 'in' ? '해당하는 회원이 없습니다.' : '미참여 회원이 없습니다.'}</Empty>}
@@ -409,32 +416,22 @@ export function DuesAdmin({ profiles }: { profiles: DuesMember[] }) {
             if (group === 'in' && isMonthly(p)) {
               const n = paidMonths(p)
               const behind = Math.max(0, dueMonths - n)
+              const nowM = dueMonths >= 1 && dueMonths <= 12 && year === now.getFullYear() ? dueMonths : 0
+              const curDone = nowM > 0 && !!ms?.has(nowM)
               return (
-                <div key={p.id} className="space-y-2 px-4 py-3">
-                  <div>
+                <div key={p.id} className="flex items-center gap-3 px-4 py-3">
+                  <div className="flex-1">
                     <p className="font-semibold">{p.name} <span className="text-sm font-normal text-slate-500">{p.cohort}기</span></p>
                     <p className="text-xs text-slate-500">
-                      월 {won(p.dues_amount)} (연 {won(yearlyDues(p))}) · {n}개월 납부
-                      {behind > 0 ? <span className="font-semibold text-amber-700"> · {behind}개월 확인 전</span> : dueMonths > 0 && <span className="font-semibold text-emerald-700"> · {dueMonths}월까지 완료</span>}
+                      월 {won(p.dues_amount)} · {n}개월 납부{n > 0 && ` (${[...(ms?.keys() ?? [])].sort((x, y) => x - y).join('·')}월)`}
+                      {behind > 0 && <span className="font-semibold text-amber-700"> · {behind}개월 확인 전</span>}
                     </p>
                   </div>
-                  <div className="grid grid-cols-6 gap-1.5">
-                    {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => {
-                      const on = ms?.has(m)
-                      const late = !on && m <= dueMonths
-                      return (
-                        <button
-                          key={m}
-                          disabled={busy === `${p.id}-${m}`}
-                          onClick={() => toggleMonth(p, m)}
-                          title={on ? `${formatDate(ms!.get(m)!.paid_at!)} 확인` : undefined}
-                          className={`rounded-lg border py-1.5 text-xs font-semibold ${on ? 'border-navy-900 bg-navy-900 text-white' : late ? 'border-amber-300 bg-amber-50 text-amber-800' : 'border-slate-200 bg-white text-slate-400'} disabled:opacity-50`}
-                        >
-                          {on ? '✓' : ''}{m}월
-                        </button>
-                      )
-                    })}
-                  </div>
+                  {nowM > 0 && (
+                    <Button variant={curDone ? 'secondary' : 'primary'} disabled={busy === `${p.id}-${nowM}`} className="px-3 py-1.5 text-xs" onClick={() => toggleMonth(p, nowM)}>
+                      {curDone ? `${nowM}월 취소` : `${nowM}월 확인`}
+                    </Button>
+                  )}
                 </div>
               )
             }
